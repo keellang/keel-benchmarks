@@ -1,0 +1,193 @@
+package keel_adversarial_edge version "0.1.0"
+module main
+
+import package std
+
+fn mix(a: Int, b: Int) -> Int / {} {
+  let mut z = (a ^ b).wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+/* 1. Mutually recursive local fns capturing outer immutable bindings */
+fn test_local_mutual(seed: Int) -> Int / {} {
+  let k1 = seed + 3
+  let k2 = seed * 5
+  fn even_f(n: Int) -> Int / {} {
+    if n == 0 { k1 } else { odd_f(n - 1).wrapping_add(n) }
+  }
+  fn odd_f(n: Int) -> Int / {} {
+    if n == 0 { k2 } else { even_f(n - 1) ^ n }
+  }
+  mix(even_f(20), odd_f(21))
+}
+
+/* 2. Deep Float NaN / -0.0 inside List, Option, Result structural == */
+fn test_deep_float_eq() -> Int / {} {
+  let nan = 0.0 / 0.0
+  let nz = -0.0
+  let pz = 0.0
+  let mut bits = 0
+  if [pz] == [nz] { bits = bits | 1 }
+  if [nan] == [nan] { bits = bits | 2 }
+  if [nan] != [nan] { bits = bits | 4 }
+  let on1: Option[Float] = .Some(nan)
+  let on2: Option[Float] = .Some(nan)
+  if on1 == on2 { bits = bits | 8 }
+  let oz1: Option[Float] = .Some(nz)
+  let oz2: Option[Float] = .Some(pz)
+  if oz1 == oz2 { bits = bits | 16 }
+  let rn1: Result[Float, Int] = .Ok(nan)
+  let rn2: Result[Float, Int] = .Ok(nan)
+  if rn1 == rn2 { bits = bits | 32 }
+  bits
+}
+
+/* 3. Postfix ? inside closure vs loop + LIFO defer order + interpolation order */
+class Seq(mut v: Int, mut log: List[Int])
+
+fn push_seq(s: Seq, x: Int) -> Unit / Mut {
+  s.log = List[Int].build { b =>
+    let mut i = 0
+    while i < s.log.len {
+      match s.log.get(i) { .Some(e) => b.push(e), .None => unit }
+      i = i + 1
+    }
+    b.push(x)
+  }
+}
+
+fn next_val(s: Seq) -> Int / Mut {
+  s.v = s.v + 1
+  push_seq(s, s.v)
+  s.v
+}
+
+fn fail_opt(flag: Bool) -> Option[Int] / {} = if flag { .Some(10) } else { .None }
+
+fn helper_q(s: Seq) -> Option[Int] / Mut {
+  defer { push_seq(s, 999) }
+  let mut i = 0
+  while i < 3 {
+    defer { push_seq(s, 100 + i) }
+    let iter_idx = i
+    // Closure with its own `?` must NOT early-return from helper_q!
+    let inner_fn: fn() -> Option[Int] / Mut = () => {
+      defer { push_seq(s, 200 + iter_idx) }
+      let _ = fail_opt(false)?
+      .Some(1)
+    }
+    let _ = inner_fn()
+    if i == 2 {
+      let _ = fail_opt(false)?
+    }
+    i = i + 1
+  }
+  .Some(42)
+}
+
+fn test_q_defer_interp() -> Int / Mut {
+  let s = Seq(0, [])
+  // Interpolation left-to-right evaluation order
+  let txt = "${next_val(s)}-${next_val(s)}-${next_val(s)}"
+  let res = helper_q(s)
+  let mut acc = txt.bytes().len
+  acc = mix(acc, match res { .None => 1, .Some(v) => v })
+  let mut i = 0
+  while i < s.log.len {
+    match s.log.get(i) { .Some(e) => acc = mix(acc, e * 37 + i), .None => unit }
+    i = i + 1
+  }
+  acc
+}
+
+/* 4. Literals: raw string, triple-quote dedent, radix ints, extreme floats, Record.build */
+record Config(host: String, port: Int, tls: Bool, retries: Int, raw: String, doc: String)
+
+const HEX_VAL: Int = 0xDEAD_BEEF
+const BIN_VAL: Int = 0b1010_0101_1111_0000
+const OCT_VAL: Int = 0o755
+const SCI_VAL: Float = 1_000e-3
+const MAX_F64: Float = 1.7976931348623157e308
+const MIN_SUB: Float = 5e-324
+
+fn test_literals_and_record_build() -> Int / {} {
+  let raw_s = r#"no\nescape "${HEX_VAL}" end"#
+  let doc_s = """
+    line1
+      indented
+    line3
+    """
+  let base = Config("localhost", 80, false, 1, raw_s, doc_s)
+  let built = Config.build(base) { b =>
+    b.port = 443
+    b.tls = true
+    b.retries = 5
+  }
+  let f_ok = if SCI_VAL == 1.0 && MAX_F64 > 1e307 && MIN_SUB > 0.0 { 1 } else { 0 }
+  let b_ok = if built.port == 443 && built.tls && built.retries == 5 && base.port == 80 { 2 } else { 0 }
+  mix(mix(HEX_VAL ^ BIN_VAL ^ OCT_VAL, raw_s.bytes().len * 1000 + doc_s.bytes().len), f_ok | b_ok)
+}
+
+/* 5. CTFE recover + nested tuple destructuring + empty/single-case enums */
+enum Single { Only(x: Int) }
+
+const CTFE_RECOVER: Int = match recover {
+  let a = 10
+  let b = 0
+  a / b
+} {
+  .Err(f) => f.primary.bytes().len,
+  .Ok(v) => v
+}
+
+fn test_nested_destruct() -> Int / {} {
+  let ((a, b), (c, _)) = ((11, 22), (33, 44))
+  let v = match Single.Only(55) { .Only(x) => x }
+  mix(CTFE_RECOVER, a + b * 2 + c * 3 + v * 4)
+}
+
+/* 6. Nested async.scope + recover MUST preserve "cancelled" propagation! */
+fn test_nested_cancel_recover() -> Int / {Async, Mut} {
+  let gate = Channel[Int].new()
+  let inner_caught = Atomic[Int].new(0)
+  let defer_ran = Atomic[Int].new(0)
+  let outer = recover {
+    await async.scope { _ =>
+      let _child = await async.spawn {
+        defer { ignore(defer_ran.fetch_add(1)) }
+        let r = recover {
+          let _ = await gate.recv()
+          99
+        }
+        // If recover swallowed cancellation, inner_caught would become 1!
+        match r {
+          .Err(_) => ignore(inner_caught.fetch_add(1)),
+          .Ok(_) => ignore(inner_caught.fetch_add(10))
+        }
+      }
+      panic("outer_boom")
+    }
+  }
+  let outer_ok = match outer { .Err(f) => f.primary.bytes().len, .Ok(_) => -1 }
+  mix(mix(outer_ok, defer_ran.load()), inner_caught.load())
+}
+
+fn main() -> Result[Unit, String] / {IO, Async, Mut} {
+  let e1 = test_local_mutual(7)
+  let e2 = test_deep_float_eq()
+  let e3 = test_q_defer_interp()
+  let e4 = test_literals_and_record_build()
+  let e5 = test_nested_destruct()
+  let e6 = await test_nested_cancel_recover()
+  let total = mix(mix(mix(e1, e2), mix(e3, e4)), mix(e5, e6))
+  std.io.println("e1_mut=${e1}")?
+  std.io.println("e2_feq=${e2}")?
+  std.io.println("e3_qdf=${e3}")?
+  std.io.println("e4_lit=${e4}")?
+  std.io.println("e5_des=${e5}")?
+  std.io.println("e6_can=${e6}")?
+  std.io.println("total=${total}")?
+  .Ok(unit)
+}

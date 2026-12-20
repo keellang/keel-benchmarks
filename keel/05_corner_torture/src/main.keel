@@ -1,0 +1,418 @@
+package keel_corner_torture version "0.1.0"
+module main
+
+import package std
+import module secret
+import extension IntHex.*
+
+/* ============================================================================
+ * 1. CTFE + P2 const_reachable & closure-capture edge cases
+ * ============================================================================ */
+
+fn ctfe_build_table(n: Int) -> List[Int] / {} {
+  List[Int].build { b =>
+    let mut i = 0
+    let mut acc = 1
+    while i < n {
+      acc = acc.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+      b.push(acc & 0xFFFF)
+      i = i + 1
+    }
+  }
+}
+
+fn ctfe_apply(f: fn(Int) -> Int / {}, x: Int) -> Int / {} = f(x)
+
+fn ctfe_indirect_sum(xs: List[Int]) -> Int / {} {
+  let bias = 7
+  let adder: fn(Int) -> Int / {} = x => x.wrapping_add(bias)
+  let mut i = 0
+  let mut s = 0
+  while i < xs.len {
+    match xs.get(i) {
+      .Some(v) => s = s.wrapping_add(ctfe_apply(adder, v)),
+      .None => unit
+    }
+    i = i + 1
+  }
+  s
+}
+
+const CTFE_TABLE: List[Int] = ctfe_build_table(64)
+const CTFE_SUM: Int = ctfe_indirect_sum(CTFE_TABLE)
+const CTFE_BYTES: Bytes = Bytes.build { b =>
+  use s <- "αβ雪🚀!".bytes().with_slice(2..<11)
+  b.push_slice(s)
+}
+
+/* ============================================================================
+ * 2. Interfaces, Witnesses, Extensions, Generics
+ * ============================================================================ */
+
+interface Digest {
+  fn digest(self) -> Int / {}
+}
+
+witness VaultDigest : Digest for secret.Vault {
+  fn digest(self) -> Int / {} = secret.vault_score(self)
+}
+
+witness TokenDigest : Digest for secret.Token {
+  fn digest(self) -> Int / {} = secret.token_score(self)
+}
+
+extension IntHex for Int {
+  fn mix64(self, salt: Int) -> Int / {} {
+    let mut z = (self ^ salt).wrapping_add(-7046029254386353131)
+    z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+    z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+    z ^ (z >>> 31)
+  }
+}
+
+fn combine_digests[T: Data](xs: List[T], using d: Digest[T]) -> Int / {} {
+  let mut acc = 0
+  let mut i = 0
+  while i < xs.len {
+    match xs.get(i) {
+      .Some(x) => acc = acc.mix64(d.digest(x)),
+      .None => unit
+    }
+    i = i + 1
+  }
+  acc
+}
+
+/* ============================================================================
+ * 3. Int64 & Float64 Corner Cases (P2 Inline Lowering & Overflow Traps)
+ * ============================================================================ */
+
+fn expect_panic(f: fn() -> Int / {}) -> Int / {} {
+  match recover { f() } {
+    .Ok(_) => -999,
+    .Err(fail) => fail.primary.bytes().len
+  }
+}
+
+fn test_scalar_corners() -> Int / {} {
+  let min_i: Int = -9223372036854775807 - 1
+  let max_i: Int = 9223372036854775807
+  let mut acc = 0
+  // Overflow & division traps (must panic, NOT UB/wrap!)
+  acc = acc.mix64(expect_panic(() => min_i / -1))
+  acc = acc.mix64(expect_panic(() => min_i % -1))
+  acc = acc.mix64(expect_panic(() => -min_i))
+  acc = acc.mix64(expect_panic(() => max_i + 1))
+  acc = acc.mix64(expect_panic(() => min_i - 1))
+  acc = acc.mix64(expect_panic(() => max_i * 2))
+  acc = acc.mix64(expect_panic(() => min_i * -1))
+  acc = acc.mix64(expect_panic(() => 1 / 0))
+  acc = acc.mix64(expect_panic(() => 1 % 0))
+  // Shift bounds traps (Keel checks 0 <= shift < 64)
+  acc = acc.mix64(expect_panic(() => 1 << 64))
+  acc = acc.mix64(expect_panic(() => 1 << -1))
+  acc = acc.mix64(expect_panic(() => 1 >> 64))
+  acc = acc.mix64(expect_panic(() => 1 >>> -1))
+  // Valid boundary shifts & wrapping/saturating/rotate
+  acc = acc.mix64(1 << 63)
+  acc = acc.mix64(min_i >>> 63)
+  acc = acc.mix64(min_i >> 63)
+  acc = acc.mix64(max_i.wrapping_add(1))
+  acc = acc.mix64(min_i.wrapping_sub(1))
+  acc = acc.mix64(min_i.wrapping_mul(-1))
+  acc = acc.mix64(max_i.saturating_add(100))
+  acc = acc.mix64(min_i.saturating_sub(100))
+  acc = acc.mix64(min_i.wrapping_neg())
+  acc = acc.mix64(min_i.saturating_neg())
+  acc = acc.mix64(min_i.wrapping_div(-1))
+  acc = acc.mix64(min_i.wrapping_rem(-1))
+  acc = acc.mix64(min_i.saturating_div(-1))
+  acc = acc.mix64(0x0123456789abcdef.wrapping_shl(77))
+  acc = acc.mix64(0x0123456789abcdef.wrapping_ushr(77))
+  acc = acc.mix64(min_i.wrapping_shr(77))
+  acc = acc.mix64(match max_i.checked_add(1) { .None => 1, .Some(v) => v })
+  acc = acc.mix64(match min_i.checked_div(-1) { .None => 2, .Some(v) => v })
+  acc = acc.mix64(match min_i.checked_neg() { .None => 3, .Some(v) => v })
+  // IEEE-754 Float64 corners: -0.0, +0.0, Inf, -Inf, NaN, subnormal
+  let pz = 0.0
+  let nz = -0.0
+  let pinf = 1.0 / pz
+  let ninf = 1.0 / nz
+  let nan = 0.0 / 0.0
+  let sub = 5e-324
+  let f_bits =
+    (if pz == nz { 1 } else { 0 }) |
+    (if pinf == ninf { 2 } else { 0 }) |
+    (if pinf > 0.0 { 4 } else { 0 }) |
+    (if ninf < 0.0 { 8 } else { 0 }) |
+    (if nan == nan { 16 } else { 0 }) |
+    (if nan != nan { 32 } else { 0 }) |
+    (if sub > 0.0 { 64 } else { 0 }) |
+    (if (sub / 2.0) == 0.0 { 128 } else { 0 })
+  acc = acc.mix64(f_bits)
+  // Also check -0.0 and subnormal formatting stability
+  acc = acc.mix64(nz.to_string().bytes().len)
+  acc = acc.mix64(pinf.to_string().bytes().len)
+  acc = acc.mix64(nan.to_string().bytes().len)
+  acc
+}
+
+/* ============================================================================
+ * 4. Defer + Recover + Suppressed Panics + Loop Break/Continue Traps
+ * ============================================================================ */
+
+class LogBuf(mut items: List[String])
+
+fn push_log(log: LogBuf, s: String) -> Unit / Mut {
+  log.items = List[String].build { b =>
+    let mut i = 0
+    while i < log.items.len {
+      match log.items.get(i) {
+        .Some(v) => b.push(v),
+        .None => unit
+      }
+      i = i + 1
+    }
+    b.push(s)
+  }
+}
+
+fn test_defer_recover_corners() -> Int / Mut {
+  let log = LogBuf([])
+  let mut i = 0
+  while i < 4 {
+    defer { push_log(log, "loop_${i}") }
+    if i == 1 {
+      i = i + 1
+      continue
+    }
+    if i == 3 {
+      break
+    }
+    i = i + 1
+  }
+  let res = recover {
+    defer {
+      push_log(log, "d1")
+      panic("sup1")
+    }
+    defer {
+      push_log(log, "d2")
+      panic("sup2")
+    }
+    panic("primary_boom")
+    0
+  }
+  let mut acc = log.items.len
+  let mut k = 0
+  while k < log.items.len {
+    match log.items.get(k) {
+      .Some(s) => acc = acc.mix64(s.bytes().len + k * 37),
+      .None => unit
+    }
+    k = k + 1
+  }
+  match res {
+    .Ok(_) => -1,
+    .Err(f) => {
+      acc = acc.mix64(f.primary.bytes().len)
+      acc = acc.mix64(f.suppressed.len)
+      let mut j = 0
+      while j < f.suppressed.len {
+        match f.suppressed.get(j) {
+          .Some(s) => acc = acc.mix64(s.bytes().len + j * 13),
+          .None => unit
+        }
+        j = j + 1
+      }
+      acc
+    }
+  }
+}
+
+/* ============================================================================
+ * 5. TailSelf 200k + Trampoline 30k + Fat Handle GC Survival
+ * ============================================================================ */
+
+fn tail_swap(n: Int, a: Int, b: Int) -> Int / {} {
+  if n == 0 {
+    a.mix64(b)
+  } else {
+    tail_swap(n - 1, b.wrapping_add(1), a.wrapping_mul(3).wrapping_add(n))
+  }
+}
+
+fn ping(n: Int, acc: Int) -> Bounce[Int] / {} {
+  if n == 0 { .Done(acc) } else { .More(() => pong(n - 1, acc.wrapping_add(n))) }
+}
+
+fn pong(n: Int, acc: Int) -> Bounce[Int] / {} {
+  if n == 0 { .Done(acc) } else { .More(() => ping(n - 1, acc ^ (n * 31))) }
+}
+
+fn test_fat_handle_gc_survival() -> Int / {} {
+  // Allocate big buffer, take a scoped ByteSlice, then allocate heavily inside
+  // the slice scope to trigger Cheney minor GC while fat handle (base, off, len) is live!
+  let buf = Bytes.build { b =>
+    let mut i = 0
+    while i < 4096 {
+      b.push_byte((i * 73 + 19) & 255)
+      i = i + 1
+    }
+  }
+  use sl <- buf.with_slice(512..<2560)
+  // Trigger heavy nursery allocation while `sl` is live!
+  let mut churn = 0
+  let mut r = 0
+  while r < 400 {
+    let tmp = List[Int].build { lb =>
+      let mut j = 0
+      while j < 64 {
+        lb.push(r * 64 + j)
+        j = j + 1
+      }
+    }
+    churn = churn.wrapping_add(tmp.len)
+    r = r + 1
+  }
+  // Now read every byte from `sl` — if Cheney didn't rewrite fat handle base_obj, this corrupts/crashes!
+  let mut sum = churn
+  let mut k = 0
+  while k < sl.len {
+    sum = sum.mix64(sl.byte_at(k) + k)
+    k = k + 1
+  }
+  sum
+}
+
+/* ============================================================================
+ * 6. Pattern Match Guard Fallthrough + Opaque + Map/Set Equality
+ * ============================================================================ */
+
+enum Expr {
+  Num(n: Int),
+  Pair(a: Int, b: Int),
+  Wrap(inner: (Int, Option[Int]))
+}
+
+fn eval_guard(e: Expr) -> Int / {} {
+  match e {
+    .Pair(a, b) if a > b && (a - b) % 2 == 0 => a * 10 + b,
+    .Pair(a, b) if a > b => a * 100 + b,
+    .Pair(a, b) => a + b,
+    .Wrap((x, .Some(y))) if x == y => x * 7,
+    .Wrap((x, .Some(y))) => x - y,
+    .Wrap((x, .None)) => x * -3,
+    .Num(n) => n
+  }
+}
+
+fn test_opaque_and_patterns() -> Int / Mut {
+  let v1 = secret.make_vault(42, "alpha雪", CTFE_BYTES)
+  let v2 = secret.make_vault(42, "alpha雪", CTFE_BYTES)
+  let v3 = secret.make_vault(43, "beta🚀", b"\x00\xFF")
+  let t1 = secret.make_token_pair(10, "hi")
+  let t2 = secret.make_token_nested(v1)
+  let t3 = secret.make_token_empty()
+  // Option A uniform structural == on opaque nominals
+  let eq_bits = (if v1 == v2 { 1 } else { 0 }) | (if v1 != v3 { 2 } else { 0 }) | (if t1 != t2 { 4 } else { 0 })
+  let d1 = combine_digests([v1, v2, v3], using: VaultDigest)
+  let d2 = combine_digests([t1, t2, t3], using: TokenDigest)
+  let led = secret.make_ledger(10)
+  let _ = secret.ledger_add(led, 25)
+  let _ = secret.ledger_add(led, -5)
+  let (tot, cnt) = secret.ledger_summary(led)
+  let ref_ok = if ref_eq(led, led) { 1 } else { 0 }
+  let g = eval_guard(Expr.Pair(10, 6)) +
+    eval_guard(Expr.Pair(10, 7)) +
+    eval_guard(Expr.Pair(3, 9)) +
+    eval_guard(Expr.Wrap((5, .Some(5)))) +
+    eval_guard(Expr.Wrap((5, .Some(2)))) +
+    eval_guard(Expr.Wrap((4, .None)))
+  eq_bits.mix64(d1).mix64(d2).mix64(tot).mix64(cnt).mix64(ref_ok).mix64(g)
+}
+
+/* ============================================================================
+ * 7. Async Scope Cancellation + Mutex Poisoning + Channel Ordering
+ * ============================================================================ */
+
+fn test_async_and_mutex() -> Int / {Async, Mut} {
+  let ch = Channel[Int].new()
+  let mu = Mutex[Int].new(100)
+  let cancel_log = Atomic[Int].new(0)
+  let mut acc = 0
+
+  // 7a. Mutex poisoning check
+  let poison_res = recover {
+    mu.with_lock { g =>
+      g.set(g.get() + 50)
+      panic("poison_me")
+    }
+  }
+  acc = acc.mix64(match poison_res { .Err(f) => f.primary.bytes().len, .Ok(_) => -1 })
+  let after_poison = recover {
+    mu.with_lock { g => g.get() }
+  }
+  acc = acc.mix64(match after_poison { .Err(f) => f.primary.bytes().len, .Ok(_) => -2 })
+
+  // 7b. Channel ordering + async.scope LIFO cancellation
+  let producer = await async.spawn {
+    let mut i = 1
+    while i <= 100 {
+      await ch.send(i * i)
+      i = i + 1
+    }
+    ch.close()
+  }
+  let mut sum = 0
+  let mut done = false
+  while !done {
+    match await ch.recv() {
+      .Some(v) => sum = sum.wrapping_add(v),
+      .None => done = true
+    }
+  }
+  let _ = await producer.join()
+  acc = acc.mix64(sum)
+
+  // 7c. Structured cancellation inside async.scope
+  let blocked = Channel[Int].new()
+  let scope_res = recover {
+    await async.scope { _ =>
+      let _t1 = await async.spawn {
+        defer { ignore(cancel_log.fetch_add(1)) }
+        let _ = await blocked.recv()
+      }
+      let _t2 = await async.spawn {
+        defer { ignore(cancel_log.fetch_add(10)) }
+        let _ = await blocked.recv()
+      }
+      panic("cancel_scope")
+    }
+  }
+  acc = acc.mix64(match scope_res { .Err(f) => f.primary.bytes().len, .Ok(_) => -3 })
+  acc = acc.mix64(cancel_log.load())
+  acc
+}
+
+fn main() -> Result[Unit, String] / {IO, Async, Mut} {
+  let c1 = CTFE_SUM.mix64(CTFE_BYTES.len)
+  let c2 = test_scalar_corners()
+  let c3 = test_defer_recover_corners()
+  let c4 = tail_swap(200000, 1, 2)
+  let c5 = trampoline(ping(30000, 0))
+  let c6 = test_fat_handle_gc_survival()
+  let c7 = test_opaque_and_patterns()
+  let c8 = await test_async_and_mutex()
+  let total = c1.mix64(c2).mix64(c3).mix64(c4).mix64(c5).mix64(c6).mix64(c7).mix64(c8)
+  std.io.println("c1=${c1}")?
+  std.io.println("c2=${c2}")?
+  std.io.println("c3=${c3}")?
+  std.io.println("c4=${c4}")?
+  std.io.println("c5=${c5}")?
+  std.io.println("c6=${c6}")?
+  std.io.println("c7=${c7}")?
+  std.io.println("c8=${c8}")?
+  std.io.println("total=${total}")?
+  .Ok(unit)
+}

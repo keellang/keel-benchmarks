@@ -1,0 +1,175 @@
+package bench_04_async version "0.1.0"
+module main
+
+import package std
+
+fn mix64(x: Int) -> Int / {} {
+  let mut z = x.wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+fn run_once(msgs_per_prod: Int, cancel_waves: Int) -> Int / {Async, Mut} {
+  let ch = Channel[Int].new()
+  let mu = Mutex[Int].new(0)
+  let done_prods = Atomic[Int].new(0)
+  let cancelled = Atomic[Int].new(0)
+
+  let num_prods = 4
+  let num_cons = 4
+
+  // Spawn 4 producers
+  let mut p_tasks: List[Task[Unit]] = []
+  let mut p = 0
+  while p < num_prods {
+    let pid = p
+    let t = await async.spawn {
+      let mut i = 0
+      while i < msgs_per_prod {
+        let v = mix64(pid * 1000000 + i)
+        await ch.send(v)
+        i = i + 1
+      }
+      if done_prods.fetch_add(1) + 1 == num_prods {
+        ch.close()
+      }
+    }
+    p_tasks = List[Task[Unit]].build { b =>
+      let mut j = 0
+      while j < p_tasks.len {
+        match p_tasks.get(j) { .Some(x) => b.push(x), .None => unit }
+        j = j + 1
+      }
+      b.push(t)
+    }
+    p = p + 1
+  }
+
+  // Spawn 4 consumers
+  let mut c_tasks: List[Task[Int]] = []
+  let mut c = 0
+  while c < num_cons {
+    let t = await async.spawn {
+      let mut local_xor = 0
+      let mut local_cnt = 0
+      let mut running = true
+      while running {
+        match await ch.recv() {
+          .Some(v) => {
+            local_xor = local_xor ^ v
+            local_cnt = local_cnt + 1
+            if (local_cnt & 15) == 0 {
+              mu.with_lock { g => g.set(g.get().wrapping_add(16)) }
+            }
+          },
+          .None => running = false
+        }
+      }
+      let rem = local_cnt & 15
+      if rem > 0 {
+        mu.with_lock { g => g.set(g.get().wrapping_add(rem)) }
+      }
+      local_xor
+    }
+    c_tasks = List[Task[Int]].build { b =>
+      let mut j = 0
+      while j < c_tasks.len {
+        match c_tasks.get(j) { .Some(x) => b.push(x), .None => unit }
+        j = j + 1
+      }
+      b.push(t)
+    }
+    c = c + 1
+  }
+
+  let mut i = 0
+  while i < p_tasks.len {
+    match p_tasks.get(i) { .Some(t) => ignore(await t.join()), .None => unit }
+    i = i + 1
+  }
+  let mut total_xor = 0
+  let mut j = 0
+  while j < c_tasks.len {
+    match c_tasks.get(j) {
+      .Some(t) => match await t.join() { .Ok(v) => total_xor = total_xor ^ v, .Err(f) => panic(f.primary) },
+      .None => unit
+    }
+    j = j + 1
+  }
+
+  // Structured cancellation waves: each wave spawns 2 blocked tasks and cancels them cleanly
+  let mut w = 0
+  while w < cancel_waves {
+    let gate = Channel[Int].new()
+    let _ = recover {
+      await async.scope { _ =>
+        let _a = await async.spawn {
+          defer { ignore(cancelled.fetch_add(1)) }
+          let _ = await gate.recv()
+        }
+        let _b = await async.spawn {
+          defer { ignore(cancelled.fetch_add(1)) }
+          let _ = await gate.recv()
+        }
+        panic("wave_cancel")
+      }
+    }
+    w = w + 1
+  }
+
+  let total_count = mu.with_lock { g => g.get() }
+  let total_cancelled = cancelled.load()
+  total_xor ^ mix64(total_count) ^ mix64(total_cancelled * 997)
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int_arg(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Async, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int_arg(s, 1), .None => 1 }
+  let runs = match args.get(1) { .Some(s) => parse_int_arg(s, 3), .None => 3 }
+  let msgs_per_prod = match args.get(2) { .Some(s) => parse_int_arg(s, 5000), .None => 5000 }
+  let cancel_waves = match args.get(3) { .Some(s) => parse_int_arg(s, 100), .None => 100 }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = await run_once(msgs_per_prod, cancel_waves)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    last = await run_once(msgs_per_prod, cancel_waves)
+    let dt_ns = io.monotonic_ns() - t0
+    let ms = dt_ns.to_float() / 1000000.0
+    std.io.println("RUN_MS=${ms}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}

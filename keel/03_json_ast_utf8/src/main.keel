@@ -1,0 +1,372 @@
+package bench_03_json_ast version "0.1.0"
+module main
+
+import package std
+
+enum Json {
+  Null,
+  Bool(v: Bool),
+  Int(v: Int),
+  Str(v: String),
+  Arr(items: List[Json]),
+  Obj(fields: Map[String, Json])
+}
+
+class Parser(src: Bytes, mut pos: Int)
+
+fn skip_ws(p: Parser) -> Unit / Mut {
+  while p.pos < p.src.len {
+    let c = p.src.byte_at(p.pos)
+    if c == 32 || c == 9 || c == 10 || c == 13 {
+      p.pos = p.pos + 1
+    } else {
+      break
+    }
+  }
+}
+
+fn parse_str(p: Parser) -> String / Mut {
+  p.pos = p.pos + 1 // skip '"'
+  let raw = Bytes.build { out =>
+    while p.pos < p.src.len {
+      let c = p.src.byte_at(p.pos)
+      if c == 34 {
+        p.pos = p.pos + 1
+        break
+      }
+      if c == 92 {
+        p.pos = p.pos + 1
+        let esc = p.src.byte_at(p.pos)
+        p.pos = p.pos + 1
+        if esc == 110 { out.push_byte(10) }
+        else if esc == 116 { out.push_byte(9) }
+        else if esc == 114 { out.push_byte(13) }
+        else { out.push_byte(esc) }
+      } else {
+        out.push_byte(c)
+        p.pos = p.pos + 1
+      }
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int_val(p: Parser) -> Int / Mut {
+  let mut neg = false
+  if p.pos < p.src.len && p.src.byte_at(p.pos) == 45 {
+    neg = true
+    p.pos = p.pos + 1
+  }
+  let mut n = 0
+  while p.pos < p.src.len {
+    let c = p.src.byte_at(p.pos)
+    if c >= 48 && c <= 57 {
+      n = n.wrapping_mul(10).wrapping_add(c - 48)
+      p.pos = p.pos + 1
+    } else {
+      break
+    }
+  }
+  if neg { n.wrapping_neg() } else { n }
+}
+
+fn parse_value(p: Parser) -> Json / Mut {
+  skip_ws(p)
+  let c = p.src.byte_at(p.pos)
+  if c == 34 {
+    return .Str(parse_str(p))
+  }
+  if c == 91 {
+    p.pos = p.pos + 1
+    skip_ws(p)
+    if p.pos < p.src.len && p.src.byte_at(p.pos) == 93 {
+      p.pos = p.pos + 1
+      return .Arr([])
+    }
+    let items = MutList[Json].new()
+    while true {
+      items.push(parse_value(p))
+      skip_ws(p)
+      let sep = p.src.byte_at(p.pos)
+      if sep == 44 {
+        p.pos = p.pos + 1
+      } else {
+        p.pos = p.pos + 1 // ']'
+        break
+      }
+    }
+    return .Arr(items.snapshot())
+  }
+  if c == 123 {
+    p.pos = p.pos + 1
+    skip_ws(p)
+    if p.pos < p.src.len && p.src.byte_at(p.pos) == 125 {
+      p.pos = p.pos + 1
+      return .Obj(Map[String, Json].build { _ => unit })
+    }
+    let m = MutMap[String, Json].new()
+    while true {
+      skip_ws(p)
+      let k = parse_str(p)
+      skip_ws(p)
+      p.pos = p.pos + 1 // ':'
+      let v = parse_value(p)
+      let _ = m.insert(k, v)
+      skip_ws(p)
+      let sep = p.src.byte_at(p.pos)
+      if sep == 44 {
+        p.pos = p.pos + 1
+      } else {
+        p.pos = p.pos + 1 // '}'
+        break
+      }
+    }
+    return .Obj(m.snapshot())
+  }
+  if c == 116 {
+    p.pos = p.pos + 4
+    return .Bool(true)
+  }
+  if c == 102 {
+    p.pos = p.pos + 5
+    return .Bool(false)
+  }
+  if c == 110 {
+    p.pos = p.pos + 4
+    return .Null
+  }
+  .Int(parse_int_val(p))
+}
+
+fn transform(j: Json, depth: Int) -> Json / {} {
+  match j {
+    .Null => .Null,
+    .Bool(b) => .Bool(!b),
+    .Int(n) => .Int(n.wrapping_mul(3).wrapping_add(depth)),
+    .Str(s) => .Str(s),
+    .Arr(items) => {
+      let out = List[Json].build { b =>
+        let mut i = 0
+        while i < items.len {
+          match items.get(i) {
+            .Some(v) => b.push(transform(v, depth + 1)),
+            .None => unit
+          }
+          i = i + 1
+        }
+      }
+      .Arr(out)
+    },
+    .Obj(fields) => {
+      let ents = fields.entries()
+      let out = Map[String, Json].build { mb =>
+        let mut i = 0
+        while i < ents.len {
+          match ents.get(i) {
+            .Some((k, v)) => { let _ = mb.insert(k, transform(v, depth + 1)) },
+            .None => unit
+          }
+          i = i + 1
+        }
+      }
+      .Obj(out)
+    }
+  }
+}
+
+fn write_json(out: scoped mut Bytes, j: Json) -> Unit / {} {
+  match j {
+    .Null => out.push_string("null"),
+    .Bool(b) => out.push_string(if b { "true" } else { "false" }),
+    .Int(n) => out.push_string("${n}"),
+    .Str(s) => {
+      out.push_byte(34)
+      let raw = s.bytes()
+      let mut i = 0
+      while i < raw.len {
+        let c = raw.byte_at(i)
+        if c == 34 { out.push_string("\\\"") }
+        else if c == 92 { out.push_string("\\\\") }
+        else if c == 10 { out.push_string("\\n") }
+        else { out.push_byte(c) }
+        i = i + 1
+      }
+      out.push_byte(34)
+    },
+    .Arr(items) => {
+      out.push_byte(91)
+      let mut i = 0
+      while i < items.len {
+        if i > 0 { out.push_byte(44) }
+        match items.get(i) { .Some(v) => write_json(out, v), .None => unit }
+        i = i + 1
+      }
+      out.push_byte(93)
+    },
+    .Obj(fields) => {
+      out.push_byte(123)
+      let ents = fields.entries()
+      let mut i = 0
+      while i < ents.len {
+        if i > 0 { out.push_byte(44) }
+        match ents.get(i) {
+          .Some((k, v)) => {
+            write_json(out, .Str(k))
+            out.push_byte(58)
+            write_json(out, v)
+          },
+          .None => unit
+        }
+        i = i + 1
+      }
+      out.push_byte(125)
+    }
+  }
+}
+
+fn count_runes_and_tags(j: Json, tags: MutSet[String]) -> Int / Mut {
+  match j {
+    .Null => 1,
+    .Bool(b) => if b { 2 } else { 3 },
+    .Int(n) => n & 255,
+    .Str(s) => {
+      let _ = tags.insert(s)
+      s.runes().len
+    },
+    .Arr(items) => {
+      let mut sum = 0
+      let mut i = 0
+      while i < items.len {
+        match items.get(i) {
+          .Some(v) => sum = sum.wrapping_add(count_runes_and_tags(v, tags)),
+          .None => unit
+        }
+        i = i + 1
+      }
+      sum
+    },
+    .Obj(fields) => {
+      let ents = fields.entries()
+      let mut sum = 0
+      let mut i = 0
+      while i < ents.len {
+        match ents.get(i) {
+          .Some((k, v)) => {
+            sum = sum.wrapping_add(k.runes().len)
+            sum = sum.wrapping_add(count_runes_and_tags(v, tags))
+          },
+          .None => unit
+        }
+        i = i + 1
+      }
+      sum
+    }
+  }
+}
+
+fn fnv1a_bytes(b: Bytes) -> Int / {} {
+  let mut h: Int = -3750763034362895579 // 0xcbf29ce484222325
+  let mut i = 0
+  while i < b.len {
+    h = (h ^ b.byte_at(i)).wrapping_mul(1099511628211)
+    i = i + 1
+  }
+  h
+}
+
+fn mutual_a(n: Int, acc: Int) -> Bounce[Int] / {} {
+  if n == 0 { .Done(acc) } else { .More(() => mutual_b(n - 1, acc.wrapping_add(n.wrapping_mul(7)))) }
+}
+
+fn mutual_b(n: Int, acc: Int) -> Bounce[Int] / {} {
+  if n == 0 { .Done(acc) } else { .More(() => mutual_a(n - 1, acc ^ n.wrapping_mul(13))) }
+}
+
+fn build_fixture(n_items: Int) -> Bytes / {} {
+  Bytes.build { out =>
+    out.push_string("{\"records\":[")
+    let mut i = 0
+    while i < n_items {
+      if i > 0 { out.push_byte(44) }
+      let tag = match i % 4 {
+        0 => "alpha_雪_${i % 16}",
+        1 => "beta_🚀_${i % 16}",
+        2 => "gamma_αβ_${i % 16}",
+        _ => "delta\\nquote\\\"_${i % 16}"
+      }
+      let flag = if (i % 2) == 0 { "true" } else { "false" }
+      out.push_string("{\"id\":${i},\"name\":\"${tag}\",\"active\":${flag},\"meta\":{\"score\":${i * 17 - 500},\"nil\":null,\"nums\":[${i},${i + 1},${i * 2}]}}")
+      i = i + 1
+    }
+    out.push_string("]}")
+  }
+}
+
+fn run_once(src: Bytes, reps: Int, tramp_steps: Int) -> Int / Mut {
+  let mut acc = 0
+  let mut i = 0
+  while i < reps {
+    let p = Parser(src, 0)
+    let ast = parse_value(p)
+    let ast2 = transform(ast, 1)
+    let tags = MutSet[String].new()
+    let rcount = count_runes_and_tags(ast2, tags)
+    let ser = Bytes.build { out => write_json(out, ast2) }
+    let h = fnv1a_bytes(ser)
+    acc = acc.wrapping_mul(31).wrapping_add(h).wrapping_add(rcount).wrapping_add(tags.snapshot().len)
+    i = i + 1
+  }
+  acc ^ trampoline(mutual_a(tramp_steps, 17))
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int_arg(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int_arg(s, 1), .None => 1 }
+  let runs = match args.get(1) { .Some(s) => parse_int_arg(s, 3), .None => 3 }
+  let reps = match args.get(2) { .Some(s) => parse_int_arg(s, 10), .None => 10 }
+  let src = build_fixture(250)
+  let tramp_steps = 10000
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = run_once(src, reps, tramp_steps)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    last = run_once(src, reps, tramp_steps)
+    let dt_ns = io.monotonic_ns() - t0
+    let ms = dt_ns.to_float() / 1000000.0
+    std.io.println("RUN_MS=${ms}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}

@@ -1,0 +1,298 @@
+package keel_deep_bug_hunt version "0.1.0"
+module main
+
+import package std
+
+fn mix(a: Int, b: Int) -> Int / {} {
+  let mut z = (a ^ b).wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+/* ============================================================================
+ * 1. Optimizer Panic-Safe DCE & IEEE-754 Algebraic Traps
+ *    (Must NEVER eliminate panicking dead ops or fold NaN/Inf/-0.0 wrongly!)
+ * ============================================================================ */
+
+fn dead_div_zero(x: Int) -> Int / {} {
+  let _ = x / 0
+  42
+}
+
+fn dead_overflow_add(x: Int) -> Int / {} {
+  let _ = x + 1
+  42
+}
+
+fn dead_oob_index(xs: List[Int]) -> Int / {} {
+  let _ = xs[99]
+  42
+}
+
+fn dead_bad_shift(x: Int, s: Int) -> Int / {} {
+  let _ = x << s
+  42
+}
+
+fn float_alg_traps(nan: Float, inf: Float, nz: Float) -> Int / {} {
+  let mut bits = 0
+  // NaN == NaN MUST be false even if optimizer sees identical SSA value!
+  if nan == nan { bits = bits | 1 }
+  if nan != nan { bits = bits | 2 }
+  // Inf * 0.0 MUST be NaN (not 0.0!)
+  let iz = inf * 0.0
+  if iz != iz { bits = bits | 4 }
+  // NaN * 0.0 MUST be NaN
+  let nz_nan = nan * 0.0
+  if nz_nan != nz_nan { bits = bits | 8 }
+  // (-0.0) + (-0.0) MUST preserve -0.0 (1.0 / (-0.0) == -Inf < 0.0)
+  let sum_nz = nz + nz
+  if (1.0 / sum_nz) < 0.0 { bits = bits | 16 }
+  // (-0.0) + (+0.0) MUST be +0.0 (1.0 / (+0.0) == +Inf > 0.0)
+  let sum_pz = nz + 0.0
+  if (1.0 / sum_pz) > 0.0 { bits = bits | 32 }
+  // x - x for Inf MUST be NaN (not 0.0!)
+  let inf_sub = inf - inf
+  if inf_sub != inf_sub { bits = bits | 64 }
+  // Tuple & record structural == containing NaN MUST be false!
+  if (1, nan) == (1, nan) { bits = bits | 128 }
+  if (1, nan) != (1, nan) { bits = bits | 256 }
+  // Tuple with -0.0 == +0.0 MUST be true!
+  if (1, nz) == (1, 0.0) { bits = bits | 512 }
+  bits
+}
+
+fn test_opt_traps() -> Int / {} {
+  let max_i: Int = 9223372036854775807
+  let mut acc = 0
+  acc = mix(acc, match recover { dead_div_zero(7) } { .Err(_) => 101, .Ok(v) => v })
+  acc = mix(acc, match recover { dead_overflow_add(max_i) } { .Err(_) => 102, .Ok(v) => v })
+  acc = mix(acc, match recover { dead_oob_index([1, 2]) } { .Err(_) => 103, .Ok(v) => v })
+  acc = mix(acc, match recover { dead_bad_shift(1, 64) } { .Err(_) => 104, .Ok(v) => v })
+  acc = mix(acc, match recover { dead_bad_shift(1, -1) } { .Err(_) => 105, .Ok(v) => v })
+  let nan = 0.0 / 0.0
+  let inf = 1.0 / 0.0
+  let nz = -0.0
+  acc = mix(acc, float_alg_traps(nan, inf, nz))
+  acc
+}
+
+/* ============================================================================
+ * 2. Signed Division/Remainder, Negative Wrapping Shifts & Edge Ints
+ * ============================================================================ */
+
+fn test_int_edges() -> Int / {} {
+  let min_i: Int = -9223372036854775807 - 1
+  let mut acc = 0
+  // Truncation toward zero on negative operands
+  acc = mix(acc, (-7) / 2)
+  acc = mix(acc, (-7) % 2)
+  acc = mix(acc, 7 / (-2))
+  acc = mix(acc, 7 % (-2))
+  acc = mix(acc, (-7) / (-2))
+  acc = mix(acc, (-7) % (-2))
+  acc = mix(acc, min_i / 1)
+  acc = mix(acc, min_i % 1)
+  acc = mix(acc, min_i / 2)
+  acc = mix(acc, min_i % 2)
+  acc = mix(acc, 0 / (-1))
+  acc = mix(acc, 0 % (-1))
+  // Wrapping shifts with negative, zero, 63, 64, large values!
+  acc = mix(acc, 1.wrapping_shl(0))
+  acc = mix(acc, 1.wrapping_shl(63))
+  acc = mix(acc, 1.wrapping_shl(64))
+  acc = mix(acc, 1.wrapping_shl(-1))
+  acc = mix(acc, 1.wrapping_shl(-65))
+  acc = mix(acc, min_i.wrapping_shr(-1))
+  acc = mix(acc, min_i.wrapping_ushr(-1))
+  acc = mix(acc, min_i.wrapping_ushr(64))
+  acc = mix(acc, min_i.wrapping_shr(64))
+  // Saturating mul / div edge cases
+  acc = mix(acc, 9223372036854775807.saturating_mul(2))
+  acc = mix(acc, min_i.saturating_mul(2))
+  acc = mix(acc, min_i.saturating_mul(-1))
+  acc = mix(acc, 9223372036854775807.saturating_mul(-2))
+  acc
+}
+
+/* ============================================================================
+ * 3. CTFE Escaping Closure & Shared Pure Helper (P2 const_reachable stress)
+ * ============================================================================ */
+
+record FnBox(f: fn(Int) -> Int / {})
+
+fn call_boxed(b: FnBox, x: Int) -> Int / {} {
+  let f = b.f
+  f(x)
+}
+
+fn shared_pure_work(n: Int) -> Int / {} {
+  let bx = FnBox(x => x.wrapping_mul(13).wrapping_add(5))
+  let mut i = 0
+  let mut s = 0
+  while i < n {
+    s = s.wrapping_add(call_boxed(bx, i))
+    i = i + 1
+  }
+  s
+}
+
+const CTFE_ESCAPED_CLOSURE: Int = shared_pure_work(40)
+
+/* ============================================================================
+ * 4. Collections: Tuple-Key Maps/Sets, Snapshot Isolation, Builder Panic Unwind
+ * ============================================================================ */
+
+fn test_collections_and_builders() -> Int / Mut {
+  // 4a. Tuple-key Map & Set + insertion order
+  let m = Map[(Int, String), Int].build { mb =>
+    let mut i = 0
+    while i < 64 {
+      let _ = mb.insert((i % 16, "k_${i % 8}"), i * 11)
+      i = i + 1
+    }
+  }
+  let mut acc = m.len
+  let ents = m.entries()
+  let mut i = 0
+  while i < ents.len {
+    match ents.get(i) {
+      .Some(((k1, k2), v)) => acc = mix(acc, k1 * 1000 + k2.bytes().len * 10 + v + i),
+      .None => unit
+    }
+    i = i + 1
+  }
+
+  // 4b. MutList / MutMap snapshot isolation!
+  let ml = MutList[Int].new()
+  ml.push(10); ml.push(20); ml.push(30)
+  let snap_l = ml.snapshot()
+  ml.push(40); ml.push(50)
+  acc = mix(acc, snap_l.len * 100 + ml.len)
+
+  let mm = MutMap[String, Int].new()
+  let _ = mm.insert("a", 1)
+  let _ = mm.insert("b", 2)
+  let snap_m = mm.snapshot()
+  let _ = mm.insert("a", 999)
+  let _ = mm.insert("c", 3)
+  let snap_a = match snap_m.get("a") { .Some(v) => v, .None => -1 }
+  let live_a = match mm.get("a") { .Some(v) => v, .None => -1 }
+  acc = mix(acc, snap_a * 10000 + live_a + snap_m.len * 10 + mm.len)
+
+  // 4c. Panic inside scoped mut builders + defer cleanup
+  let mut cleaned = 0
+  let r1 = recover {
+    let _ = List[Int].build { b =>
+      defer { cleaned = cleaned + 1 }
+      b.push(1); b.push(2)
+      panic("list_build_boom")
+    }
+    0
+  }
+  let r2 = recover {
+    let _ = Map[String, Int].build { b =>
+      defer { cleaned = cleaned + 10 }
+      let _ = b.insert("x", 1)
+      panic("map_build_boom")
+    }
+    0
+  }
+  let r3 = recover {
+    let _ = Bytes.build { b =>
+      defer { cleaned = cleaned + 100 }
+      b.push_byte(65)
+      b.set_byte(99, 66) // OOB panic!
+    }
+    0
+  }
+  acc = mix(acc, cleaned)
+  acc = mix(acc, match r1 { .Err(_) => 1, .Ok(_) => 0 })
+  acc = mix(acc, match r2 { .Err(_) => 2, .Ok(_) => 0 })
+  acc = mix(acc, match r3 { .Err(_) => 4, .Ok(_) => 0 })
+  acc
+}
+
+/* ============================================================================
+ * 5. UTF-8 Validation & Rune Spans Corner Cases
+ * ============================================================================ */
+
+fn test_utf8_corners() -> Int / {} {
+  let s = "aα雪🚀b"
+  let spans = s.rune_spans()
+  let mut acc = spans.len
+  let mut i = 0
+  while i < spans.len {
+    match spans.get(i) {
+      .Some((r, st, en)) => acc = mix(acc, r.to_string().bytes().len * 100 + st * 10 + en),
+      .None => unit
+    }
+    i = i + 1
+  }
+  // Empty string rune_spans
+  acc = mix(acc, "".rune_spans().len)
+  // Strict UTF-8 rejection on Bytes.to_string():
+  // overlong 2-byte '/', UTF-16 surrogate U+D800, > U+10FFFF, truncated 3-byte, bare continuation
+  let bad1 = b"\xC0\xAF".to_string()
+  let bad2 = b"\xED\xA0\x80".to_string()
+  let bad3 = b"\xF4\x90\x80\x80".to_string()
+  let bad4 = b"\xE2\x82".to_string()
+  let bad5 = b"\x80".to_string()
+  let good = b"\xF0\x9F\x9A\x80".to_string()
+  let bits =
+    (match bad1 { .Err(_) => 1, .Ok(_) => 0 }) |
+    (match bad2 { .Err(_) => 2, .Ok(_) => 0 }) |
+    (match bad3 { .Err(_) => 4, .Ok(_) => 0 }) |
+    (match bad4 { .Err(_) => 8, .Ok(_) => 0 }) |
+    (match bad5 { .Err(_) => 16, .Ok(_) => 0 }) |
+    (match good { .Ok(g) if g == "🚀" => 32, _ => 0 })
+  mix(acc, bits)
+}
+
+/* ============================================================================
+ * 6. Dual Witnesses, Record.copy, par.map / par.reduce Edge Cases
+ * ============================================================================ */
+
+record BigRec(a: Int, b: Int, c: String, d: Bool, e: Int, f: Int)
+
+interface Score { fn score(self) -> Int / {} }
+witness ScoreA : Score for BigRec { fn score(self) -> Int / {} = self.a + self.b }
+witness ScoreB : Score for BigRec { fn score(self) -> Int / {} = self.e * 10 + self.f }
+
+fn get_score[T](x: T, using w: Score[T]) -> Int / {} = w.score(x)
+
+fn test_witness_copy_par() -> Int / {} {
+  let r0 = BigRec(1, 2, "hi", true, 5, 6)
+  let r1 = r0.copy(b = 20, f = 60)
+  let s1 = get_score(r0, using: ScoreA) + get_score(r0, using: ScoreB)
+  let s2 = get_score(r1, using: ScoreA) + get_score(r1, using: ScoreB)
+  let empty: List[Int] = []
+  let p_empty = match par.reduce(empty, (a, b) => a + b) { .None => 7, .Some(v) => v }
+  let p_single = match par.reduce([42], (a, b) => a + b) { .Some(v) => v, .None => -1 }
+  let big = List[Int].build { b =>
+    let mut i = 1
+    while i <= 257 { b.push(i); i = i + 1 }
+  }
+  let mapped = par.map(big, x => x * x)
+  let p_big = match par.reduce(mapped, (a, b) => a.wrapping_add(b)) { .Some(v) => v, .None => -1 }
+  mix(mix(s1, s2), mix(p_empty * 100 + p_single, p_big))
+}
+
+fn main() -> Result[Unit, String] / {IO, Mut} {
+  let t1 = test_opt_traps()
+  let t2 = test_int_edges()
+  let t3 = mix(CTFE_ESCAPED_CLOSURE, shared_pure_work(40))
+  let t4 = test_collections_and_builders()
+  let t5 = test_utf8_corners()
+  let t6 = test_witness_copy_par()
+  let total = mix(mix(mix(t1, t2), mix(t3, t4)), mix(t5, t6))
+  std.io.println("t1_opt=${t1}")?
+  std.io.println("t2_int=${t2}")?
+  std.io.println("t3_ctfe=${t3}")?
+  std.io.println("t4_coll=${t4}")?
+  std.io.println("t5_utf8=${t5}")?
+  std.io.println("t6_wit=${t6}")?
+  std.io.println("total=${total}")?
+  .Ok(unit)
+}

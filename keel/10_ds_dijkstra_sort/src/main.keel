@@ -1,0 +1,251 @@
+package bench_07_ds_dijkstra_sort version "0.1.0"
+module main
+
+import package std
+
+const FNV_OFFSET: Int = -3750763034362895579
+const FNV_PRIME: Int = 1099511628211
+
+fn fnv_mix(h: Int, v: Int) -> Int / {} = (h ^ v).wrapping_mul(FNV_PRIME)
+
+fn xorshift64(x: Int) -> Int / {} {
+  let mut s = x
+  s = s ^ (s << 13)
+  s = s ^ (s >>> 7)
+  s = s ^ (s << 17)
+  s
+}
+
+// 1. Sieve of Eratosthenes up to limit
+fn run_sieve(limit: Int) -> Int / Mut {
+  let is_comp = MutList[Int].new()
+  let mut i = 0
+  while i <= limit { is_comp.push(0); i = i + 1 }
+  let mut p = 2
+  while p * p <= limit {
+    if is_comp[p] == 0 {
+      let mut m = p * p
+      while m <= limit {
+        is_comp.set(m, 1)
+        m = m + p
+      }
+    }
+    p = p + 1
+  }
+  let mut h = FNV_OFFSET
+  let mut count = 0
+  let mut k = 2
+  while k <= limit {
+    if is_comp[k] == 0 {
+      count = count + 1
+      h = fnv_mix(h, k)
+    }
+    k = k + 1
+  }
+  fnv_mix(h, count)
+}
+
+// 2. Bottom-up iterative MergeSort on N deterministic integers
+fn run_mergesort(n: Int) -> Int / Mut {
+  let a = MutList[Int].new()
+  let b = MutList[Int].new()
+  let mut st = 0x123456789ABCDEF
+  let mut i = 0
+  while i < n {
+    st = xorshift64(st)
+    a.push(st & 0x7FFFFFFF)
+    b.push(0)
+    i = i + 1
+  }
+  let mut width = 1
+  while width < n {
+    let mut left = 0
+    while left < n {
+      let mid = if left + width < n { left + width } else { n }
+      let right = if left + width * 2 < n { left + width * 2 } else { n }
+      let mut p = left
+      let mut q = mid
+      let mut dst = left
+      while p < mid && q < right {
+        if a[p] <= a[q] {
+          b.set(dst, a[p]); p = p + 1
+        } else {
+          b.set(dst, a[q]); q = q + 1
+        }
+        dst = dst + 1
+      }
+      while p < mid { b.set(dst, a[p]); p = p + 1; dst = dst + 1 }
+      while q < right { b.set(dst, a[q]); q = q + 1; dst = dst + 1 }
+      let mut c = left
+      while c < right { a.set(c, b[c]); c = c + 1 }
+      left = left + width * 2
+    }
+    width = width * 2
+  }
+  let mut h = FNV_OFFSET
+  let mut j = 0
+  while j < n {
+    if j > 0 && a[j - 1] > a[j] { panic("sort order violated") }
+    if (j & 63) == 0 { h = fnv_mix(h, a[j]) }
+    j = j + 1
+  }
+  fnv_mix(h, a[n - 1])
+}
+
+// 3. Binary Min-Heap Dijkstra on sparse directed graph (V vertices, 6 edges/vertex)
+fn heap_push(hk: MutList[Int], hv: MutList[Int], key: Int, val: Int) -> Unit / Mut {
+  let mut idx = hk.len
+  hk.push(key)
+  hv.push(val)
+  while idx > 0 {
+    let par = (idx - 1) >>> 1
+    if hk[par] <= hk[idx] { return unit }
+    let tk = hk[par]; hk.set(par, hk[idx]); hk.set(idx, tk)
+    let tv = hv[par]; hv.set(par, hv[idx]); hv.set(idx, tv)
+    idx = par
+  }
+}
+
+fn heap_pop(hk: MutList[Int], hv: MutList[Int]) -> (Int, Int) / Mut {
+  let top_k = hk[0]
+  let top_v = hv[0]
+  let last_k = match hk.pop() { .Some(x) => x, .None => 0 }
+  let last_v = match hv.pop() { .Some(x) => x, .None => 0 }
+  let len = hk.len
+  if len > 0 {
+    hk.set(0, last_k)
+    hv.set(0, last_v)
+    let mut idx = 0
+    let mut sifting = true
+    while sifting {
+      let l = idx * 2 + 1
+      if l >= len {
+        sifting = false
+      } else {
+        let r = l + 1
+        let best = if r < len && hk[r] < hk[l] { r } else { l }
+        if hk[idx] <= hk[best] {
+          sifting = false
+        } else {
+          let tk = hk[idx]; hk.set(idx, hk[best]); hk.set(best, tk)
+          let tv = hv[idx]; hv.set(idx, hv[best]); hv.set(best, tv)
+          idx = best
+        }
+      }
+    }
+  }
+  (top_k, top_v)
+}
+
+fn run_dijkstra(v_count: Int) -> Int / Mut {
+  let deg = 6
+  let to = MutList[Int].new()
+  let wt = MutList[Int].new()
+  let mut st = 0x517CC1B727220A95
+  let mut u = 0
+  while u < v_count {
+    let mut e = 0
+    while e < deg {
+      st = xorshift64(st)
+      let dst = (st & 0x7FFFFFFF) % v_count
+      st = xorshift64(st)
+      let w = ((st & 0x7FFFFFFF) % 997) + 1
+      to.push(dst)
+      wt.push(w)
+      e = e + 1
+    }
+    u = u + 1
+  }
+  let inf = 1000000000000
+  let dist = MutList[Int].new()
+  let mut di = 0
+  while di < v_count { dist.push(inf); di = di + 1 }
+  let hk = MutList[Int].new()
+  let hv = MutList[Int].new()
+  let mut h = FNV_OFFSET
+  let mut s_idx = 0
+  while s_idx < 4 {
+    let src = (s_idx * (v_count / 4)) % v_count
+    let mut r = 0
+    while r < v_count { dist.set(r, inf); r = r + 1 }
+    dist.set(src, 0)
+    heap_push(hk, hv, 0, src)
+    while hk.len > 0 {
+      let (d, cur) = heap_pop(hk, hv)
+      if d <= dist[cur] {
+        let base = cur * deg
+        let mut e = 0
+        while e < deg {
+          let nxt = to[base + e]
+          let nd = d + wt[base + e]
+          if nd < dist[nxt] {
+            dist.set(nxt, nd)
+            heap_push(hk, hv, nd, nxt)
+          }
+          e = e + 1
+        }
+      }
+    }
+    let mut k = 0
+    while k < v_count {
+      if dist[k] < inf { h = fnv_mix(h, dist[k]) }
+      k = k + 1
+    }
+    s_idx = s_idx + 1
+  }
+  h
+}
+
+fn run_once() -> Int / Mut {
+  let h1 = run_sieve(200000)
+  let h2 = run_mergesort(65536)
+  let h3 = run_dijkstra(2048)
+  h1 ^ h2 ^ h3
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut s = 60
+    while s >= 0 {
+      out.push_byte(digits.byte_at((v >>> s) & 15))
+      s = s - 4
+    }
+  }
+  match raw.to_string() { .Ok(st) => st, .Err(e) => panic(e) }
+}
+
+fn parse_int_arg(s: String, fallback: Int) -> Int / {} {
+  let bs = s.bytes()
+  if bs.len == 0 { return fallback }
+  let mut acc = 0
+  let mut i = 0
+  while i < bs.len {
+    let b = bs[i]
+    if b < 48 || b > 57 { return fallback }
+    acc = acc * 10 + (b - 48)
+    i = i + 1
+  }
+  acc
+}
+
+pub fn main(args: List[String]) -> Unit / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int_arg(s, 1), .None => 1 }
+  let reps = match args.get(1) { .Some(s) => parse_int_arg(s, 5), .None => 5 }
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = run_once()
+    w = w + 1
+  }
+  let mut r = 0
+  while r < reps {
+    let t0 = io.monotonic_ns()
+    last = run_once()
+    let t1 = io.monotonic_ns()
+    let ms = (t1 - t0).to_float() / 1000000.0
+    ignore(io.println("RUN_MS=${ms}"))
+    r = r + 1
+  }
+  ignore(io.println("CHECKSUM=${hex64(last)}"))
+}

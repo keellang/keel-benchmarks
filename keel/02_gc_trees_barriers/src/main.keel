@@ -1,0 +1,150 @@
+package bench_02_gc_trees version "0.1.0"
+module main
+
+import package std
+
+enum Tree {
+  Leaf(v: Int),
+  Node(left: Tree, right: Tree, tag: Int)
+}
+
+class Holder(mut tree: Tree, mut label: String, mut rev: Int)
+
+fn make_tree(depth: Int, seed: Int) -> Tree / {} {
+  if depth <= 0 {
+    .Leaf(seed)
+  } else {
+    let l = make_tree(depth - 1, seed.wrapping_mul(3).wrapping_add(1))
+    let r = make_tree(depth - 1, seed.wrapping_mul(5).wrapping_add(2))
+    .Node(l, r, (seed ^ depth) & 0xFFFF)
+  }
+}
+
+fn check_tree(t: Tree) -> Int / {} {
+  match t {
+    .Leaf(v) => v,
+    .Node(l, r, tag) => check_tree(l).wrapping_sub(check_tree(r)).wrapping_add(tag)
+  }
+}
+
+fn run_once(max_depth: Int, barrier_rounds: Int) -> Int / Mut {
+  // Phase A: binary-trees nursery churn + long-lived tree
+  let stretch = make_tree(max_depth + 1, 7)
+  let mut acc = check_tree(stretch)
+  let long_lived = make_tree(max_depth, 13)
+
+  let mut depth = 4
+  while depth <= max_depth {
+    let iters = 1 << (max_depth - depth + 4)
+    let mut chk = 0
+    let mut i = 0
+    while i < iters {
+      let t = make_tree(depth, i)
+      chk = chk.wrapping_add(check_tree(t))
+      i = i + 1
+    }
+    acc = acc.wrapping_mul(31).wrapping_add(chk)
+    depth = depth + 2
+  }
+
+  // Phase B: old-to-young write-barrier mutation matrix
+  let num_holders = 2048
+  let holders = List[Holder].build { b =>
+    let mut i = 0
+    while i < num_holders {
+      b.push(Holder(make_tree(3, i), "h_${i}", 0))
+      i = i + 1
+    }
+  }
+  // Force promotion of holders with a burst of intermediate trees
+  let mut p = 0
+  while p < 16 {
+    let _ = check_tree(make_tree(11, p))
+    p = p + 1
+  }
+  // Mutate old-gen holders to point at freshly allocated young trees + strings
+  let mut r = 0
+  while r < barrier_rounds {
+    let mut k = 0
+    while k < 128 {
+      let idx = (r * 37 + k * 17) & (num_holders - 1)
+      match holders.get(idx) {
+        .Some(h) => {
+          h.tree = make_tree(4, r * 1000 + k)
+          h.label = "r${r}_k${k}"
+          h.rev = h.rev + 1
+        },
+        .None => unit
+      }
+      k = k + 1
+    }
+    r = r + 1
+  }
+  // Checksum all surviving holders + long-lived tree
+  let mut h_acc = check_tree(long_lived)
+  let mut i = 0
+  while i < holders.len {
+    match holders.get(i) {
+      .Some(h) => {
+        h_acc = h_acc.wrapping_mul(33)
+          .wrapping_add(check_tree(h.tree))
+          .wrapping_add(h.label.bytes().len)
+          .wrapping_add(h.rev)
+      },
+      .None => unit
+    }
+    i = i + 1
+  }
+  acc ^ h_acc
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int(s, 1), .None => 1 }
+  let runs = match args.get(1) { .Some(s) => parse_int(s, 3), .None => 3 }
+  let max_depth = match args.get(2) { .Some(s) => parse_int(s, 14), .None => 14 }
+  let barrier_rounds = match args.get(3) { .Some(s) => parse_int(s, 120), .None => 120 }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = run_once(max_depth, barrier_rounds)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    last = run_once(max_depth, barrier_rounds)
+    let dt_ns = io.monotonic_ns() - t0
+    let ms = dt_ns.to_float() / 1000000.0
+    std.io.println("RUN_MS=${ms}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}

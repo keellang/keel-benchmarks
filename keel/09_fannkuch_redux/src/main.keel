@@ -1,0 +1,140 @@
+package bench_06_fannkuch_redux version "0.1.0"
+module main
+
+import package std
+
+fn fannkuch(n: Int) -> Int / Mut {
+  let p = MutList[Int].new()
+  let q = MutList[Int].new()
+  let s = MutList[Int].new()
+  let mut i = 0
+  while i < n {
+    p.push(i)
+    q.push(i)
+    s.push(i)
+    i = i + 1
+  }
+  let mut sign = 1
+  let mut max_flips = 0
+  let mut sum = 0
+  let mut done = false
+  while !done {
+    let mut q0 = p[0]
+    if q0 != 0 {
+      let mut k = 1
+      while k < n {
+        q.set(k, p[k])
+        k = k + 1
+      }
+      let mut flips = 1
+      let mut counting = true
+      while counting {
+        let qq = q[q0]
+        if qq == 0 {
+          sum = sum + sign * flips
+          if flips > max_flips { max_flips = flips }
+          counting = false
+        } else {
+          q.set(q0, q0)
+          if q0 >= 3 {
+            let mut lo = 1
+            let mut hi = q0 - 1
+            while lo < hi {
+              let t = q[lo]
+              q.set(lo, q[hi])
+              q.set(hi, t)
+              lo = lo + 1
+              hi = hi - 1
+            }
+          }
+          q0 = qq
+          flips = flips + 1
+        }
+      }
+    }
+    if sign == 1 {
+      let t = p[1]
+      p.set(1, p[0])
+      p.set(0, t)
+      sign = -1
+    } else {
+      let t = p[1]
+      p.set(1, p[2])
+      p.set(2, t)
+      sign = 1
+      let mut idx = 2
+      let mut stepped = false
+      while idx < n && !stepped {
+        let sx = s[idx]
+        if sx != 0 {
+          s.set(idx, sx - 1)
+          stepped = true
+        } else {
+          if idx == n - 1 {
+            done = true
+            stepped = true
+          } else {
+            s.set(idx, idx)
+            let t0 = p[0]
+            let mut m = 0
+            while m <= idx {
+              p.set(m, p[m + 1])
+              m = m + 1
+            }
+            p.set(idx + 1, t0)
+            idx = idx + 1
+          }
+        }
+      }
+    }
+  }
+  (sum & 0xFFFFFFFF) | ((max_flips & 0xFFFFFFFF) << 32)
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut s = 60
+    while s >= 0 {
+      out.push_byte(digits.byte_at((v >>> s) & 15))
+      s = s - 4
+    }
+  }
+  match raw.to_string() { .Ok(st) => st, .Err(e) => panic(e) }
+}
+
+fn parse_int_arg(s: String, fallback: Int) -> Int / {} {
+  let bs = s.bytes()
+  if bs.len == 0 { return fallback }
+  let mut acc = 0
+  let mut i = 0
+  while i < bs.len {
+    let b = bs[i]
+    if b < 48 || b > 57 { return fallback }
+    acc = acc * 10 + (b - 48)
+    i = i + 1
+  }
+  acc
+}
+
+pub fn main(args: List[String]) -> Unit / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int_arg(s, 1), .None => 1 }
+  let reps = match args.get(1) { .Some(s) => parse_int_arg(s, 5), .None => 5 }
+  let n = match args.get(2) { .Some(s) => parse_int_arg(s, 9), .None => 9 }
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = fannkuch(n)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < reps {
+    let t0 = io.monotonic_ns()
+    last = fannkuch(n)
+    let t1 = io.monotonic_ns()
+    let ms = (t1 - t0).to_float() / 1000000.0
+    ignore(io.println("RUN_MS=${ms}"))
+    r = r + 1
+  }
+  ignore(io.println("CHECKSUM=${hex64(last)}"))
+}

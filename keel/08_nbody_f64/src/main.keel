@@ -1,0 +1,187 @@
+package bench_05_nbody_f64 version "0.1.0"
+module main
+
+import package std
+
+const PI: Float = 3.141592653589793
+const SOLAR_MASS: Float = 39.47841760435743
+const DAYS_PER_YEAR: Float = 365.24
+
+class Body(
+  mut x: Float, mut y: Float, mut z: Float,
+  mut vx: Float, mut vy: Float, mut vz: Float,
+  mass: Float
+)
+
+fn sqrt_nr(x: Float) -> Float / {} {
+  let mut g = if x > 1.0 { x * 0.5 } else { 1.0 }
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g = 0.5 * (g + x / g)
+  g
+}
+
+fn make_bodies() -> List[Body] / Mut {
+  let sun = Body(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, SOLAR_MASS)
+  let jupiter = Body(
+    4.84143144246472090e+00, -1.16032004402742839e+00, -1.03622044471123109e-01,
+    1.66007664274403694e-03 * DAYS_PER_YEAR, 7.69901118419740425e-03 * DAYS_PER_YEAR, -6.90460016972063023e-05 * DAYS_PER_YEAR,
+    9.54791938424326609e-04 * SOLAR_MASS
+  )
+  let saturn = Body(
+    8.34336671824457987e+00, 4.12479856412430479e+00, -4.03523417114321381e-01,
+    -2.76742510726862411e-03 * DAYS_PER_YEAR, 4.99852801234917238e-03 * DAYS_PER_YEAR, 2.30417297573763929e-05 * DAYS_PER_YEAR,
+    2.85885980666130812e-04 * SOLAR_MASS
+  )
+  let uranus = Body(
+    1.28943695621391310e+01, -1.51111514016986312e+01, -2.23307578892655734e-01,
+    2.96460137564761618e-03 * DAYS_PER_YEAR, 2.37847173959480950e-03 * DAYS_PER_YEAR, -2.96589568540237556e-05 * DAYS_PER_YEAR,
+    4.36624404335156298e-05 * SOLAR_MASS
+  )
+  let neptune = Body(
+    1.53796971148509165e+01, -2.59193146099879641e+01, 1.79258772950371181e-01,
+    2.68067772490389322e-03 * DAYS_PER_YEAR, 1.62824170038242295e-03 * DAYS_PER_YEAR, -9.51592254519715870e-05 * DAYS_PER_YEAR,
+    5.15138902046611451e-05 * SOLAR_MASS
+  )
+  let bodies = [sun, jupiter, saturn, uranus, neptune]
+  let mut px = 0.0
+  let mut py = 0.0
+  let mut pz = 0.0
+  let mut i = 0
+  while i < 5 {
+    let b = bodies[i]
+    px = px + b.vx * b.mass
+    py = py + b.vy * b.mass
+    pz = pz + b.vz * b.mass
+    i = i + 1
+  }
+  sun.vx = -px / SOLAR_MASS
+  sun.vy = -py / SOLAR_MASS
+  sun.vz = -pz / SOLAR_MASS
+  bodies
+}
+
+fn energy(bodies: List[Body]) -> Float / {} {
+  let mut e = 0.0
+  let mut i = 0
+  while i < 5 {
+    let bi = bodies[i]
+    e = e + 0.5 * bi.mass * (bi.vx * bi.vx + bi.vy * bi.vy + bi.vz * bi.vz)
+    let mut j = i + 1
+    while j < 5 {
+      let bj = bodies[j]
+      let dx = bi.x - bj.x
+      let dy = bi.y - bj.y
+      let dz = bi.z - bj.z
+      let dist = sqrt_nr(dx * dx + dy * dy + dz * dz)
+      e = e - (bi.mass * bj.mass) / dist
+      j = j + 1
+    }
+    i = i + 1
+  }
+  e
+}
+
+fn advance(bodies: List[Body], dt: Float) -> Unit / Mut {
+  let mut i = 0
+  while i < 5 {
+    let bi = bodies[i]
+    let mut j = i + 1
+    while j < 5 {
+      let bj = bodies[j]
+      let dx = bi.x - bj.x
+      let dy = bi.y - bj.y
+      let dz = bi.z - bj.z
+      let dsq = dx * dx + dy * dy + dz * dz
+      let dist = sqrt_nr(dsq)
+      let mag = dt / (dsq * dist)
+      let mj = bj.mass * mag
+      let mi = bi.mass * mag
+      bi.vx = bi.vx - dx * mj
+      bi.vy = bi.vy - dy * mj
+      bi.vz = bi.vz - dz * mj
+      bj.vx = bj.vx + dx * mi
+      bj.vy = bj.vy + dy * mi
+      bj.vz = bj.vz + dz * mi
+      j = j + 1
+    }
+    i = i + 1
+  }
+  let mut k = 0
+  while k < 5 {
+    let bk = bodies[k]
+    bk.x = bk.x + dt * bk.vx
+    bk.y = bk.y + dt * bk.vy
+    bk.z = bk.z + dt * bk.vz
+    k = k + 1
+  }
+}
+
+fn run_once(steps: Int) -> Int / Mut {
+  let bodies = make_bodies()
+  let e0 = energy(bodies)
+  let mut s = 0
+  while s < steps {
+    advance(bodies, 0.01)
+    s = s + 1
+  }
+  let e1 = energy(bodies)
+  e0.to_bits() ^ e1.to_bits() ^ bodies[1].x.to_bits()
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut s = 60
+    while s >= 0 {
+      out.push_byte(digits.byte_at((v >>> s) & 15))
+      s = s - 4
+    }
+  }
+  match raw.to_string() { .Ok(st) => st, .Err(e) => panic(e) }
+}
+
+fn parse_int_arg(s: String, fallback: Int) -> Int / {} {
+  let bs = s.bytes()
+  if bs.len == 0 { return fallback }
+  let mut acc = 0
+  let mut i = 0
+  while i < bs.len {
+    let b = bs[i]
+    if b < 48 || b > 57 { return fallback }
+    acc = acc * 10 + (b - 48)
+    i = i + 1
+  }
+  acc
+}
+
+pub fn main(args: List[String]) -> Unit / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int_arg(s, 1), .None => 1 }
+  let reps = match args.get(1) { .Some(s) => parse_int_arg(s, 5), .None => 5 }
+  let steps = match args.get(2) { .Some(s) => parse_int_arg(s, 100000), .None => 100000 }
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = run_once(steps)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < reps {
+    let t0 = io.monotonic_ns()
+    last = run_once(steps)
+    let t1 = io.monotonic_ns()
+    let ms = (t1 - t0).to_float() / 1000000.0
+    ignore(io.println("RUN_MS=${ms}"))
+    r = r + 1
+  }
+  ignore(io.println("CHECKSUM=${hex64(last)}"))
+}

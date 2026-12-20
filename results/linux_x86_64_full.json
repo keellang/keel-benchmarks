@@ -1,0 +1,2433 @@
+{
+  "os": "Linux",
+  "arch": "x86_64",
+  "scale": "full",
+  "tools": {
+    "keel": "<keel-repo>/target/bootstrap/keel",
+    "wasm_host": "<keel-repo>/runtime/keel_wasm_host.mjs",
+    "clang": "/usr/bin/clang",
+    "rustc": "/usr/bin/rustc",
+    "go": "/usr/bin/go",
+    "node": null,
+    "wasmtime": "/usr/bin/wasmtime",
+    "java25": "/usr/lib/jvm/java-25-openjdk/bin/java",
+    "javac25": "/usr/lib/jvm/java-25-openjdk/bin/javac",
+    "graal_java": null,
+    "native_image": null,
+    "dotnet": "/usr/bin/dotnet",
+    "opam": "/usr/bin/opam",
+    "ocamlopt": "/usr/bin/ocamlopt",
+    "ghc": null
+  },
+  "benchmarks": {
+    "01": {
+      "title": "01_scalar_hash (BLAKE2b 4MiB + 1M scalar)",
+      "expected_checksum": "5a608c385b7ae798",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 705.953125,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            379.291167,
+            380.07932,
+            366.824829
+          ],
+          "warm_median_ms": 379.291167,
+          "cold_wall_ms": 417.44038699835073,
+          "cold_cpu_ms": 414.454,
+          "cold_cpu_pct": 99.28459557547255,
+          "warm_cpu_ms": 1547.25,
+          "warm_cpu_pct": 99.81945958000932,
+          "peak_rss_mb": 5.984375,
+          "peak_commit_mb": 5.984375,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 1618810422,
+            "minor_gc_ns": 119378,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 13,
+              "major_gcs": 0,
+              "young_allocs": 688274,
+              "young_bytes": 28582432,
+              "old_direct_allocs": 11,
+              "promoted_objs": 264,
+              "promoted_bytes": 275456,
+              "old_live_objs": 275,
+              "old_live_bytes": 1325664,
+              "peak_old_bytes": 1325664,
+              "peak_nursery_bytes": 2097128,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 12
+            },
+            "functions": [
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.make_buffer",
+                "fn_id": 0,
+                "calls": 1,
+                "self_ns": 3303,
+                "total_ns": 41527370,
+                "alloc_objs": 3,
+                "alloc_bytes": 136
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.read_u64_le",
+                "fn_id": 1,
+                "calls": 524288,
+                "self_ns": 45188906,
+                "total_ns": 45188906,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.scalar_kernel",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 26862010,
+                "total_ns": 26862010,
+                "alloc_objs": 3,
+                "alloc_bytes": 120
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.blake2b_256_xor_first",
+                "fn_id": 3,
+                "calls": 4,
+                "self_ns": 1037560357,
+                "total_ns": 1550181660,
+                "alloc_objs": 557096,
+                "alloc_bytes": 22283840
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.main",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 42686,
+                "total_ns": 1618642932,
+                "alloc_objs": 20,
+                "alloc_bytes": 1000
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.hex64",
+                "fn_id": 5,
+                "calls": 1,
+                "self_ns": 1696,
+                "total_ns": 4077,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.rotr64",
+                "fn_id": 6,
+                "calls": 12582912,
+                "self_ns": 292865425,
+                "total_ns": 292865425,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.run_once",
+                "fn_id": 7,
+                "calls": 1,
+                "self_ns": 6300,
+                "total_ns": 1577049970,
+                "alloc_objs": 2,
+                "alloc_bytes": 80
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.parse_int",
+                "fn_id": 8,
+                "calls": 3,
+                "self_ns": 1672,
+                "total_ns": 1672,
+                "alloc_objs": 12,
+                "alloc_bytes": 504
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.pick_word",
+                "fn_id": 9,
+                "calls": 6291456,
+                "self_ns": 174521674,
+                "total_ns": 174521674,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "std@0.4.0::io.println",
+                "fn_id": 33,
+                "calls": 2,
+                "self_ns": 17157,
+                "total_ns": 17157,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.0",
+                "fn_id": 147,
+                "calls": 1,
+                "self_ns": 41449987,
+                "total_ns": 41524067,
+                "alloc_objs": 131091,
+                "alloc_bytes": 7340640
+              },
+              {
+                "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.1",
+                "fn_id": 148,
+                "calls": 1,
+                "self_ns": 2381,
+                "total_ns": 2381,
+                "alloc_objs": 2,
+                "alloc_bytes": 88
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV0",
+                "fn_id": 201,
+                "calls": 1,
+                "self_ns": 483,
+                "total_ns": 483,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV1",
+                "fn_id": 202,
+                "calls": 1,
+                "self_ns": 122,
+                "total_ns": 122,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV2",
+                "fn_id": 203,
+                "calls": 1,
+                "self_ns": 68,
+                "total_ns": 68,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV3",
+                "fn_id": 204,
+                "calls": 1,
+                "self_ns": 75,
+                "total_ns": 75,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV4",
+                "fn_id": 205,
+                "calls": 1,
+                "self_ns": 63,
+                "total_ns": 63,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV5",
+                "fn_id": 206,
+                "calls": 1,
+                "self_ns": 58,
+                "total_ns": 58,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV6",
+                "fn_id": 207,
+                "calls": 1,
+                "self_ns": 67,
+                "total_ns": 67,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV7",
+                "fn_id": 208,
+                "calls": 1,
+                "self_ns": 57,
+                "total_ns": 57,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main5:SIGMA",
+                "fn_id": 209,
+                "calls": 1,
+                "self_ns": 2536,
+                "total_ns": 2536,
+                "alloc_objs": 22,
+                "alloc_bytes": 3512
+              }
+            ]
+          }
+        },
+        {
+          "name": "C (Clang -O3)",
+          "category": "native",
+          "bin_kb": 15.9921875,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            9.623511,
+            7.981409,
+            5.634513
+          ],
+          "warm_median_ms": 7.981409,
+          "cold_wall_ms": 8.922075008740649,
+          "cold_cpu_ms": 8.576,
+          "cold_cpu_pct": 96.12113764565294,
+          "warm_cpu_ms": 34.556999999999995,
+          "warm_cpu_pct": 99.01514356492683,
+          "peak_rss_mb": 2.91796875,
+          "peak_commit_mb": 2.91796875,
+          "gc_profile": null
+        },
+        {
+          "name": "Rust (-O3)",
+          "category": "native",
+          "bin_kb": 475.21875,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            5.438283,
+            5.394958,
+            5.490748
+          ],
+          "warm_median_ms": 5.438283,
+          "cold_wall_ms": 8.715468007721938,
+          "cold_cpu_ms": 7.1579999999999995,
+          "cold_cpu_pct": 82.12984080324756,
+          "warm_cpu_ms": 23.407999999999998,
+          "warm_cpu_pct": 97.92542673172956,
+          "peak_rss_mb": 3.11328125,
+          "peak_commit_mb": 3.11328125,
+          "gc_profile": null
+        },
+        {
+          "name": "Go",
+          "category": "native",
+          "bin_kb": 2387.962890625,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            7.256566,
+            7.186066,
+            7.390499
+          ],
+          "warm_median_ms": 7.256566,
+          "cold_wall_ms": 15.227107011014596,
+          "cold_cpu_ms": 14.043,
+          "cold_cpu_pct": 92.22369022455764,
+          "warm_cpu_ms": 36.337999999999994,
+          "warm_cpu_pct": 98.76552069260937,
+          "peak_rss_mb": 5.59375,
+          "peak_commit_mb": 5.59375,
+          "gc_profile": null
+        },
+        {
+          "name": "Java 25 (HotSpot JIT)",
+          "category": "jvm",
+          "bin_kb": 5.056640625,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            7.429224,
+            7.303259,
+            7.433287,
+            7.230699,
+            7.035394
+          ],
+          "warm_median_ms": 7.303259,
+          "cold_wall_ms": 82.85112799785566,
+          "cold_cpu_ms": 147.516,
+          "cold_cpu_pct": 178.04947689284083,
+          "warm_cpu_ms": 275.135,
+          "warm_cpu_pct": 181.74548805833325,
+          "peak_rss_mb": 56.40234375,
+          "peak_commit_mb": 56.40234375,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (JIT)",
+          "category": "dotnet",
+          "bin_kb": 39.5,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            7.3828,
+            7.3912,
+            7.5585,
+            7.3699,
+            7.0972
+          ],
+          "warm_median_ms": 7.3828,
+          "cold_wall_ms": 36.33103000174742,
+          "cold_cpu_ms": 34.769999999999996,
+          "cold_cpu_pct": 95.70331476516812,
+          "warm_cpu_ms": 84.911,
+          "warm_cpu_pct": 89.73913602318598,
+          "peak_rss_mb": 32.21484375,
+          "peak_commit_mb": 32.21484375,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (NativeAOT)",
+          "category": "dotnet",
+          "bin_kb": 2060.4921875,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            10.9541,
+            7.4753,
+            7.6658
+          ],
+          "warm_median_ms": 7.6658,
+          "cold_wall_ms": 13.140455994289368,
+          "cold_cpu_ms": 12.034999999999998,
+          "cold_cpu_pct": 91.58738483071072,
+          "warm_cpu_ms": 43.558,
+          "warm_cpu_pct": 81.95185470549303,
+          "peak_rss_mb": 13.78515625,
+          "peak_commit_mb": 13.78515625,
+          "gc_profile": null
+        },
+        {
+          "name": "OCaml 5.5",
+          "category": "native",
+          "bin_kb": 1729.640625,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            59.600128,
+            60.161792,
+            59.764992
+          ],
+          "warm_median_ms": 59.764992,
+          "cold_wall_ms": 80.33568201062735,
+          "cold_cpu_ms": 78.54299999999999,
+          "cold_cpu_pct": 97.76851087118398,
+          "warm_cpu_ms": 244.14,
+          "warm_cpu_pct": 95.03546213434315,
+          "peak_rss_mb": 7.4296875,
+          "peak_commit_mb": 7.4296875,
+          "gc_profile": null
+        }
+      ]
+    },
+    "02": {
+      "title": "02_gc_trees_barriers (Depth 14 + 120 barrier rounds)",
+      "expected_checksum": "83ae29d65168059e",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 640.6953125,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            306.976507,
+            312.890687,
+            313.110652
+          ],
+          "warm_median_ms": 312.890687,
+          "cold_wall_ms": 328.518898008042,
+          "cold_cpu_ms": 326.65999999999997,
+          "cold_cpu_pct": 99.43415796798499,
+          "warm_cpu_ms": 1247.684,
+          "warm_cpu_pct": 99.75995888533777,
+          "peak_rss_mb": 43.8203125,
+          "peak_commit_mb": 43.8203125,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 617695556,
+            "minor_gc_ns": 38681097,
+            "major_gc_ns": 26676223,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 148,
+              "major_gcs": 8,
+              "young_allocs": 3986284,
+              "young_bytes": 312157032,
+              "old_direct_allocs": 1,
+              "promoted_objs": 1490844,
+              "promoted_bytes": 118397216,
+              "old_live_objs": 359251,
+              "old_live_bytes": 28420752,
+              "peak_old_bytes": 33673976,
+              "peak_nursery_bytes": 2097152,
+              "major_swept_objs": 1131594,
+              "major_swept_bytes": 89976624,
+              "write_barriers": 15293
+            },
+            "functions": [
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.check_tree",
+                "fn_id": 0,
+                "calls": 3351198,
+                "self_ns": 240893576,
+                "total_ns": 240893576,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.main",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 28674,
+                "total_ns": 617678586,
+                "alloc_objs": 21,
+                "alloc_bytes": 1064
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.hex64",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 1846,
+                "total_ns": 3856,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.run_once",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 9594753,
+                "total_ns": 617627591,
+                "alloc_objs": 175245,
+                "alloc_bytes": 8346896
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.make_tree",
+                "fn_id": 4,
+                "calls": 3794590,
+                "self_ns": 301233784,
+                "total_ns": 356321782,
+                "alloc_objs": 3794590,
+                "alloc_bytes": 302938944
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.parse_int",
+                "fn_id": 5,
+                "calls": 4,
+                "self_ns": 2234,
+                "total_ns": 2234,
+                "alloc_objs": 16,
+                "alloc_bytes": 672
+              },
+              {
+                "name": "std@0.4.0::io.println",
+                "fn_id": 29,
+                "calls": 2,
+                "self_ns": 16231,
+                "total_ns": 16231,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.0",
+                "fn_id": 143,
+                "calls": 1,
+                "self_ns": 2010,
+                "total_ns": 2010,
+                "alloc_objs": 2,
+                "alloc_bytes": 88
+              },
+              {
+                "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.1",
+                "fn_id": 144,
+                "calls": 1,
+                "self_ns": 548158,
+                "total_ns": 3758777,
+                "alloc_objs": 16394,
+                "alloc_bytes": 868552
+              }
+            ]
+          }
+        },
+        {
+          "name": "C (Clang -O3)",
+          "category": "native",
+          "bin_kb": 16.203125,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            23.356451,
+            23.609228,
+            22.872866
+          ],
+          "warm_median_ms": 23.356451,
+          "cold_wall_ms": 36.84095399512444,
+          "cold_cpu_ms": 34.870000000000005,
+          "cold_cpu_pct": 94.65010055009631,
+          "warm_cpu_ms": 95.41600000000001,
+          "warm_cpu_pct": 98.41735128932181,
+          "peak_rss_mb": 5.046875,
+          "peak_commit_mb": 5.046875,
+          "gc_profile": null
+        },
+        {
+          "name": "Rust (-O3)",
+          "category": "native",
+          "bin_kb": 480.3125,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            25.156687,
+            26.042648,
+            25.703959
+          ],
+          "warm_median_ms": 25.703959,
+          "cold_wall_ms": 26.17021200421732,
+          "cold_cpu_ms": 25.208,
+          "cold_cpu_pct": 96.32325483621507,
+          "warm_cpu_ms": 106.12,
+          "warm_cpu_pct": 99.1244319858995,
+          "peak_rss_mb": 5.25390625,
+          "peak_commit_mb": 5.25390625,
+          "gc_profile": null
+        },
+        {
+          "name": "Go",
+          "category": "native",
+          "bin_kb": 2391.3525390625,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            81.524688,
+            101.140142,
+            84.447235
+          ],
+          "warm_median_ms": 84.447235,
+          "cold_wall_ms": 124.99939200642984,
+          "cold_cpu_ms": 211.187,
+          "cold_cpu_pct": 168.95042176616087,
+          "warm_cpu_ms": 589.788,
+          "warm_cpu_pct": 172.63473699590836,
+          "peak_rss_mb": 12.6171875,
+          "peak_commit_mb": 12.6171875,
+          "gc_profile": null
+        },
+        {
+          "name": "Java 25 (HotSpot JIT)",
+          "category": "jvm",
+          "bin_kb": 2.9541015625,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            22.763475,
+            15.394292,
+            15.374299,
+            16.010829,
+            20.42096
+          ],
+          "warm_median_ms": 16.010829,
+          "cold_wall_ms": 61.7698350106366,
+          "cold_cpu_ms": 131.339,
+          "cold_cpu_pct": 212.62643809455503,
+          "warm_cpu_ms": 385.58299999999997,
+          "warm_cpu_pct": 189.60075254228832,
+          "peak_rss_mb": 552.203125,
+          "peak_commit_mb": 552.203125,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (JIT)",
+          "category": "dotnet",
+          "bin_kb": 39.5,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            50.4026,
+            47.727,
+            53.3986,
+            50.9526,
+            47.9895
+          ],
+          "warm_median_ms": 50.4026,
+          "cold_wall_ms": 74.69597199815325,
+          "cold_cpu_ms": 73.809,
+          "cold_cpu_pct": 98.81255712399701,
+          "warm_cpu_ms": 422.977,
+          "warm_cpu_pct": 99.51419188207103,
+          "peak_rss_mb": 66.21484375,
+          "peak_commit_mb": 66.21484375,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (NativeAOT)",
+          "category": "dotnet",
+          "bin_kb": 2060.4921875,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            33.3509,
+            33.3132,
+            36.9644
+          ],
+          "warm_median_ms": 33.3509,
+          "cold_wall_ms": 48.435769000207074,
+          "cold_cpu_ms": 46.943,
+          "cold_cpu_pct": 96.9180441830072,
+          "warm_cpu_ms": 146.892,
+          "warm_cpu_pct": 99.24618048940769,
+          "peak_rss_mb": 38.98828125,
+          "peak_commit_mb": 38.98828125,
+          "gc_profile": null
+        },
+        {
+          "name": "OCaml 5.5",
+          "category": "native",
+          "bin_kb": 1729.640625,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            59.463936,
+            59.937024,
+            60.512
+          ],
+          "warm_median_ms": 59.937024,
+          "cold_wall_ms": 64.00050799129531,
+          "cold_cpu_ms": 62.38199999999999,
+          "cold_cpu_pct": 97.47110133639025,
+          "warm_cpu_ms": 257.089,
+          "warm_cpu_pct": 99.46701928995583,
+          "peak_rss_mb": 15.0,
+          "peak_commit_mb": 15.0,
+          "gc_profile": null
+        }
+      ]
+    },
+    "03": {
+      "title": "03_json_ast_utf8 (250 records x 10 + 10k trampoline)",
+      "expected_checksum": "999fe9e0680cd451",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 690.2421875,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            77.89734,
+            77.769482,
+            77.824028
+          ],
+          "warm_median_ms": 77.824028,
+          "cold_wall_ms": 79.12547099112999,
+          "cold_cpu_ms": 77.766,
+          "cold_cpu_pct": 98.28187943262621,
+          "warm_cpu_ms": 312.964,
+          "warm_cpu_pct": 99.62454606461564,
+          "peak_rss_mb": 23.52734375,
+          "peak_commit_mb": 23.52734375,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 84705791,
+            "minor_gc_ns": 6266085,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 23,
+              "major_gcs": 0,
+              "young_allocs": 790569,
+              "young_bytes": 49715576,
+              "old_direct_allocs": 1,
+              "promoted_objs": 141066,
+              "promoted_bytes": 12348392,
+              "old_live_objs": 141067,
+              "old_live_bytes": 12348552,
+              "peak_old_bytes": 12348552,
+              "peak_nursery_bytes": 2097152,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 94
+            },
+            "functions": [
+              {
+                "name": "bench_03_json_ast@0.1.0::main.write_json",
+                "fn_id": 0,
+                "calls": 45030,
+                "self_ns": 18695471,
+                "total_ns": 19969321,
+                "alloc_objs": 221460,
+                "alloc_bytes": 11533520
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.fnv1a_bytes",
+                "fn_id": 1,
+                "calls": 10,
+                "self_ns": 5340324,
+                "total_ns": 5340324,
+                "alloc_objs": 20,
+                "alloc_bytes": 800
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_value",
+                "fn_id": 2,
+                "calls": 27520,
+                "self_ns": 12600521,
+                "total_ns": 41104533,
+                "alloc_objs": 117700,
+                "alloc_bytes": 10535360
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.build_fixture",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 678,
+                "total_ns": 562432,
+                "alloc_objs": 3,
+                "alloc_bytes": 136
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_int_arg",
+                "fn_id": 4,
+                "calls": 3,
+                "self_ns": 3366,
+                "total_ns": 3366,
+                "alloc_objs": 12,
+                "alloc_bytes": 504
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_int_val",
+                "fn_id": 5,
+                "calls": 12500,
+                "self_ns": 4389379,
+                "total_ns": 4389379,
+                "alloc_objs": 25000,
+                "alloc_bytes": 1000000
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.count_runes_and_tags",
+                "fn_id": 6,
+                "calls": 27520,
+                "self_ns": 5925147,
+                "total_ns": 7198139,
+                "alloc_objs": 110280,
+                "alloc_bytes": 7202080
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.main",
+                "fn_id": 7,
+                "calls": 1,
+                "self_ns": 18913,
+                "total_ns": 84690075,
+                "alloc_objs": 20,
+                "alloc_bytes": 1000
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.hex64",
+                "fn_id": 8,
+                "calls": 1,
+                "self_ns": 537,
+                "total_ns": 1727,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.skip_ws",
+                "fn_id": 9,
+                "calls": 97570,
+                "self_ns": 6095790,
+                "total_ns": 6095790,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.mutual_a",
+                "fn_id": 10,
+                "calls": 5001,
+                "self_ns": 269041,
+                "total_ns": 269041,
+                "alloc_objs": 10001,
+                "alloc_bytes": 680064
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.mutual_b",
+                "fn_id": 11,
+                "calls": 5000,
+                "self_ns": 254279,
+                "total_ns": 254279,
+                "alloc_objs": 10000,
+                "alloc_bytes": 680000
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.run_once",
+                "fn_id": 12,
+                "calls": 1,
+                "self_ns": 17427,
+                "total_ns": 84091344,
+                "alloc_objs": 262,
+                "alloc_bytes": 27040
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_str",
+                "fn_id": 13,
+                "calls": 20010,
+                "self_ns": 4316541,
+                "total_ns": 17144324,
+                "alloc_objs": 120060,
+                "alloc_bytes": 5942960
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.transform",
+                "fn_id": 14,
+                "calls": 27520,
+                "self_ns": 2744875,
+                "total_ns": 8851072,
+                "alloc_objs": 70090,
+                "alloc_bytes": 4304880
+              },
+              {
+                "name": "std@0.4.0::io.println",
+                "fn_id": 38,
+                "calls": 2,
+                "self_ns": 12293,
+                "total_ns": 12293,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.1",
+                "fn_id": 153,
+                "calls": 1,
+                "self_ns": 561754,
+                "total_ns": 561754,
+                "alloc_objs": 8013,
+                "alloc_bytes": 477624
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.2",
+                "fn_id": 154,
+                "calls": 1,
+                "self_ns": 1190,
+                "total_ns": 1190,
+                "alloc_objs": 2,
+                "alloc_bytes": 88
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.3",
+                "fn_id": 155,
+                "calls": 5000,
+                "self_ns": 281144,
+                "total_ns": 535423,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.4",
+                "fn_id": 156,
+                "calls": 5000,
+                "self_ns": 279184,
+                "total_ns": 538169,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.5",
+                "fn_id": 157,
+                "calls": 10,
+                "self_ns": 1425,
+                "total_ns": 19970746,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.6",
+                "fn_id": 158,
+                "calls": 20010,
+                "self_ns": 12108920,
+                "total_ns": 12397256,
+                "alloc_objs": 20010,
+                "alloc_bytes": 960480
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.7",
+                "fn_id": 159,
+                "calls": 2510,
+                "self_ns": 1171315,
+                "total_ns": 8841129,
+                "alloc_objs": 15070,
+                "alloc_bytes": 1222960
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.8",
+                "fn_id": 160,
+                "calls": 5010,
+                "self_ns": 2809021,
+                "total_ns": 8847750,
+                "alloc_objs": 62550,
+                "alloc_bytes": 5145280
+              },
+              {
+                "name": "trampoline",
+                "fn_id": 214,
+                "calls": 1,
+                "self_ns": 525455,
+                "total_ns": 1599047,
+                "alloc_objs": 1,
+                "alloc_bytes": 40
+              }
+            ]
+          }
+        },
+        {
+          "name": "C (Clang -O3)",
+          "category": "native",
+          "bin_kb": 20.4296875,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            3.084022,
+            3.304403,
+            3.016831
+          ],
+          "warm_median_ms": 3.084022,
+          "cold_wall_ms": 9.11259300482925,
+          "cold_cpu_ms": 7.324999999999999,
+          "cold_cpu_pct": 80.38326737645465,
+          "warm_cpu_ms": 15.558,
+          "warm_cpu_pct": 98.29332387338395,
+          "peak_rss_mb": 2.921875,
+          "peak_commit_mb": 2.921875,
+          "gc_profile": null
+        },
+        {
+          "name": "Rust (-O3)",
+          "category": "native",
+          "bin_kb": 509.3125,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            3.620862,
+            2.667474,
+            2.547335
+          ],
+          "warm_median_ms": 2.667474,
+          "cold_wall_ms": 6.891190001624636,
+          "cold_cpu_ms": 5.854,
+          "cold_cpu_pct": 84.94904361394603,
+          "warm_cpu_ms": 14.379999999999999,
+          "warm_cpu_pct": 91.00929430674918,
+          "peak_rss_mb": 2.8515625,
+          "peak_commit_mb": 2.8515625,
+          "gc_profile": null
+        },
+        {
+          "name": "Go",
+          "category": "native",
+          "bin_kb": 2403.8369140625,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            8.133961,
+            9.360887,
+            9.2411
+          ],
+          "warm_median_ms": 9.2411,
+          "cold_wall_ms": 15.227946991217323,
+          "cold_cpu_ms": 18.597,
+          "cold_cpu_pct": 122.12414457921197,
+          "warm_cpu_ms": 46.698,
+          "warm_cpu_pct": 126.79928283373134,
+          "peak_rss_mb": 12.03125,
+          "peak_commit_mb": 12.03125,
+          "gc_profile": null
+        },
+        {
+          "name": "Java 25 (HotSpot JIT)",
+          "category": "jvm",
+          "bin_kb": 7.9521484375,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            4.955908,
+            4.691241,
+            5.177938,
+            3.189274,
+            2.931158
+          ],
+          "warm_median_ms": 4.691241,
+          "cold_wall_ms": 50.55585000081919,
+          "cold_cpu_ms": 237.58499999999998,
+          "cold_cpu_pct": 469.9456145948495,
+          "warm_cpu_ms": 454.847,
+          "warm_cpu_pct": 465.04198522332587,
+          "peak_rss_mb": 122.7265625,
+          "peak_commit_mb": 122.7265625,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (JIT)",
+          "category": "dotnet",
+          "bin_kb": 39.5,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            11.7681,
+            11.6564,
+            11.7161,
+            11.293,
+            10.5013
+          ],
+          "warm_median_ms": 11.6564,
+          "cold_wall_ms": 37.58317900064867,
+          "cold_cpu_ms": 36.122,
+          "cold_cpu_pct": 96.11214633912833,
+          "warm_cpu_ms": 131.409,
+          "warm_cpu_pct": 98.6066143842941,
+          "peak_rss_mb": 47.1796875,
+          "peak_commit_mb": 47.1796875,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (NativeAOT)",
+          "category": "dotnet",
+          "bin_kb": 2060.4921875,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            6.0986,
+            3.8477,
+            3.59
+          ],
+          "warm_median_ms": 3.8477,
+          "cold_wall_ms": 9.22398098919075,
+          "cold_cpu_ms": 7.974,
+          "cold_cpu_pct": 86.44857366189764,
+          "warm_cpu_ms": 25.101999999999997,
+          "warm_cpu_pct": 97.72508289299049,
+          "peak_rss_mb": 25.6328125,
+          "peak_commit_mb": 25.6328125,
+          "gc_profile": null
+        },
+        {
+          "name": "OCaml 5.5",
+          "category": "native",
+          "bin_kb": 1729.640625,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            5.873152,
+            3.787008,
+            3.803136
+          ],
+          "warm_median_ms": 3.803136,
+          "cold_wall_ms": 8.93046599230729,
+          "cold_cpu_ms": 8.472,
+          "cold_cpu_pct": 94.86627021812508,
+          "warm_cpu_ms": 23.482,
+          "warm_cpu_pct": 96.72733553920683,
+          "peak_rss_mb": 7.22265625,
+          "peak_commit_mb": 7.22265625,
+          "gc_profile": null
+        }
+      ]
+    },
+    "04": {
+      "title": "04_async_concurrency (20k msgs + 100 cancel waves)",
+      "expected_checksum": "411c1722ca400de8",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 649.6640625,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            5.012801,
+            3.18632,
+            3.197041
+          ],
+          "warm_median_ms": 3.197041,
+          "cold_wall_ms": 6.950381008209661,
+          "cold_cpu_ms": 5.43,
+          "cold_cpu_pct": 78.12521347514885,
+          "warm_cpu_ms": 18.093999999999998,
+          "warm_cpu_pct": 89.15975286011395,
+          "peak_rss_mb": 5.1015625,
+          "peak_commit_mb": 5.1015625,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 7414033,
+            "minor_gc_ns": 14875,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 1,
+              "major_gcs": 0,
+              "young_allocs": 44277,
+              "young_bytes": 2302704,
+              "old_direct_allocs": 310,
+              "promoted_objs": 65,
+              "promoted_bytes": 4032,
+              "old_live_objs": 375,
+              "old_live_bytes": 44744,
+              "peak_old_bytes": 44744,
+              "peak_nursery_bytes": 2097144,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 211
+            },
+            "functions": [
+              {
+                "name": "bench_04_async@0.1.0::main.parse_int_arg",
+                "fn_id": 0,
+                "calls": 4,
+                "self_ns": 4247,
+                "total_ns": 4247,
+                "alloc_objs": 16,
+                "alloc_bytes": 672
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.main",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 25422,
+                "total_ns": 7399937,
+                "alloc_objs": 21,
+                "alloc_bytes": 1056
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.hex64",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 1047,
+                "total_ns": 3519,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.mix64",
+                "fn_id": 3,
+                "calls": 20002,
+                "self_ns": 1620215,
+                "total_ns": 1635090,
+                "alloc_objs": 20002,
+                "alloc_bytes": 800080
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.run_once",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 64188,
+                "total_ns": 7354679,
+                "alloc_objs": 973,
+                "alloc_bytes": 65184
+              },
+              {
+                "name": "std@0.4.0::io.println",
+                "fn_id": 28,
+                "calls": 2,
+                "self_ns": 12012,
+                "total_ns": 12012,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.0",
+                "fn_id": 142,
+                "calls": 1,
+                "self_ns": 2472,
+                "total_ns": 2472,
+                "alloc_objs": 2,
+                "alloc_bytes": 88
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.1",
+                "fn_id": 143,
+                "calls": 4,
+                "self_ns": 2295733,
+                "total_ns": 28404428,
+                "alloc_objs": 7,
+                "alloc_bytes": 1152
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.10",
+                "fn_id": 144,
+                "calls": 100,
+                "self_ns": 19537,
+                "total_ns": 69578,
+                "alloc_objs": 100,
+                "alloc_bytes": 5600
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.11",
+                "fn_id": 145,
+                "calls": 100,
+                "self_ns": 5860,
+                "total_ns": 5860,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.12",
+                "fn_id": 146,
+                "calls": 1,
+                "self_ns": 173,
+                "total_ns": 173,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.2",
+                "fn_id": 147,
+                "calls": 4,
+                "self_ns": 1708,
+                "total_ns": 1708,
+                "alloc_objs": 14,
+                "alloc_bytes": 1184
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.3",
+                "fn_id": 148,
+                "calls": 4,
+                "self_ns": 1965428,
+                "total_ns": 27943595,
+                "alloc_objs": 22520,
+                "alloc_bytes": 1370880
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.4",
+                "fn_id": 149,
+                "calls": 1248,
+                "self_ns": 67617,
+                "total_ns": 67617,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.5",
+                "fn_id": 150,
+                "calls": 4,
+                "self_ns": 489,
+                "total_ns": 489,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.6",
+                "fn_id": 151,
+                "calls": 4,
+                "self_ns": 1477,
+                "total_ns": 1477,
+                "alloc_objs": 14,
+                "alloc_bytes": 1184
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.7",
+                "fn_id": 152,
+                "calls": 100,
+                "self_ns": 66249,
+                "total_ns": 101437,
+                "alloc_objs": 800,
+                "alloc_bytes": 89600
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.8",
+                "fn_id": 153,
+                "calls": 100,
+                "self_ns": 18712,
+                "total_ns": 132757,
+                "alloc_objs": 100,
+                "alloc_bytes": 5600
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.9",
+                "fn_id": 154,
+                "calls": 100,
+                "self_ns": 5416,
+                "total_ns": 5416,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "Rust (-O3)",
+          "category": "native",
+          "bin_kb": 580.2109375,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            17.971783,
+            17.432048,
+            18.531861
+          ],
+          "warm_median_ms": 17.971783,
+          "cold_wall_ms": 16.7371879942948,
+          "cold_cpu_ms": 53.31999999999999,
+          "cold_cpu_pct": 318.5720326387871,
+          "warm_cpu_ms": 265.736,
+          "warm_cpu_pct": 362.43682267663223,
+          "peak_rss_mb": 2.5,
+          "peak_commit_mb": 2.5,
+          "gc_profile": null
+        },
+        {
+          "name": "Go",
+          "category": "native",
+          "bin_kb": 2564.7978515625,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            1.768472,
+            1.79005,
+            1.577806
+          ],
+          "warm_median_ms": 1.768472,
+          "cold_wall_ms": 4.2919539991999045,
+          "cold_cpu_ms": 7.552,
+          "cold_cpu_pct": 175.9571514840985,
+          "warm_cpu_ms": 18.549,
+          "warm_cpu_pct": 176.01624251504947,
+          "peak_rss_mb": 7.69921875,
+          "peak_commit_mb": 7.69921875,
+          "gc_profile": null
+        },
+        {
+          "name": "Java 25 (HotSpot JIT)",
+          "category": "jvm",
+          "bin_kb": 4.9140625,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            8.870911,
+            7.521344,
+            8.006995,
+            6.920477,
+            6.681167
+          ],
+          "warm_median_ms": 7.521344,
+          "cold_wall_ms": 67.12625799991656,
+          "cold_cpu_ms": 251.81799999999998,
+          "cold_cpu_pct": 375.1408279012261,
+          "warm_cpu_ms": 1251.984,
+          "warm_cpu_pct": 950.0719215207127,
+          "peak_rss_mb": 90.9140625,
+          "peak_commit_mb": 90.9140625,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (JIT)",
+          "category": "dotnet",
+          "bin_kb": 39.5,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            22.2369,
+            18.1815,
+            19.1255,
+            14.656,
+            14.6702
+          ],
+          "warm_median_ms": 18.1815,
+          "cold_wall_ms": 47.303446001023985,
+          "cold_cpu_ms": 139.738,
+          "cold_cpu_pct": 295.4076538038583,
+          "warm_cpu_ms": 1255.7430000000002,
+          "warm_cpu_pct": 652.3303695350005,
+          "peak_rss_mb": 36.91796875,
+          "peak_commit_mb": 36.91796875,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (NativeAOT)",
+          "category": "dotnet",
+          "bin_kb": 2060.4921875,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            10.0392,
+            8.8987,
+            7.9131
+          ],
+          "warm_median_ms": 8.8987,
+          "cold_wall_ms": 14.964507005061023,
+          "cold_cpu_ms": 82.094,
+          "cold_cpu_pct": 548.5914101429179,
+          "warm_cpu_ms": 277.11400000000003,
+          "warm_cpu_pct": 625.5655710231758,
+          "peak_rss_mb": 13.41015625,
+          "peak_commit_mb": 13.41015625,
+          "gc_profile": null
+        },
+        {
+          "name": "OCaml 5.5",
+          "category": "native",
+          "bin_kb": 1729.640625,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            38.772224,
+            35.341056,
+            33.834752
+          ],
+          "warm_median_ms": 35.341056,
+          "cold_wall_ms": 52.56267500226386,
+          "cold_cpu_ms": 156.006,
+          "cold_cpu_pct": 296.79996307889746,
+          "warm_cpu_ms": 564.1379999999999,
+          "warm_cpu_pct": 372.82753702883224,
+          "peak_rss_mb": 22.75390625,
+          "peak_commit_mb": 22.75390625,
+          "gc_profile": null
+        }
+      ]
+    },
+    "05": {
+      "title": "05_nbody_f64 (CLBG N-Body Float64, 100k steps)",
+      "expected_checksum": "401296e3ff33a77e",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 649.0859375,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            512.873701,
+            511.395662,
+            510.382275
+          ],
+          "warm_median_ms": 511.395662,
+          "cold_wall_ms": 516.0951500001829,
+          "cold_cpu_ms": 514.371,
+          "cold_cpu_pct": 99.66592400641969,
+          "warm_cpu_ms": 2045.187,
+          "warm_cpu_pct": 99.81080422627845,
+          "peak_rss_mb": 4.80859375,
+          "peak_commit_mb": 4.80859375,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 600579703,
+            "minor_gc_ns": 25545,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 32,
+              "major_gcs": 0,
+              "young_allocs": 1700097,
+              "young_bytes": 68004880,
+              "old_direct_allocs": 4,
+              "promoted_objs": 87,
+              "promoted_bytes": 4224,
+              "old_live_objs": 91,
+              "old_live_bytes": 4864,
+              "peak_old_bytes": 4864,
+              "peak_nursery_bytes": 2097128,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 4
+            },
+            "functions": [
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.make_bodies",
+                "fn_id": 0,
+                "calls": 1,
+                "self_ns": 5640,
+                "total_ns": 5640,
+                "alloc_objs": 11,
+                "alloc_bytes": 1072
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.parse_int_arg",
+                "fn_id": 1,
+                "calls": 3,
+                "self_ns": 1830,
+                "total_ns": 1830,
+                "alloc_objs": 12,
+                "alloc_bytes": 504
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.main",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 37247,
+                "total_ns": 600562861,
+                "alloc_objs": 21,
+                "alloc_bytes": 1064
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.hex64",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 1131,
+                "total_ns": 3125,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.energy",
+                "fn_id": 4,
+                "calls": 2,
+                "self_ns": 8069,
+                "total_ns": 12564,
+                "alloc_objs": 14,
+                "alloc_bytes": 560
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.advance",
+                "fn_id": 5,
+                "calls": 100000,
+                "self_ns": 412228609,
+                "total_ns": 595376114,
+                "alloc_objs": 700000,
+                "alloc_bytes": 28000000
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.sqrt_nr",
+                "fn_id": 6,
+                "calls": 1000020,
+                "self_ns": 183126455,
+                "total_ns": 183126455,
+                "alloc_objs": 1000020,
+                "alloc_bytes": 40000800
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.run_once",
+                "fn_id": 7,
+                "calls": 1,
+                "self_ns": 5126341,
+                "total_ns": 600520659,
+                "alloc_objs": 1,
+                "alloc_bytes": 40
+              },
+              {
+                "name": "$closure.#symbol:18:bench_05_nbody_f645:0.1.04:main0:.0",
+                "fn_id": 145,
+                "calls": 1,
+                "self_ns": 1994,
+                "total_ns": 1994,
+                "alloc_objs": 2,
+                "alloc_bytes": 88
+              },
+              {
+                "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main10:SOLAR_MASS",
+                "fn_id": 198,
+                "calls": 1,
+                "self_ns": 165,
+                "total_ns": 165,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main13:DAYS_PER_YEAR",
+                "fn_id": 199,
+                "calls": 1,
+                "self_ns": 69,
+                "total_ns": 69,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main2:PI",
+                "fn_id": 200,
+                "calls": 1,
+                "self_ns": 391,
+                "total_ns": 391,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "C (Clang -O3)",
+          "category": "native",
+          "bin_kb": 15.84375,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            21.283399,
+            20.823045,
+            20.828527
+          ],
+          "warm_median_ms": 20.828527,
+          "cold_wall_ms": 26.078366005094722,
+          "cold_cpu_ms": 24.141,
+          "cold_cpu_pct": 92.57098391549441,
+          "warm_cpu_ms": 86.54599999999999,
+          "warm_cpu_pct": 97.35624792842583,
+          "peak_rss_mb": 1.8203125,
+          "peak_commit_mb": 1.8203125,
+          "gc_profile": null
+        },
+        {
+          "name": "Rust (-O3)",
+          "category": "native",
+          "bin_kb": 473.5703125,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            20.925773,
+            20.909448,
+            20.918704
+          ],
+          "warm_median_ms": 20.918704,
+          "cold_wall_ms": 24.120046000462025,
+          "cold_cpu_ms": 22.286,
+          "cold_cpu_pct": 92.3961753620748,
+          "warm_cpu_ms": 91.114,
+          "warm_cpu_pct": 97.7974272749981,
+          "peak_rss_mb": 2.0859375,
+          "peak_commit_mb": 2.0859375,
+          "gc_profile": null
+        },
+        {
+          "name": "Go",
+          "category": "native",
+          "bin_kb": 2390.7919921875,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            21.154766,
+            20.751241,
+            20.776644
+          ],
+          "warm_median_ms": 20.776644,
+          "cold_wall_ms": 28.464021990657784,
+          "cold_cpu_ms": 27.86,
+          "cold_cpu_pct": 97.8779457419755,
+          "warm_cpu_ms": 89.214,
+          "warm_cpu_pct": 97.91478086930655,
+          "peak_rss_mb": 5.53515625,
+          "peak_commit_mb": 5.53515625,
+          "gc_profile": null
+        },
+        {
+          "name": "Java 25 (HotSpot JIT)",
+          "category": "jvm",
+          "bin_kb": 3.05078125,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            20.442556,
+            20.470507,
+            20.446022,
+            20.408711,
+            20.429854
+          ],
+          "warm_median_ms": 20.442556,
+          "cold_wall_ms": 58.800045007956214,
+          "cold_cpu_ms": 93.77999999999999,
+          "cold_cpu_pct": 159.48967383836296,
+          "warm_cpu_ms": 255.79199999999997,
+          "warm_cpu_pct": 124.56258684511674,
+          "peak_rss_mb": 50.2109375,
+          "peak_commit_mb": 50.2109375,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (JIT)",
+          "category": "dotnet",
+          "bin_kb": 39.5,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            20.6513,
+            20.4876,
+            20.4714,
+            20.4627,
+            20.4698
+          ],
+          "warm_median_ms": 20.4714,
+          "cold_wall_ms": 114.09981800534297,
+          "cold_cpu_ms": 112.634,
+          "cold_cpu_pct": 98.71531959387146,
+          "warm_cpu_ms": 337.3809999999999,
+          "warm_cpu_pct": 100.23624107253777,
+          "peak_rss_mb": 29.5859375,
+          "peak_commit_mb": 29.5859375,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (NativeAOT)",
+          "category": "dotnet",
+          "bin_kb": 2060.4921875,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            20.92,
+            20.9273,
+            20.8385
+          ],
+          "warm_median_ms": 20.92,
+          "cold_wall_ms": 26.19782400142867,
+          "cold_cpu_ms": 24.979,
+          "cold_cpu_pct": 95.34761359812859,
+          "warm_cpu_ms": 86.80499999999999,
+          "warm_cpu_pct": 99.31826968857125,
+          "peak_rss_mb": 12.91015625,
+          "peak_commit_mb": 12.91015625,
+          "gc_profile": null
+        },
+        {
+          "name": "OCaml 5.5",
+          "category": "native",
+          "bin_kb": 1729.640625,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            22.711808,
+            22.6432,
+            22.651904
+          ],
+          "warm_median_ms": 22.651904,
+          "cold_wall_ms": 28.251029012608342,
+          "cold_cpu_ms": 26.041999999999998,
+          "cold_cpu_pct": 92.18071309323827,
+          "warm_cpu_ms": 97.649,
+          "warm_cpu_pct": 98.17115666686523,
+          "peak_rss_mb": 5.61328125,
+          "peak_commit_mb": 5.61328125,
+          "gc_profile": null
+        }
+      ]
+    },
+    "06": {
+      "title": "06_fannkuch_redux (CLBG Fannkuch-Redux, N=9)",
+      "expected_checksum": "0000001e000021b5",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 636.40625,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            411.213563,
+            411.027014,
+            409.960373
+          ],
+          "warm_median_ms": 411.027014,
+          "cold_wall_ms": 408.5808910022024,
+          "cold_cpu_ms": 407.618,
+          "cold_cpu_pct": 99.7643328350867,
+          "warm_cpu_ms": 1647.402,
+          "warm_cpu_pct": 99.73779139671512,
+          "peak_rss_mb": 5.0,
+          "peak_commit_mb": 5.0,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 409471570,
+            "minor_gc_ns": 61994,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 76,
+              "major_gcs": 0,
+              "young_allocs": 4030896,
+              "young_bytes": 161237336,
+              "old_direct_allocs": 1,
+              "promoted_objs": 710,
+              "promoted_bytes": 29280,
+              "old_live_objs": 711,
+              "old_live_bytes": 29440,
+              "peak_old_bytes": 29440,
+              "peak_nursery_bytes": 2097144,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 1
+            },
+            "functions": [
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.parse_int_arg",
+                "fn_id": 0,
+                "calls": 3,
+                "self_ns": 5301,
+                "total_ns": 5301,
+                "alloc_objs": 12,
+                "alloc_bytes": 504
+              },
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.main",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 35718,
+                "total_ns": 409457836,
+                "alloc_objs": 21,
+                "alloc_bytes": 1064
+              },
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.hex64",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 938,
+                "total_ns": 2548,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.fannkuch",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 409352275,
+                "total_ns": 409414269,
+                "alloc_objs": 4030848,
+                "alloc_bytes": 161235048
+              },
+              {
+                "name": "$closure.#symbol:23:bench_06_fannkuch_redux5:0.1.04:main0:.0",
+                "fn_id": 141,
+                "calls": 1,
+                "self_ns": 1610,
+                "total_ns": 1610,
+                "alloc_objs": 2,
+                "alloc_bytes": 88
+              }
+            ]
+          }
+        },
+        {
+          "name": "C (Clang -O3)",
+          "category": "native",
+          "bin_kb": 15.9140625,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            11.170643,
+            9.621436,
+            9.662867
+          ],
+          "warm_median_ms": 9.662867,
+          "cold_wall_ms": 17.741122006555088,
+          "cold_cpu_ms": 15.638,
+          "cold_cpu_pct": 88.14549606401437,
+          "warm_cpu_ms": 45.921,
+          "warm_cpu_pct": 95.91398206500394,
+          "peak_rss_mb": 1.8125,
+          "peak_commit_mb": 1.8125,
+          "gc_profile": null
+        },
+        {
+          "name": "Rust (-O3)",
+          "category": "native",
+          "bin_kb": 475.53125,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            10.959105,
+            9.487937,
+            9.441502
+          ],
+          "warm_median_ms": 9.487937,
+          "cold_wall_ms": 13.530932003050111,
+          "cold_cpu_ms": 13.15,
+          "cold_cpu_pct": 97.18473196846867,
+          "warm_cpu_ms": 42.263999999999996,
+          "warm_cpu_pct": 97.29364638443914,
+          "peak_rss_mb": 2.12109375,
+          "peak_commit_mb": 2.12109375,
+          "gc_profile": null
+        },
+        {
+          "name": "Go",
+          "category": "native",
+          "bin_kb": 2380.3544921875,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            10.552272,
+            9.615636,
+            9.741841
+          ],
+          "warm_median_ms": 9.741841,
+          "cold_wall_ms": 13.216242005000822,
+          "cold_cpu_ms": 12.662999999999998,
+          "cold_cpu_pct": 95.81392346787018,
+          "warm_cpu_ms": 45.74699999999999,
+          "warm_cpu_pct": 100.38404515750892,
+          "peak_rss_mb": 5.53515625,
+          "peak_commit_mb": 5.53515625,
+          "gc_profile": null
+        },
+        {
+          "name": "Java 25 (HotSpot JIT)",
+          "category": "jvm",
+          "bin_kb": 1.6220703125,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            11.869018,
+            11.133243,
+            11.620793,
+            11.543796,
+            11.756692
+          ],
+          "warm_median_ms": 11.620793,
+          "cold_wall_ms": 45.19321701081935,
+          "cold_cpu_ms": 79.981,
+          "cold_cpu_pct": 176.97567309902362,
+          "warm_cpu_ms": 200.83999999999997,
+          "warm_cpu_pct": 150.17013175385404,
+          "peak_rss_mb": 51.01953125,
+          "peak_commit_mb": 51.01953125,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (JIT)",
+          "category": "dotnet",
+          "bin_kb": 39.5,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            10.0844,
+            9.8175,
+            9.8054,
+            9.8198,
+            9.853
+          ],
+          "warm_median_ms": 9.8198,
+          "cold_wall_ms": 30.48021400172729,
+          "cold_cpu_ms": 29.279999999999998,
+          "cold_cpu_pct": 96.06231766726022,
+          "warm_cpu_ms": 100.47099999999999,
+          "warm_cpu_pct": 99.36090323463894,
+          "peak_rss_mb": 29.7734375,
+          "peak_commit_mb": 29.7734375,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (NativeAOT)",
+          "category": "dotnet",
+          "bin_kb": 2060.4921875,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            9.5716,
+            9.3469,
+            9.47
+          ],
+          "warm_median_ms": 9.47,
+          "cold_wall_ms": 15.31865299330093,
+          "cold_cpu_ms": 13.230999999999998,
+          "cold_cpu_pct": 86.3718239833888,
+          "warm_cpu_ms": 42.169,
+          "warm_cpu_pct": 96.78502674579791,
+          "peak_rss_mb": 12.81640625,
+          "peak_commit_mb": 12.81640625,
+          "gc_profile": null
+        },
+        {
+          "name": "OCaml 5.5",
+          "category": "native",
+          "bin_kb": 1729.640625,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            12.128768,
+            12.156928,
+            12.135936
+          ],
+          "warm_median_ms": 12.135936,
+          "cold_wall_ms": 17.730939012835734,
+          "cold_cpu_ms": 17.208,
+          "cold_cpu_pct": 97.05069758315015,
+          "warm_cpu_ms": 55.467999999999996,
+          "warm_cpu_pct": 98.43194755350876,
+          "peak_rss_mb": 5.66796875,
+          "peak_commit_mb": 5.66796875,
+          "gc_profile": null
+        }
+      ]
+    },
+    "07": {
+      "title": "07_ds_dijkstra_sort (200k Sieve + 65k MergeSort + 4x2048 Dijkstra)",
+      "expected_checksum": "5a2aa0248781b8d7",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 661.2734375,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            137.234929,
+            137.385797,
+            135.504002
+          ],
+          "warm_median_ms": 137.234929,
+          "cold_wall_ms": 141.80070400470868,
+          "cold_cpu_ms": 140.807,
+          "cold_cpu_pct": 99.29922491451404,
+          "warm_cpu_ms": 564.396,
+          "warm_cpu_pct": 99.73273610828214,
+          "peak_rss_mb": 22.4453125,
+          "peak_commit_mb": 22.4453125,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 141192568,
+            "minor_gc_ns": 687596,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 11,
+              "major_gcs": 0,
+              "young_allocs": 440291,
+              "young_bytes": 22931864,
+              "old_direct_allocs": 8,
+              "promoted_objs": 86,
+              "promoted_bytes": 2035200,
+              "old_live_objs": 94,
+              "old_live_bytes": 11473024,
+              "peak_old_bytes": 11473024,
+              "peak_nursery_bytes": 2097152,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 9
+            },
+            "functions": [
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.xorshift64",
+                "fn_id": 0,
+                "calls": 90112,
+                "self_ns": 5194304,
+                "total_ns": 5534959,
+                "alloc_objs": 90112,
+                "alloc_bytes": 3604480
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_dijkstra",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 5591665,
+                "total_ns": 25729850,
+                "alloc_objs": 10280,
+                "alloc_bytes": 1524704
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.parse_int_arg",
+                "fn_id": 2,
+                "calls": 2,
+                "self_ns": 1266,
+                "total_ns": 1266,
+                "alloc_objs": 8,
+                "alloc_bytes": 336
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_mergesort",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 92062569,
+                "total_ns": 96275218,
+                "alloc_objs": 262193,
+                "alloc_bytes": 14681560
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.main",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 40639,
+                "total_ns": 141173879,
+                "alloc_objs": 20,
+                "alloc_bytes": 1000
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.hex64",
+                "fn_id": 5,
+                "calls": 1,
+                "self_ns": 701,
+                "total_ns": 2787,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.fnv_mix",
+                "fn_id": 6,
+                "calls": 27186,
+                "self_ns": 710748,
+                "total_ns": 710748,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_pop",
+                "fn_id": 7,
+                "calls": 12926,
+                "self_ns": 15603272,
+                "total_ns": 15627934,
+                "alloc_objs": 64614,
+                "alloc_bytes": 3515232
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_once",
+                "fn_id": 8,
+                "calls": 1,
+                "self_ns": 3530,
+                "total_ns": 141129187,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_push",
+                "fn_id": 9,
+                "calls": 12926,
+                "self_ns": 2619083,
+                "total_ns": 2829118,
+                "alloc_objs": 12944,
+                "alloc_bytes": 648432
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_sieve",
+                "fn_id": 10,
+                "calls": 1,
+                "self_ns": 18656420,
+                "total_ns": 19120589,
+                "alloc_objs": 109,
+                "alloc_bytes": 8392720
+              },
+              {
+                "name": "$closure.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main0:.0",
+                "fn_id": 148,
+                "calls": 1,
+                "self_ns": 2086,
+                "total_ns": 2086,
+                "alloc_objs": 2,
+                "alloc_bytes": 88
+              },
+              {
+                "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main10:FNV_OFFSET",
+                "fn_id": 201,
+                "calls": 1,
+                "self_ns": 386,
+                "total_ns": 386,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main9:FNV_PRIME",
+                "fn_id": 202,
+                "calls": 1,
+                "self_ns": 126,
+                "total_ns": 126,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "C (Clang -O3)",
+          "category": "native",
+          "bin_kb": 16.1171875,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            4.55192,
+            4.538291,
+            4.533905
+          ],
+          "warm_median_ms": 4.538291,
+          "cold_wall_ms": 8.92082900099922,
+          "cold_cpu_ms": 6.952,
+          "cold_cpu_pct": 77.92997712680412,
+          "warm_cpu_ms": 21.169999999999998,
+          "warm_cpu_pct": 96.97250645608044,
+          "peak_rss_mb": 2.73046875,
+          "peak_commit_mb": 2.73046875,
+          "gc_profile": null
+        },
+        {
+          "name": "Rust (-O3)",
+          "category": "native",
+          "bin_kb": 477.1171875,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            7.349594,
+            4.997504,
+            4.965085
+          ],
+          "warm_median_ms": 4.997504,
+          "cold_wall_ms": 8.902340006898157,
+          "cold_cpu_ms": 7.84,
+          "cold_cpu_pct": 88.06673294802286,
+          "warm_cpu_ms": 26.168,
+          "warm_cpu_pct": 92.15711212540441,
+          "peak_rss_mb": 3.1796875,
+          "peak_commit_mb": 3.1796875,
+          "gc_profile": null
+        },
+        {
+          "name": "Go",
+          "category": "native",
+          "bin_kb": 2388.91015625,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            5.413936,
+            5.970642,
+            5.318696
+          ],
+          "warm_median_ms": 5.413936,
+          "cold_wall_ms": 11.014777002856135,
+          "cold_cpu_ms": 10.393,
+          "cold_cpu_pct": 94.35506499409922,
+          "warm_cpu_ms": 25.958,
+          "warm_cpu_pct": 99.3172560461548,
+          "peak_rss_mb": 9.6875,
+          "peak_commit_mb": 9.6875,
+          "gc_profile": null
+        },
+        {
+          "name": "Java 25 (HotSpot JIT)",
+          "category": "jvm",
+          "bin_kb": 3.208984375,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            6.733513,
+            7.509536,
+            6.762715,
+            6.399872,
+            6.762932
+          ],
+          "warm_median_ms": 6.762715,
+          "cold_wall_ms": 39.18218800390605,
+          "cold_cpu_ms": 73.489,
+          "cold_cpu_pct": 187.5571624348133,
+          "warm_cpu_ms": 212.559,
+          "warm_cpu_pct": 206.49056445075837,
+          "peak_rss_mb": 68.63671875,
+          "peak_commit_mb": 68.63671875,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (JIT)",
+          "category": "dotnet",
+          "bin_kb": 39.5,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            7.4124,
+            7.4956,
+            7.2451,
+            7.292,
+            7.2714
+          ],
+          "warm_median_ms": 7.292,
+          "cold_wall_ms": 30.591528993682005,
+          "cold_cpu_ms": 29.910999999999998,
+          "cold_cpu_pct": 97.77543321282648,
+          "warm_cpu_ms": 82.231,
+          "warm_cpu_pct": 97.45196605936768,
+          "peak_rss_mb": 34.97265625,
+          "peak_commit_mb": 34.97265625,
+          "gc_profile": null
+        },
+        {
+          "name": ".NET 11 (NativeAOT)",
+          "category": "dotnet",
+          "bin_kb": 2060.4921875,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            6.0359,
+            6.0236,
+            5.7118
+          ],
+          "warm_median_ms": 6.0236,
+          "cold_wall_ms": 11.179284992977045,
+          "cold_cpu_ms": 9.83,
+          "cold_cpu_pct": 87.93048934860609,
+          "warm_cpu_ms": 29.136,
+          "warm_cpu_pct": 95.69191617885414,
+          "peak_rss_mb": 16.59765625,
+          "peak_commit_mb": 16.59765625,
+          "gc_profile": null
+        },
+        {
+          "name": "OCaml 5.5",
+          "category": "native",
+          "bin_kb": 1729.640625,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            20.139008,
+            19.188992,
+            19.357184
+          ],
+          "warm_median_ms": 19.357184,
+          "cold_wall_ms": 19.79556100559421,
+          "cold_cpu_ms": 19.244999999999997,
+          "cold_cpu_pct": 97.21876533108295,
+          "warm_cpu_ms": 85.437,
+          "warm_cpu_pct": 99.03755853560176,
+          "peak_rss_mb": 10.2734375,
+          "peak_commit_mb": 10.2734375,
+          "gc_profile": null
+        }
+      ]
+    }
+  }
+}
