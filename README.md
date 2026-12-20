@@ -1,6 +1,6 @@
 # keel-benchmarks
 
-Cross-language 7-benchmark × 3-OS performance suite for [Keel](https://github.com/keellang/keel-lang), comparing Keel Native & WASM against C, Rust, Go, Java / GraalVM Native Image, C# (.NET JIT & NativeAOT), Node.js, OCaml, and Haskell across Windows x64, macOS arm64, and Linux x86_64.
+Cross-language 7-benchmark × 3-OS performance suite for [Keel](https://github.com/keellang/keel), comparing Keel Native & WASM against C, Rust, Go, Java / GraalVM Native Image, C# (.NET JIT & NativeAOT), Node.js, OCaml, and Haskell across Windows x64, macOS arm64, and Linux x86_64.
 
 ## Reports
 
