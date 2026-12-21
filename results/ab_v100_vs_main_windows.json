@@ -1,0 +1,2497 @@
+{
+  "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor (16 logical)",
+  "os": "Windows AMD64",
+  "baseline_commit": "e059eaf (v1.0.0)",
+  "candidate_commit": "b1267dd (main pre-INV-069; runtime/codegen identical to INV-069)",
+  "protocol": "Interleaved back-to-back A/B (v1.0.0, main, main, v1.0.0), warmup=1 runs=5 per call (10 timed runs total per binary), explicit KEEL_RUNTIME_DIR and KEEL_STD_DIR, neutral cwd, unprofiled timing + separate KEEL_RT_PROFILE summary pass",
+  "extra_checks": {
+    "02_main_KEEL_GC_STACK_ARENA_0": {
+      "median_ms": 550.73,
+      "min_ms": 506.56,
+      "runs_ms": [
+        550.7,
+        586.6,
+        564.9,
+        545.9,
+        506.6
+      ]
+    }
+  },
+  "results": {
+    "01": {
+      "v100_runs": [
+        531.0999,
+        546.6211,
+        541.4088,
+        532.9413,
+        545.7609,
+        532.9125,
+        558.3157,
+        513.3346,
+        538.701,
+        520.6976
+      ],
+      "main_runs": [
+        73.4924,
+        75.7538,
+        85.3939,
+        69.8753,
+        94.4906,
+        89.6625,
+        68.9604,
+        71.3696,
+        92.6648,
+        71.767
+      ],
+      "v100_med": 535.82115,
+      "main_med": 74.6231,
+      "v100_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 2569007300,
+        "minor_gc_ns": 140500,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 13,
+          "major_gcs": 0,
+          "young_allocs": 688274,
+          "young_bytes": 28582432,
+          "old_direct_allocs": 11,
+          "promoted_objs": 264,
+          "promoted_bytes": 275456,
+          "old_live_objs": 275,
+          "old_live_bytes": 1325664,
+          "peak_old_bytes": 1325664,
+          "peak_nursery_bytes": 2097128,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 12
+        },
+        "functions": [
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.make_buffer",
+            "fn_id": 0,
+            "calls": 1,
+            "self_ns": 2100,
+            "total_ns": 45039500,
+            "alloc_objs": 3,
+            "alloc_bytes": 136
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.read_u64_le",
+            "fn_id": 1,
+            "calls": 524288,
+            "self_ns": 70800000,
+            "total_ns": 70800000,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.scalar_kernel",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 30566000,
+            "total_ns": 30566000,
+            "alloc_objs": 3,
+            "alloc_bytes": 120
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.blake2b_256_xor_first",
+            "fn_id": 3,
+            "calls": 4,
+            "self_ns": 1653467600,
+            "total_ns": 2493275800,
+            "alloc_objs": 557096,
+            "alloc_bytes": 22283840
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.main",
+            "fn_id": 4,
+            "calls": 1,
+            "self_ns": 38700,
+            "total_ns": 2568963900,
+            "alloc_objs": 20,
+            "alloc_bytes": 1000
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.hex64",
+            "fn_id": 5,
+            "calls": 1,
+            "self_ns": 1300,
+            "total_ns": 4200,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.rotr64",
+            "fn_id": 6,
+            "calls": 12582912,
+            "self_ns": 493388000,
+            "total_ns": 493388000,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.run_once",
+            "fn_id": 7,
+            "calls": 1,
+            "self_ns": 17500,
+            "total_ns": 2523859300,
+            "alloc_objs": 2,
+            "alloc_bytes": 80
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.parse_int",
+            "fn_id": 8,
+            "calls": 3,
+            "self_ns": 8300,
+            "total_ns": 8300,
+            "alloc_objs": 12,
+            "alloc_bytes": 504
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.pick_word",
+            "fn_id": 9,
+            "calls": 6291456,
+            "self_ns": 275559800,
+            "total_ns": 275559800,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 33,
+            "calls": 2,
+            "self_ns": 13900,
+            "total_ns": 13900,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.0",
+            "fn_id": 147,
+            "calls": 1,
+            "self_ns": 44957300,
+            "total_ns": 45037400,
+            "alloc_objs": 131091,
+            "alloc_bytes": 7340640
+          },
+          {
+            "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.1",
+            "fn_id": 148,
+            "calls": 1,
+            "self_ns": 2900,
+            "total_ns": 2900,
+            "alloc_objs": 2,
+            "alloc_bytes": 88
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV0",
+            "fn_id": 201,
+            "calls": 1,
+            "self_ns": 3700,
+            "total_ns": 3700,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV1",
+            "fn_id": 202,
+            "calls": 1,
+            "self_ns": 300,
+            "total_ns": 300,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV2",
+            "fn_id": 203,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV3",
+            "fn_id": 204,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV4",
+            "fn_id": 205,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV5",
+            "fn_id": 206,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV6",
+            "fn_id": 207,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV7",
+            "fn_id": 208,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main5:SIGMA",
+            "fn_id": 209,
+            "calls": 1,
+            "self_ns": 6500,
+            "total_ns": 6500,
+            "alloc_objs": 22,
+            "alloc_bytes": 3512
+          }
+        ]
+      },
+      "main_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 2088139900,
+        "minor_gc_ns": 0,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 0,
+          "major_gcs": 0,
+          "young_allocs": 88,
+          "young_bytes": 1053808,
+          "old_direct_allocs": 11,
+          "promoted_objs": 0,
+          "promoted_bytes": 0,
+          "old_live_objs": 11,
+          "old_live_bytes": 1050208,
+          "peak_old_bytes": 1050208,
+          "peak_nursery_bytes": 1053808,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 10
+        },
+        "functions": [
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.make_buffer",
+            "fn_id": 0,
+            "calls": 1,
+            "self_ns": 5000,
+            "total_ns": 32978500,
+            "alloc_objs": 3,
+            "alloc_bytes": 136
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.read_u64_le",
+            "fn_id": 1,
+            "calls": 524288,
+            "self_ns": 58278300,
+            "total_ns": 58278300,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.scalar_kernel",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 1442900,
+            "total_ns": 1442900,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.blake2b_256_xor_first",
+            "fn_id": 3,
+            "calls": 4,
+            "self_ns": 1320139400,
+            "total_ns": 2053573400,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.main",
+            "fn_id": 4,
+            "calls": 1,
+            "self_ns": 43500,
+            "total_ns": 2088080900,
+            "alloc_objs": 20,
+            "alloc_bytes": 1016
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.hex64",
+            "fn_id": 5,
+            "calls": 1,
+            "self_ns": 1700,
+            "total_ns": 3400,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.rotr64",
+            "fn_id": 6,
+            "calls": 12582912,
+            "self_ns": 451537000,
+            "total_ns": 451537000,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.run_once",
+            "fn_id": 7,
+            "calls": 1,
+            "self_ns": 19200,
+            "total_ns": 2055035500,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.parse_int",
+            "fn_id": 8,
+            "calls": 3,
+            "self_ns": 7200,
+            "total_ns": 7200,
+            "alloc_objs": 6,
+            "alloc_bytes": 264
+          },
+          {
+            "name": "bench_01_scalar_hash@0.1.0::main.pick_word",
+            "fn_id": 9,
+            "calls": 6291456,
+            "self_ns": 223618700,
+            "total_ns": 223618700,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 33,
+            "calls": 2,
+            "self_ns": 12800,
+            "total_ns": 12800,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.0",
+            "fn_id": 170,
+            "calls": 1,
+            "self_ns": 32973500,
+            "total_ns": 32973500,
+            "alloc_objs": 17,
+            "alloc_bytes": 2097680
+          },
+          {
+            "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.1",
+            "fn_id": 171,
+            "calls": 1,
+            "self_ns": 1700,
+            "total_ns": 1700,
+            "alloc_objs": 1,
+            "alloc_bytes": 48
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV0",
+            "fn_id": 224,
+            "calls": 1,
+            "self_ns": 3300,
+            "total_ns": 3300,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV1",
+            "fn_id": 225,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV2",
+            "fn_id": 226,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV3",
+            "fn_id": 227,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV4",
+            "fn_id": 228,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV5",
+            "fn_id": 229,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV6",
+            "fn_id": 230,
+            "calls": 1,
+            "self_ns": 1800,
+            "total_ns": 1800,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV7",
+            "fn_id": 231,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main5:SIGMA",
+            "fn_id": 232,
+            "calls": 1,
+            "self_ns": 10400,
+            "total_ns": 10400,
+            "alloc_objs": 22,
+            "alloc_bytes": 2320
+          }
+        ]
+      },
+      "name": "01_scalar_hash"
+    },
+    "02": {
+      "v100_runs": [
+        512.3073,
+        523.979,
+        517.9839,
+        524.1209,
+        498.7018,
+        499.0715,
+        414.3311,
+        439.9815,
+        512.0845,
+        521.7759
+      ],
+      "main_runs": [
+        468.5155,
+        507.8959,
+        464.3787,
+        532.155,
+        481.9271,
+        468.5631,
+        470.7545,
+        473.4892,
+        496.7861,
+        471.5846
+      ],
+      "v100_med": 512.1959,
+      "main_med": 472.5369,
+      "v100_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 892836800,
+        "minor_gc_ns": 93718100,
+        "major_gc_ns": 85290300,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 148,
+          "major_gcs": 8,
+          "young_allocs": 3986284,
+          "young_bytes": 312157024,
+          "old_direct_allocs": 1,
+          "promoted_objs": 1490844,
+          "promoted_bytes": 118397216,
+          "old_live_objs": 359251,
+          "old_live_bytes": 28420752,
+          "peak_old_bytes": 33673976,
+          "peak_nursery_bytes": 2097152,
+          "major_swept_objs": 1131594,
+          "major_swept_bytes": 89976624,
+          "write_barriers": 15293
+        },
+        "functions": [
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.check_tree",
+            "fn_id": 0,
+            "calls": 3351198,
+            "self_ns": 305324400,
+            "total_ns": 305324400,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.main",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 31900,
+            "total_ns": 892810800,
+            "alloc_objs": 21,
+            "alloc_bytes": 1056
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.hex64",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 2300,
+            "total_ns": 4500,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.run_once",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 12437400,
+            "total_ns": 892753100,
+            "alloc_objs": 175245,
+            "alloc_bytes": 8346896
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.make_tree",
+            "fn_id": 4,
+            "calls": 3794590,
+            "self_ns": 395412400,
+            "total_ns": 541765200,
+            "alloc_objs": 3794590,
+            "alloc_bytes": 302938944
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.parse_int",
+            "fn_id": 5,
+            "calls": 4,
+            "self_ns": 6200,
+            "total_ns": 6200,
+            "alloc_objs": 16,
+            "alloc_bytes": 672
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 29,
+            "calls": 2,
+            "self_ns": 15100,
+            "total_ns": 15100,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.0",
+            "fn_id": 143,
+            "calls": 1,
+            "self_ns": 2200,
+            "total_ns": 2200,
+            "alloc_objs": 2,
+            "alloc_bytes": 88
+          },
+          {
+            "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.1",
+            "fn_id": 144,
+            "calls": 1,
+            "self_ns": 570500,
+            "total_ns": 5735800,
+            "alloc_objs": 16394,
+            "alloc_bytes": 868552
+          }
+        ]
+      },
+      "main_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 898906100,
+        "minor_gc_ns": 96836500,
+        "major_gc_ns": 82511800,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 148,
+          "major_gcs": 8,
+          "young_allocs": 3986271,
+          "young_bytes": 312295776,
+          "old_direct_allocs": 1,
+          "promoted_objs": 1489170,
+          "promoted_bytes": 118265680,
+          "old_live_objs": 358865,
+          "old_live_bytes": 28390440,
+          "peak_old_bytes": 33628832,
+          "peak_nursery_bytes": 2097152,
+          "major_swept_objs": 1130306,
+          "major_swept_bytes": 89875400,
+          "write_barriers": 15293
+        },
+        "functions": [
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.check_tree",
+            "fn_id": 0,
+            "calls": 3351198,
+            "self_ns": 320313900,
+            "total_ns": 320313900,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.main",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 28600,
+            "total_ns": 898878200,
+            "alloc_objs": 21,
+            "alloc_bytes": 1064
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.hex64",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 5600,
+            "total_ns": 7000,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.run_once",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 11598300,
+            "total_ns": 898825600,
+            "alloc_objs": 175245,
+            "alloc_bytes": 8469784
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.make_tree",
+            "fn_id": 4,
+            "calls": 3794590,
+            "self_ns": 386651800,
+            "total_ns": 546384600,
+            "alloc_objs": 3794590,
+            "alloc_bytes": 302938944
+          },
+          {
+            "name": "bench_02_gc_trees@0.1.0::main.parse_int",
+            "fn_id": 5,
+            "calls": 4,
+            "self_ns": 5600,
+            "total_ns": 5600,
+            "alloc_objs": 8,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 29,
+            "calls": 2,
+            "self_ns": 11400,
+            "total_ns": 11400,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.0",
+            "fn_id": 166,
+            "calls": 1,
+            "self_ns": 1400,
+            "total_ns": 1400,
+            "alloc_objs": 1,
+            "alloc_bytes": 48
+          },
+          {
+            "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.1",
+            "fn_id": 167,
+            "calls": 1,
+            "self_ns": 913300,
+            "total_ns": 8257300,
+            "alloc_objs": 16393,
+            "alloc_bytes": 884896
+          }
+        ]
+      },
+      "name": "02_gc_trees_barriers"
+    },
+    "03": {
+      "v100_runs": [
+        107.113,
+        103.1082,
+        115.8861,
+        130.4541,
+        112.6285,
+        123.0954,
+        95.2829,
+        125.4507,
+        85.5576,
+        102.1915
+      ],
+      "main_runs": [
+        90.7291,
+        100.9551,
+        82.867,
+        89.1436,
+        90.3959,
+        93.6608,
+        102.9383,
+        101.6045,
+        97.1824,
+        125.1298
+      ],
+      "v100_med": 109.87075,
+      "main_med": 95.4216,
+      "v100_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 118597100,
+        "minor_gc_ns": 11211300,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 23,
+          "major_gcs": 0,
+          "young_allocs": 790569,
+          "young_bytes": 49715568,
+          "old_direct_allocs": 1,
+          "promoted_objs": 141066,
+          "promoted_bytes": 12348392,
+          "old_live_objs": 141067,
+          "old_live_bytes": 12348552,
+          "peak_old_bytes": 12348552,
+          "peak_nursery_bytes": 2097152,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 94
+        },
+        "functions": [
+          {
+            "name": "bench_03_json_ast@0.1.0::main.write_json",
+            "fn_id": 0,
+            "calls": 45030,
+            "self_ns": 24127000,
+            "total_ns": 26304800,
+            "alloc_objs": 221460,
+            "alloc_bytes": 11533520
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.fnv1a_bytes",
+            "fn_id": 1,
+            "calls": 10,
+            "self_ns": 6791400,
+            "total_ns": 6791400,
+            "alloc_objs": 20,
+            "alloc_bytes": 800
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_value",
+            "fn_id": 2,
+            "calls": 27520,
+            "self_ns": 19185200,
+            "total_ns": 59470800,
+            "alloc_objs": 117700,
+            "alloc_bytes": 10535360
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.build_fixture",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 1100,
+            "total_ns": 576000,
+            "alloc_objs": 3,
+            "alloc_bytes": 136
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_int_arg",
+            "fn_id": 4,
+            "calls": 3,
+            "self_ns": 10300,
+            "total_ns": 10300,
+            "alloc_objs": 12,
+            "alloc_bytes": 504
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_int_val",
+            "fn_id": 5,
+            "calls": 12500,
+            "self_ns": 6014600,
+            "total_ns": 6014600,
+            "alloc_objs": 25000,
+            "alloc_bytes": 1000000
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.count_runes_and_tags",
+            "fn_id": 6,
+            "calls": 27520,
+            "self_ns": 8454300,
+            "total_ns": 10752000,
+            "alloc_objs": 110280,
+            "alloc_bytes": 7202080
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.main",
+            "fn_id": 7,
+            "calls": 1,
+            "self_ns": 36800,
+            "total_ns": 118556100,
+            "alloc_objs": 20,
+            "alloc_bytes": 992
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.hex64",
+            "fn_id": 8,
+            "calls": 1,
+            "self_ns": 900,
+            "total_ns": 2900,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.skip_ws",
+            "fn_id": 9,
+            "calls": 97570,
+            "self_ns": 8993100,
+            "total_ns": 8993100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.mutual_a",
+            "fn_id": 10,
+            "calls": 5001,
+            "self_ns": 291500,
+            "total_ns": 291500,
+            "alloc_objs": 10001,
+            "alloc_bytes": 680064
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.mutual_b",
+            "fn_id": 11,
+            "calls": 5000,
+            "self_ns": 325000,
+            "total_ns": 325000,
+            "alloc_objs": 10000,
+            "alloc_bytes": 680000
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.run_once",
+            "fn_id": 12,
+            "calls": 1,
+            "self_ns": 32200,
+            "total_ns": 117915300,
+            "alloc_objs": 262,
+            "alloc_bytes": 27040
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_str",
+            "fn_id": 13,
+            "calls": 20010,
+            "self_ns": 6359100,
+            "total_ns": 23079700,
+            "alloc_objs": 120060,
+            "alloc_bytes": 5942960
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.transform",
+            "fn_id": 14,
+            "calls": 27520,
+            "self_ns": 3596800,
+            "total_ns": 12527400,
+            "alloc_objs": 70090,
+            "alloc_bytes": 4304880
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 38,
+            "calls": 2,
+            "self_ns": 14800,
+            "total_ns": 14800,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.1",
+            "fn_id": 153,
+            "calls": 1,
+            "self_ns": 574900,
+            "total_ns": 574900,
+            "alloc_objs": 8013,
+            "alloc_bytes": 477624
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.2",
+            "fn_id": 154,
+            "calls": 1,
+            "self_ns": 2000,
+            "total_ns": 2000,
+            "alloc_objs": 2,
+            "alloc_bytes": 88
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.3",
+            "fn_id": 155,
+            "calls": 5000,
+            "self_ns": 398100,
+            "total_ns": 723100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.4",
+            "fn_id": 156,
+            "calls": 5000,
+            "self_ns": 390400,
+            "total_ns": 681700,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.5",
+            "fn_id": 157,
+            "calls": 10,
+            "self_ns": 3200,
+            "total_ns": 26308000,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.6",
+            "fn_id": 158,
+            "calls": 20010,
+            "self_ns": 15546100,
+            "total_ns": 15994300,
+            "alloc_objs": 20010,
+            "alloc_bytes": 960480
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.7",
+            "fn_id": 159,
+            "calls": 2510,
+            "self_ns": 1570700,
+            "total_ns": 12511100,
+            "alloc_objs": 15070,
+            "alloc_bytes": 1222960
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.8",
+            "fn_id": 160,
+            "calls": 5010,
+            "self_ns": 3996800,
+            "total_ns": 12521300,
+            "alloc_objs": 62550,
+            "alloc_bytes": 5145280
+          },
+          {
+            "name": "trampoline",
+            "fn_id": 214,
+            "calls": 1,
+            "self_ns": 628500,
+            "total_ns": 2033300,
+            "alloc_objs": 1,
+            "alloc_bytes": 40
+          }
+        ]
+      },
+      "main_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 140597100,
+        "minor_gc_ns": 15792700,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 22,
+          "major_gcs": 0,
+          "young_allocs": 707927,
+          "young_bytes": 46634136,
+          "old_direct_allocs": 1,
+          "promoted_objs": 140978,
+          "promoted_bytes": 12387032,
+          "old_live_objs": 140979,
+          "old_live_bytes": 12387192,
+          "peak_old_bytes": 12387192,
+          "peak_nursery_bytes": 2097152,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 79
+        },
+        "functions": [
+          {
+            "name": "bench_03_json_ast@0.1.0::main.write_json",
+            "fn_id": 0,
+            "calls": 45030,
+            "self_ns": 29075500,
+            "total_ns": 32459500,
+            "alloc_objs": 193930,
+            "alloc_bytes": 10572400
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.fnv1a_bytes",
+            "fn_id": 1,
+            "calls": 10,
+            "self_ns": 4880100,
+            "total_ns": 4880100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_value",
+            "fn_id": 2,
+            "calls": 27520,
+            "self_ns": 23896000,
+            "total_ns": 68337200,
+            "alloc_objs": 117700,
+            "alloc_bytes": 10575520
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.build_fixture",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 3300,
+            "total_ns": 343000,
+            "alloc_objs": 3,
+            "alloc_bytes": 136
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_int_arg",
+            "fn_id": 4,
+            "calls": 3,
+            "self_ns": 5000,
+            "total_ns": 5000,
+            "alloc_objs": 6,
+            "alloc_bytes": 264
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_int_val",
+            "fn_id": 5,
+            "calls": 12500,
+            "self_ns": 6246800,
+            "total_ns": 6810200,
+            "alloc_objs": 25000,
+            "alloc_bytes": 1000000
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.count_runes_and_tags",
+            "fn_id": 6,
+            "calls": 27520,
+            "self_ns": 10818800,
+            "total_ns": 13801900,
+            "alloc_objs": 110280,
+            "alloc_bytes": 7402240
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.main",
+            "fn_id": 7,
+            "calls": 1,
+            "self_ns": 28800,
+            "total_ns": 140570000,
+            "alloc_objs": 20,
+            "alloc_bytes": 1008
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.hex64",
+            "fn_id": 8,
+            "calls": 1,
+            "self_ns": 1200,
+            "total_ns": 2700,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.skip_ws",
+            "fn_id": 9,
+            "calls": 97570,
+            "self_ns": 10311700,
+            "total_ns": 10311700,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.mutual_a",
+            "fn_id": 10,
+            "calls": 5001,
+            "self_ns": 326300,
+            "total_ns": 342200,
+            "alloc_objs": 10001,
+            "alloc_bytes": 680064
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.mutual_b",
+            "fn_id": 11,
+            "calls": 5000,
+            "self_ns": 366000,
+            "total_ns": 366000,
+            "alloc_objs": 10000,
+            "alloc_bytes": 680000
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.run_once",
+            "fn_id": 12,
+            "calls": 1,
+            "self_ns": 38300,
+            "total_ns": 140177500,
+            "alloc_objs": 262,
+            "alloc_bytes": 27040
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.parse_str",
+            "fn_id": 13,
+            "calls": 20010,
+            "self_ns": 7597800,
+            "total_ns": 24829700,
+            "alloc_objs": 120060,
+            "alloc_bytes": 5942960
+          },
+          {
+            "name": "bench_03_json_ast@0.1.0::main.transform",
+            "fn_id": 14,
+            "calls": 27520,
+            "self_ns": 5015900,
+            "total_ns": 18211200,
+            "alloc_objs": 70090,
+            "alloc_bytes": 4365040
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 38,
+            "calls": 2,
+            "self_ns": 13000,
+            "total_ns": 13000,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.1",
+            "fn_id": 176,
+            "calls": 1,
+            "self_ns": 339700,
+            "total_ns": 339700,
+            "alloc_objs": 8012,
+            "alloc_bytes": 481584
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.2",
+            "fn_id": 177,
+            "calls": 1,
+            "self_ns": 1500,
+            "total_ns": 1500,
+            "alloc_objs": 1,
+            "alloc_bytes": 48
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.3",
+            "fn_id": 178,
+            "calls": 5000,
+            "self_ns": 516600,
+            "total_ns": 882600,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.4",
+            "fn_id": 179,
+            "calls": 5000,
+            "self_ns": 451800,
+            "total_ns": 793800,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.5",
+            "fn_id": 180,
+            "calls": 10,
+            "self_ns": 3100,
+            "total_ns": 32462600,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.6",
+            "fn_id": 181,
+            "calls": 20010,
+            "self_ns": 16839900,
+            "total_ns": 16839900,
+            "alloc_objs": 20010,
+            "alloc_bytes": 960480
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.7",
+            "fn_id": 182,
+            "calls": 2510,
+            "self_ns": 2008100,
+            "total_ns": 18187600,
+            "alloc_objs": 12560,
+            "alloc_bytes": 1122560
+          },
+          {
+            "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.8",
+            "fn_id": 183,
+            "calls": 5010,
+            "self_ns": 5222500,
+            "total_ns": 18203100,
+            "alloc_objs": 57540,
+            "alloc_bytes": 4944880
+          },
+          {
+            "name": "trampoline",
+            "fn_id": 237,
+            "calls": 1,
+            "self_ns": 769600,
+            "total_ns": 2446000,
+            "alloc_objs": 1,
+            "alloc_bytes": 40
+          }
+        ]
+      },
+      "name": "03_json_ast_utf8"
+    },
+    "04": {
+      "v100_runs": [
+        5.2823,
+        4.7005,
+        4.707,
+        5.0631,
+        5.4601,
+        6.5393,
+        6.6854,
+        6.2133,
+        6.4044,
+        7.3006
+      ],
+      "main_runs": [
+        5.7331,
+        5.1404,
+        3.9197,
+        4.5932,
+        6.7288,
+        5.0771,
+        6.1698,
+        5.6896,
+        5.784,
+        5.9051
+      ],
+      "v100_med": 5.8367,
+      "main_med": 5.71135,
+      "v100_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 8879200,
+        "minor_gc_ns": 13400,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 1,
+          "major_gcs": 0,
+          "young_allocs": 44277,
+          "young_bytes": 2302696,
+          "old_direct_allocs": 310,
+          "promoted_objs": 65,
+          "promoted_bytes": 4032,
+          "old_live_objs": 375,
+          "old_live_bytes": 44744,
+          "peak_old_bytes": 44744,
+          "peak_nursery_bytes": 2097144,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 211
+        },
+        "functions": [
+          {
+            "name": "bench_04_async@0.1.0::main.parse_int_arg",
+            "fn_id": 0,
+            "calls": 4,
+            "self_ns": 5900,
+            "total_ns": 5900,
+            "alloc_objs": 16,
+            "alloc_bytes": 672
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.main",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 30700,
+            "total_ns": 8855100,
+            "alloc_objs": 21,
+            "alloc_bytes": 1048
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.hex64",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 1300,
+            "total_ns": 4100,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.mix64",
+            "fn_id": 3,
+            "calls": 20002,
+            "self_ns": 1537100,
+            "total_ns": 1550500,
+            "alloc_objs": 20002,
+            "alloc_bytes": 800080
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.run_once",
+            "fn_id": 4,
+            "calls": 1,
+            "self_ns": 121200,
+            "total_ns": 8798400,
+            "alloc_objs": 973,
+            "alloc_bytes": 65184
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 28,
+            "calls": 2,
+            "self_ns": 15900,
+            "total_ns": 15900,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.0",
+            "fn_id": 142,
+            "calls": 1,
+            "self_ns": 2800,
+            "total_ns": 2800,
+            "alloc_objs": 2,
+            "alloc_bytes": 88
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.1",
+            "fn_id": 143,
+            "calls": 4,
+            "self_ns": 2658600,
+            "total_ns": 33555800,
+            "alloc_objs": 7,
+            "alloc_bytes": 1152
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.10",
+            "fn_id": 144,
+            "calls": 100,
+            "self_ns": 38300,
+            "total_ns": 115500,
+            "alloc_objs": 100,
+            "alloc_bytes": 5600
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.11",
+            "fn_id": 145,
+            "calls": 100,
+            "self_ns": 8900,
+            "total_ns": 8900,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.12",
+            "fn_id": 146,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.2",
+            "fn_id": 147,
+            "calls": 4,
+            "self_ns": 1300,
+            "total_ns": 1300,
+            "alloc_objs": 14,
+            "alloc_bytes": 1184
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.3",
+            "fn_id": 148,
+            "calls": 4,
+            "self_ns": 2532200,
+            "total_ns": 33494700,
+            "alloc_objs": 22520,
+            "alloc_bytes": 1370880
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.4",
+            "fn_id": 149,
+            "calls": 1248,
+            "self_ns": 61800,
+            "total_ns": 61800,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.5",
+            "fn_id": 150,
+            "calls": 4,
+            "self_ns": 400,
+            "total_ns": 400,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.6",
+            "fn_id": 151,
+            "calls": 4,
+            "self_ns": 2200,
+            "total_ns": 2200,
+            "alloc_objs": 14,
+            "alloc_bytes": 1184
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.7",
+            "fn_id": 152,
+            "calls": 100,
+            "self_ns": 117100,
+            "total_ns": 197900,
+            "alloc_objs": 800,
+            "alloc_bytes": 89600
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.8",
+            "fn_id": 153,
+            "calls": 100,
+            "self_ns": 40300,
+            "total_ns": 259100,
+            "alloc_objs": 100,
+            "alloc_bytes": 5600
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.9",
+            "fn_id": 154,
+            "calls": 100,
+            "self_ns": 8200,
+            "total_ns": 8200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          }
+        ]
+      },
+      "main_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 10673200,
+        "minor_gc_ns": 0,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 0,
+          "major_gcs": 0,
+          "young_allocs": 22994,
+          "young_bytes": 1461424,
+          "old_direct_allocs": 311,
+          "promoted_objs": 0,
+          "promoted_bytes": 0,
+          "old_live_objs": 311,
+          "old_live_bytes": 40768,
+          "peak_old_bytes": 40768,
+          "peak_nursery_bytes": 1461424,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 210
+        },
+        "functions": [
+          {
+            "name": "bench_04_async@0.1.0::main.parse_int_arg",
+            "fn_id": 0,
+            "calls": 4,
+            "self_ns": 4900,
+            "total_ns": 4900,
+            "alloc_objs": 8,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.main",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 26200,
+            "total_ns": 10644100,
+            "alloc_objs": 21,
+            "alloc_bytes": 1064
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.hex64",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 1300,
+            "total_ns": 6700,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.mix64",
+            "fn_id": 3,
+            "calls": 20002,
+            "self_ns": 894600,
+            "total_ns": 894600,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_04_async@0.1.0::main.run_once",
+            "fn_id": 4,
+            "calls": 1,
+            "self_ns": 107100,
+            "total_ns": 10593800,
+            "alloc_objs": 973,
+            "alloc_bytes": 65272
+          },
+          {
+            "name": "std@1.0.0::io.println",
+            "fn_id": 28,
+            "calls": 2,
+            "self_ns": 12500,
+            "total_ns": 12500,
+            "alloc_objs": 2,
+            "alloc_bytes": 128
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.0",
+            "fn_id": 165,
+            "calls": 1,
+            "self_ns": 5400,
+            "total_ns": 5400,
+            "alloc_objs": 1,
+            "alloc_bytes": 48
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.1",
+            "fn_id": 166,
+            "calls": 4,
+            "self_ns": 3852300,
+            "total_ns": 40979900,
+            "alloc_objs": 7,
+            "alloc_bytes": 1152
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.10",
+            "fn_id": 167,
+            "calls": 100,
+            "self_ns": 32800,
+            "total_ns": 95700,
+            "alloc_objs": 100,
+            "alloc_bytes": 5600
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.11",
+            "fn_id": 168,
+            "calls": 100,
+            "self_ns": 5300,
+            "total_ns": 5300,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.12",
+            "fn_id": 169,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.2",
+            "fn_id": 170,
+            "calls": 4,
+            "self_ns": 1900,
+            "total_ns": 1900,
+            "alloc_objs": 10,
+            "alloc_bytes": 1024
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.3",
+            "fn_id": 171,
+            "calls": 4,
+            "self_ns": 3338100,
+            "total_ns": 40921700,
+            "alloc_objs": 22520,
+            "alloc_bytes": 1370880
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.4",
+            "fn_id": 172,
+            "calls": 1248,
+            "self_ns": 88900,
+            "total_ns": 88900,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.5",
+            "fn_id": 173,
+            "calls": 4,
+            "self_ns": 500,
+            "total_ns": 500,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.6",
+            "fn_id": 174,
+            "calls": 4,
+            "self_ns": 1600,
+            "total_ns": 1600,
+            "alloc_objs": 10,
+            "alloc_bytes": 1024
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.7",
+            "fn_id": 175,
+            "calls": 100,
+            "self_ns": 95400,
+            "total_ns": 162400,
+            "alloc_objs": 800,
+            "alloc_bytes": 89600
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.8",
+            "fn_id": 176,
+            "calls": 100,
+            "self_ns": 32100,
+            "total_ns": 194300,
+            "alloc_objs": 100,
+            "alloc_bytes": 5600
+          },
+          {
+            "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.9",
+            "fn_id": 177,
+            "calls": 100,
+            "self_ns": 4900,
+            "total_ns": 4900,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          }
+        ]
+      },
+      "name": "04_async_concurrency"
+    },
+    "05": {
+      "v100_runs": [
+        683.0005,
+        646.6745,
+        651.3837,
+        660.8231,
+        647.8143,
+        592.3104,
+        600.0161,
+        604.4534,
+        588.3364,
+        600.5386
+      ],
+      "main_runs": [
+        373.9449,
+        400.0172,
+        386.1345,
+        399.8879,
+        399.0848,
+        396.5465,
+        394.953,
+        387.9839,
+        393.9879,
+        379.6694
+      ],
+      "v100_med": 625.56395,
+      "main_med": 394.47045,
+      "v100_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 677800400,
+        "minor_gc_ns": 89400,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 32,
+          "major_gcs": 0,
+          "young_allocs": 1700097,
+          "young_bytes": 68004872,
+          "old_direct_allocs": 4,
+          "promoted_objs": 87,
+          "promoted_bytes": 4224,
+          "old_live_objs": 91,
+          "old_live_bytes": 4864,
+          "peak_old_bytes": 4864,
+          "peak_nursery_bytes": 2097128,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 4
+        },
+        "functions": [
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.make_bodies",
+            "fn_id": 0,
+            "calls": 1,
+            "self_ns": 2800,
+            "total_ns": 2800,
+            "alloc_objs": 11,
+            "alloc_bytes": 1072
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.parse_int_arg",
+            "fn_id": 1,
+            "calls": 3,
+            "self_ns": 5900,
+            "total_ns": 5900,
+            "alloc_objs": 12,
+            "alloc_bytes": 504
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.main",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 52100,
+            "total_ns": 677768200,
+            "alloc_objs": 21,
+            "alloc_bytes": 1056
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.hex64",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 1200,
+            "total_ns": 3500,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.energy",
+            "fn_id": 4,
+            "calls": 2,
+            "self_ns": 6400,
+            "total_ns": 10600,
+            "alloc_objs": 14,
+            "alloc_bytes": 560
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.advance",
+            "fn_id": 5,
+            "calls": 100000,
+            "self_ns": 449258900,
+            "total_ns": 668645900,
+            "alloc_objs": 700000,
+            "alloc_bytes": 28000000
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.sqrt_nr",
+            "fn_id": 6,
+            "calls": 1000020,
+            "self_ns": 219301800,
+            "total_ns": 219301800,
+            "alloc_objs": 1000020,
+            "alloc_bytes": 40000800
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.run_once",
+            "fn_id": 7,
+            "calls": 1,
+            "self_ns": 9047400,
+            "total_ns": 677706700,
+            "alloc_objs": 1,
+            "alloc_bytes": 40
+          },
+          {
+            "name": "$closure.#symbol:18:bench_05_nbody_f645:0.1.04:main0:.0",
+            "fn_id": 145,
+            "calls": 1,
+            "self_ns": 2300,
+            "total_ns": 2300,
+            "alloc_objs": 2,
+            "alloc_bytes": 88
+          },
+          {
+            "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main10:SOLAR_MASS",
+            "fn_id": 198,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main13:DAYS_PER_YEAR",
+            "fn_id": 199,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main2:PI",
+            "fn_id": 200,
+            "calls": 1,
+            "self_ns": 2400,
+            "total_ns": 2400,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          }
+        ]
+      },
+      "main_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 514272500,
+        "minor_gc_ns": 37900,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 13,
+          "major_gcs": 0,
+          "young_allocs": 700054,
+          "young_bytes": 28003168,
+          "old_direct_allocs": 4,
+          "promoted_objs": 43,
+          "promoted_bytes": 2480,
+          "old_live_objs": 47,
+          "old_live_bytes": 3120,
+          "peak_old_bytes": 3120,
+          "peak_nursery_bytes": 2097144,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 4
+        },
+        "functions": [
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.make_bodies",
+            "fn_id": 0,
+            "calls": 1,
+            "self_ns": 3800,
+            "total_ns": 3800,
+            "alloc_objs": 11,
+            "alloc_bytes": 1080
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.parse_int_arg",
+            "fn_id": 1,
+            "calls": 3,
+            "self_ns": 9100,
+            "total_ns": 9100,
+            "alloc_objs": 6,
+            "alloc_bytes": 264
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.main",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 51000,
+            "total_ns": 514231300,
+            "alloc_objs": 21,
+            "alloc_bytes": 1064
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.hex64",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 2100,
+            "total_ns": 3600,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.energy",
+            "fn_id": 4,
+            "calls": 2,
+            "self_ns": 9900,
+            "total_ns": 11500,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.advance",
+            "fn_id": 5,
+            "calls": 100000,
+            "self_ns": 425277700,
+            "total_ns": 505375200,
+            "alloc_objs": 700000,
+            "alloc_bytes": 28000000
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.sqrt_nr",
+            "fn_id": 6,
+            "calls": 1000020,
+            "self_ns": 80061200,
+            "total_ns": 80061200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_05_nbody_f64@0.1.0::main.run_once",
+            "fn_id": 7,
+            "calls": 1,
+            "self_ns": 8777100,
+            "total_ns": 514167600,
+            "alloc_objs": 1,
+            "alloc_bytes": 40
+          },
+          {
+            "name": "$closure.#symbol:18:bench_05_nbody_f645:0.1.04:main0:.0",
+            "fn_id": 168,
+            "calls": 1,
+            "self_ns": 1500,
+            "total_ns": 1500,
+            "alloc_objs": 1,
+            "alloc_bytes": 48
+          },
+          {
+            "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main10:SOLAR_MASS",
+            "fn_id": 221,
+            "calls": 1,
+            "self_ns": 300,
+            "total_ns": 300,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main13:DAYS_PER_YEAR",
+            "fn_id": 222,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main2:PI",
+            "fn_id": 223,
+            "calls": 1,
+            "self_ns": 3300,
+            "total_ns": 3300,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          }
+        ]
+      },
+      "name": "05_nbody_f64"
+    },
+    "06": {
+      "v100_runs": [
+        407.5309,
+        420.7153,
+        416.4458,
+        428.2356,
+        457.4112,
+        413.4802,
+        463.2403,
+        431.4309,
+        452.3723,
+        470.062
+      ],
+      "main_runs": [
+        373.8104,
+        382.9811,
+        362.2465,
+        388.0376,
+        373.6992,
+        360.9835,
+        389.89,
+        434.3275,
+        436.567,
+        439.0235
+      ],
+      "v100_med": 429.83325,
+      "main_med": 385.50935000000004,
+      "v100_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 489064000,
+        "minor_gc_ns": 348900,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 76,
+          "major_gcs": 0,
+          "young_allocs": 4030896,
+          "young_bytes": 161237328,
+          "old_direct_allocs": 1,
+          "promoted_objs": 710,
+          "promoted_bytes": 29280,
+          "old_live_objs": 711,
+          "old_live_bytes": 29440,
+          "peak_old_bytes": 29440,
+          "peak_nursery_bytes": 2097144,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 1
+        },
+        "functions": [
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.parse_int_arg",
+            "fn_id": 0,
+            "calls": 3,
+            "self_ns": 5800,
+            "total_ns": 5800,
+            "alloc_objs": 12,
+            "alloc_bytes": 504
+          },
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.main",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 49400,
+            "total_ns": 489036000,
+            "alloc_objs": 21,
+            "alloc_bytes": 1056
+          },
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.hex64",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 1900,
+            "total_ns": 4600,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.fannkuch",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 488627300,
+            "total_ns": 488976200,
+            "alloc_objs": 4030848,
+            "alloc_bytes": 161235048
+          },
+          {
+            "name": "$closure.#symbol:23:bench_06_fannkuch_redux5:0.1.04:main0:.0",
+            "fn_id": 141,
+            "calls": 1,
+            "self_ns": 2700,
+            "total_ns": 2700,
+            "alloc_objs": 2,
+            "alloc_bytes": 88
+          }
+        ]
+      },
+      "main_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 468663900,
+        "minor_gc_ns": 415200,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 76,
+          "major_gcs": 0,
+          "young_allocs": 4030887,
+          "young_bytes": 161236432,
+          "old_direct_allocs": 1,
+          "promoted_objs": 710,
+          "promoted_bytes": 28928,
+          "old_live_objs": 711,
+          "old_live_bytes": 29088,
+          "peak_old_bytes": 29088,
+          "peak_nursery_bytes": 2097120,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 1
+        },
+        "functions": [
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.parse_int_arg",
+            "fn_id": 0,
+            "calls": 3,
+            "self_ns": 5300,
+            "total_ns": 5300,
+            "alloc_objs": 6,
+            "alloc_bytes": 264
+          },
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.main",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 58200,
+            "total_ns": 468636100,
+            "alloc_objs": 21,
+            "alloc_bytes": 1072
+          },
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.hex64",
+            "fn_id": 2,
+            "calls": 1,
+            "self_ns": 1700,
+            "total_ns": 3700,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_06_fannkuch_redux@0.1.0::main.fannkuch",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 468153700,
+            "total_ns": 468568900,
+            "alloc_objs": 4030848,
+            "alloc_bytes": 161234496
+          },
+          {
+            "name": "$closure.#symbol:23:bench_06_fannkuch_redux5:0.1.04:main0:.0",
+            "fn_id": 164,
+            "calls": 1,
+            "self_ns": 2000,
+            "total_ns": 2000,
+            "alloc_objs": 1,
+            "alloc_bytes": 48
+          }
+        ]
+      },
+      "name": "06_fannkuch_redux"
+    },
+    "07": {
+      "v100_runs": [
+        182.5669,
+        169.7002,
+        188.721,
+        170.9326,
+        165.9686,
+        149.9734,
+        154.9228,
+        172.143,
+        166.2895,
+        153.7398
+      ],
+      "main_runs": [
+        137.9414,
+        140.4191,
+        161.937,
+        135.2167,
+        135.9621,
+        142.7068,
+        146.4483,
+        153.9566,
+        144.2675,
+        166.1198
+      ],
+      "v100_med": 167.99484999999999,
+      "main_med": 143.48714999999999,
+      "v100_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 176826600,
+        "minor_gc_ns": 438600,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 11,
+          "major_gcs": 0,
+          "young_allocs": 440291,
+          "young_bytes": 22931856,
+          "old_direct_allocs": 8,
+          "promoted_objs": 86,
+          "promoted_bytes": 2035200,
+          "old_live_objs": 94,
+          "old_live_bytes": 11473024,
+          "peak_old_bytes": 11473024,
+          "peak_nursery_bytes": 2097152,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 9
+        },
+        "functions": [
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.xorshift64",
+            "fn_id": 0,
+            "calls": 90112,
+            "self_ns": 7988400,
+            "total_ns": 8151000,
+            "alloc_objs": 90112,
+            "alloc_bytes": 3604480
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_dijkstra",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 9274800,
+            "total_ns": 36558900,
+            "alloc_objs": 10280,
+            "alloc_bytes": 1524704
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.parse_int_arg",
+            "fn_id": 2,
+            "calls": 2,
+            "self_ns": 7000,
+            "total_ns": 7000,
+            "alloc_objs": 8,
+            "alloc_bytes": 336
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_mergesort",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 111756900,
+            "total_ns": 117839700,
+            "alloc_objs": 262193,
+            "alloc_bytes": 14681560
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.main",
+            "fn_id": 4,
+            "calls": 1,
+            "self_ns": 54500,
+            "total_ns": 176796500,
+            "alloc_objs": 20,
+            "alloc_bytes": 992
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.hex64",
+            "fn_id": 5,
+            "calls": 1,
+            "self_ns": 1000,
+            "total_ns": 3000,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.fnv_mix",
+            "fn_id": 6,
+            "calls": 27186,
+            "self_ns": 1442400,
+            "total_ns": 1442400,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_pop",
+            "fn_id": 7,
+            "calls": 12926,
+            "self_ns": 20865100,
+            "total_ns": 20904600,
+            "alloc_objs": 64614,
+            "alloc_bytes": 3515232
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_once",
+            "fn_id": 8,
+            "calls": 1,
+            "self_ns": 3800,
+            "total_ns": 176732000,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_push",
+            "fn_id": 9,
+            "calls": 12926,
+            "self_ns": 3622600,
+            "total_ns": 3755800,
+            "alloc_objs": 12944,
+            "alloc_bytes": 648432
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_sieve",
+            "fn_id": 10,
+            "calls": 1,
+            "self_ns": 21339400,
+            "total_ns": 22329600,
+            "alloc_objs": 109,
+            "alloc_bytes": 8392720
+          },
+          {
+            "name": "$closure.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main0:.0",
+            "fn_id": 148,
+            "calls": 1,
+            "self_ns": 2000,
+            "total_ns": 2000,
+            "alloc_objs": 2,
+            "alloc_bytes": 88
+          },
+          {
+            "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main10:FNV_OFFSET",
+            "fn_id": 201,
+            "calls": 1,
+            "self_ns": 4100,
+            "total_ns": 4100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main9:FNV_PRIME",
+            "fn_id": 202,
+            "calls": 1,
+            "self_ns": 200,
+            "total_ns": 200,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          }
+        ]
+      },
+      "main_prof": {
+        "schema": "keel.profile.v1",
+        "total_ns": 157163400,
+        "minor_gc_ns": 399300,
+        "major_gc_ns": 0,
+        "events_recorded": 0,
+        "events_dropped": 0,
+        "gc": {
+          "minor_gcs": 9,
+          "major_gcs": 0,
+          "young_allocs": 350175,
+          "young_bytes": 18705192,
+          "old_direct_allocs": 5,
+          "promoted_objs": 85,
+          "promoted_bytes": 1773168,
+          "old_live_objs": 90,
+          "old_live_bytes": 4919440,
+          "peak_old_bytes": 4919440,
+          "peak_nursery_bytes": 2097152,
+          "major_swept_objs": 0,
+          "major_swept_bytes": 0,
+          "write_barriers": 7
+        },
+        "functions": [
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.xorshift64",
+            "fn_id": 0,
+            "calls": 90112,
+            "self_ns": 3701600,
+            "total_ns": 3701600,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_dijkstra",
+            "fn_id": 1,
+            "calls": 1,
+            "self_ns": 7392600,
+            "total_ns": 26509200,
+            "alloc_objs": 10280,
+            "alloc_bytes": 967880
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.parse_int_arg",
+            "fn_id": 2,
+            "calls": 2,
+            "self_ns": 5200,
+            "total_ns": 5200,
+            "alloc_objs": 4,
+            "alloc_bytes": 176
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_mergesort",
+            "fn_id": 3,
+            "calls": 1,
+            "self_ns": 105355500,
+            "total_ns": 108539600,
+            "alloc_objs": 262193,
+            "alloc_bytes": 12584552
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.main",
+            "fn_id": 4,
+            "calls": 1,
+            "self_ns": 47700,
+            "total_ns": 157125000,
+            "alloc_objs": 20,
+            "alloc_bytes": 1008
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.hex64",
+            "fn_id": 5,
+            "calls": 1,
+            "self_ns": 1400,
+            "total_ns": 3500,
+            "alloc_objs": 7,
+            "alloc_bytes": 352
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.fnv_mix",
+            "fn_id": 6,
+            "calls": 27186,
+            "self_ns": 1033700,
+            "total_ns": 1033700,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_pop",
+            "fn_id": 7,
+            "calls": 12926,
+            "self_ns": 15189400,
+            "total_ns": 15304500,
+            "alloc_objs": 64614,
+            "alloc_bytes": 3515232
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_once",
+            "fn_id": 8,
+            "calls": 1,
+            "self_ns": 5100,
+            "total_ns": 157068600,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_push",
+            "fn_id": 9,
+            "calls": 12926,
+            "self_ns": 2652600,
+            "total_ns": 2652600,
+            "alloc_objs": 12944,
+            "alloc_bytes": 583024
+          },
+          {
+            "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_sieve",
+            "fn_id": 10,
+            "calls": 1,
+            "self_ns": 21338800,
+            "total_ns": 22014700,
+            "alloc_objs": 109,
+            "alloc_bytes": 4198488
+          },
+          {
+            "name": "$closure.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main0:.0",
+            "fn_id": 171,
+            "calls": 1,
+            "self_ns": 2100,
+            "total_ns": 2100,
+            "alloc_objs": 1,
+            "alloc_bytes": 48
+          },
+          {
+            "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main10:FNV_OFFSET",
+            "fn_id": 224,
+            "calls": 1,
+            "self_ns": 3000,
+            "total_ns": 3000,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          },
+          {
+            "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main9:FNV_PRIME",
+            "fn_id": 225,
+            "calls": 1,
+            "self_ns": 100,
+            "total_ns": 100,
+            "alloc_objs": 0,
+            "alloc_bytes": 0
+          }
+        ]
+      },
+      "name": "07_ds_dijkstra_sort"
+    }
+  }
+}

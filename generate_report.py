@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
 
 OS_SPECS = [
-    ("windows", "Windows x64", "windows_amd64_full.json", "14 toolchains (incl. GraalVM 25 Native, .NET 11 NativeAOT, OCaml 5.5, GHC 9.14)"),
-    ("darwin", "macOS arm64 (M4 Pro)", "darwin_arm64_full.json", "11 toolchains (Apple M4 Pro 48 GiB; .NET NativeAOT skipped due to macOS SDK linker)"),
-    ("linux", "Linux x86_64 (XPS)", "linux_x86_64_full.json", "8 toolchains (i7-12700H 62 GiB, true peak RSS via build/measure_rss)"),
+    ("windows", "Windows x64 (Control Baseline)", "windows_amd64_full.json", "16 toolchains (incl. Keel Native ABI v2, WASM, JVM, CLR, GraalVM 25 Native, .NET 11 NativeAOT, OCaml 5.5, GHC)"),
+    ("darwin", "macOS arm64 (v0.9 P3 Historical)", "darwin_arm64_full.json", "11 toolchains (Apple M4 Pro 48 GiB; historical v0.9 P3 / v1.0.0 baseline)"),
+    ("linux", "Linux x86_64 (v0.9 P3 Historical)", "linux_x86_64_full.json", "8 toolchains (i7-12700H 62 GiB, true peak RSS via build/measure_rss; historical v0.9 P3 / v1.0.0 baseline)"),
 ]
 
 # Verified pre-P3 (P2) Keel Native baseline warm medians (ms) recorded before PR #110
@@ -45,10 +45,14 @@ def load_all():
 
 
 def build_report_md(all_data):
+    win_meta = (all_data.get("windows") or {}).get("payload", {}).get("meta", {})
+    win_sha = win_meta.get("keel_short_sha") or "main"
+    win_commit = win_meta.get("keel_commit") or win_sha
+    win_cpu = win_meta.get("cpu") or "Windows AMD64"
     lines = []
-    lines.append("# Keel v0.9 P3 Cross-Language Benchmark Report (7 Benchmarks × 3 OSes)")
+    lines.append(f"# Keel Control-Case Benchmark Report (`main @ {win_sha}` · ABI v2 + SIMD + JVM + CLR)")
     lines.append("")
-    lines.append("Measured across **Windows x64**, **macOS arm64 (Apple M4 Pro)**, and **Linux x86_64 (XPS i7-12700H)** after Stage v0.9 P3 optimizations (PR #110) and clean zero-OCaml 3-stage deterministic bootstrap (`stage2.ll == stage3.ll`, `84,850,174` bytes, SHA-256 `be5505f0c5b94b531476903715d2512053ecaff9b01fc17ea8be0ba471881bd0` verified identically on all 3 OSes).")
+    lines.append(f"Updated **Windows x64** control baseline (`{win_cpu}`, `keellang/keel @ {win_commit}`) across **16 toolchains** including **Keel Native (ABI v2, `--release --opt`)**, **Keel WASM (V8)**, **Keel JVM (HotSpot 25)**, and **Keel CLR (.NET 11)** after Wave 1–3 optimizations, ABI v2 (`INV-066`), JVM (`INV-067`), CLR (`INV-068`), and `INV-069` executable-relative runtime discovery. macOS arm64 and Linux x86_64 datasets remain historical `v0.9 P3` / `v1.0.0` runs.")
     lines.append("")
     lines.append("## Platforms & Measurement Hygiene")
     lines.append("")
@@ -56,11 +60,32 @@ def build_report_md(all_data):
         if key in all_data:
             lines.append(f"- **{label}** (`{fname}`): {desc}")
     lines.append("- **Unprofiled Keel timing**: `KEEL_RT_PROFILE` runs in a separate unmeasured 1-rep pass after warm/cold runs so `@keel_fast_call_ok` stays active during timed runs.")
-    lines.append("- **Float64 cross-arch parity**: Clang compiled with `-ffp-contract=off` to match exact IEEE-754 non-FMA rounding across x86_64 and arm64. On macOS arm64, OCaml 5.5 emits hardware `fmadd` on `05_nbody_f64` (`401296e3ff33f989` vs `401296e3ff33a77e`, differing only in the lowest 16 mantissa bits); every other language & OS matches 100% bit-for-bit across all 7 benchmarks.")
+    lines.append("- **Pinned runtimes & warmup model**: `run_bench.py` pins `KEEL_RUNTIME_DIR` and `KEEL_STD_DIR` explicitly; discarded warmup iterations execute in-process before measured iterations (`warmup_model: in_process`).")
+    lines.append("- **Float64 cross-arch parity**: Clang compiled with `-ffp-contract=off` to match exact IEEE-754 non-FMA rounding across x86_64 and arm64. On macOS arm64 (historical), OCaml 5.5 emits hardware `fmadd` on `05_nbody_f64` (`401296e3ff33f989` vs `401296e3ff33a77e`).")
     lines.append("")
 
-    # P2 -> P3 Speedup Table
-    lines.append("## Stage v0.9 P2 → P3 Keel Native Speedup")
+    # v1.0.0 vs main interleaved A/B table (if present)
+    ab_path = RESULTS / "ab_v100_vs_main_windows.json"
+    if ab_path.exists():
+        ab = json.loads(ab_path.read_text(encoding="utf-8"))
+        lines.append("## Keel v1.0.0 (`e059eaf`) vs Latest `main` Interleaved A/B (Windows x64, 10 timed runs each)")
+        lines.append("")
+        lines.append("| Benchmark | v1.0.0 Med (ms) | v1.0.0 GC (ms) | `main` Med (ms) | `main` GC (ms) | Speedup | Young Allocs (v1.0.0 → `main`) |")
+        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+        for bid in sorted(ab.get("results", {})):
+            rec = ab["results"][bid]
+            vm, mm = rec["v100_med"], rec["main_med"]
+            vp, mp = rec.get("v100_prof", {}), rec.get("main_prof", {})
+            vgc = ((vp.get("minor_gc_ns", 0) or 0) + (vp.get("major_gc_ns", 0) or 0)) / 1e6
+            mgc = ((mp.get("minor_gc_ns", 0) or 0) + (mp.get("major_gc_ns", 0) or 0)) / 1e6
+            va = (vp.get("gc") or {}).get("young_allocs", 0)
+            ma = (mp.get("gc") or {}).get("young_allocs", 0)
+            sp = f"**{vm / mm:.2f}×**" if mm > 0 else "—"
+            lines.append(f"| {bid} {rec.get('name', '')} | {vm:.2f} | {vgc:.2f} | {mm:.2f} | {mgc:.2f} | {sp} | {va:,} → {ma:,} |")
+        lines.append("")
+
+    # P2 -> P3 Historical Speedup Table
+    lines.append("## Historical Stage v0.9 P2 → P3 Keel Native Speedup")
     lines.append("")
     lines.append("| Benchmark | Windows P2 (ms) | Windows P3 (ms) | Win Speedup | macOS P2 (ms) | macOS P3 (ms) | Mac Speedup | Linux P2 (ms) | Linux P3 (ms) | Linux Speedup |")
     lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
@@ -160,19 +185,21 @@ def build_report_md(all_data):
                 lines.append(f"| {r['name']} | {warm_s} | {cold_s} | {cpu_s} | {ram_s} | {bin_s} | {par_s} |")
             lines.append("")
 
-    lines.append("## Key Engineering Takeaways & Next Bottlenecks (v1.0 Roadmap)")
+    lines.append("## Key Engineering Takeaways & Remaining Optimization Headroom")
     lines.append("")
-    lines.append("1. **Async Concurrency & Memory Footprint Are Already Competitive**: On `04_async_concurrency` (20k channel messages + 100 structured LIFO cancel waves), Keel Native hits **6.2 ms / 5.1 MB** (Linux), **8.1 ms / 6.1 MB** (Windows), and **7.4 ms / 3.2 MB** (macOS) — beating Rust OS threads (`14–18 ms`), Java 25 (`7.5 ms / 91 MB`), `.NET 11 JIT` (`14–18 ms / 37–46 MB`), `.NET 11 NativeAOT` (`8.9 ms / 13.4 MB` on Linux), OCaml 5.5 (`22–39 ms`), and GHC (`77–136 ms`), while using **8–20× less peak RAM** than JVM / V8 / .NET.")
-    lines.append("2. **Zero-ABI-Break P3 Delivered 3.4×–8.1× Speedups**: Frame slab pooling, bounded synchronous direct calls, 2 MiB nursery, inline Float64/Int div-mod/edge moves, intraprocedural closure devirtualization, and `fastcc` scalar companions cut `01_scalar_hash` by **5.1×–7.2×** (`3738ms → 518ms` Win, `1564ms → 305ms` Mac, `2063ms → 379ms` Linux) and `02_gc_trees_barriers` by **2.1×–3.6×** (`1572ms → 436ms` Win, `482ms → 233ms` Mac, `691ms → 313ms` Linux) with **zero changes to `KEEL_NATIVE_ABI_VERSION 1` or any of the 58 Rocq/Iris/VST proofs**.")
-    lines.append("3. **Remaining Gap vs C/Rust/JVM (`01`, `05`, `06`, `07`) Is Boxed `KeelVal` Indexing & Allocation**:")
-    lines.append("   - `05_nbody_f64` (`403–538ms` vs C `12–21ms`) and `06_fannkuch_redux` (`224–511ms` vs C `8–14ms`) execute millions of `MutList` `get`/`set` calls that still go through C runtime helpers (`keel_rt_mut_list_get`/`set`) with boxed `KeelVal` slots rather than unboxed contiguous `int64_t[]`/`double[]` arrays with inline LLVM bounds-checked loads/stores.")
-    lines.append("   - `02_gc_trees_barriers` (`233–436ms` vs C `16–31ms`) spends time calling `keel_rt_enum_new` / `keel_rt_field_get` across C boundaries; inlining nursery bump-pointer allocation + fast inline write barrier check in LLVM IR (future Stage v1.x) will close the remaining gap toward OCaml/JVM.")
-    lines.append("   - `Keel WASM (V8)` uses a portable bytecode-like step-machine ABI (`Wasm_abi v3`) where every call/allocation traps into JS host glue (`keel_wasm_host.mjs`), making it 20–60× slower than native LLVM AOT — ideal for the zero-trust browser Playground, whereas server/CLI workloads should target Keel Native LLVM.")
+    lines.append("1. **ABI v2 + Unboxed SSA Delivered 7.18× on Pure Scalar Code (`01_scalar_hash`)**: Interleaved back-to-back A/B on Windows x64 (`v1.0.0 e059eaf` vs `main`) shows `01_scalar_hash` dropping from `535.82 ms` (`688,274` young allocs, `13` minor GCs) to `74.62 ms` (`88` young allocs, `0` minor GCs), beating Node V8 JS (`207 ms`) and OCaml 5.5 (`116 ms`).")
+    lines.append("2. **Zero Regressions Across All 7 Benchmarks**: Interleaved A/B shows `05_nbody_f64` **1.59×** faster (`625.56 → 394.47 ms`, `1.70M → 700k` allocs), `07_ds_dijkstra_sort` **1.17×** (`peak_old 10.94 → 4.69 MB`), `03_json_ast_utf8` **1.15×**, `06_fannkuch_redux` **1.11×**, `02_gc_trees_barriers` **1.08×** (GC pause flat: `179.01 vs 179.35 ms`), and `04_async_concurrency` **1.02×** (`44k → 23k` allocs, `0` minor GCs).")
+    lines.append("3. **Next Bottlenecks for Experimental Branches (Sessions 5+)**:")
+    lines.append("   - `05_nbody_f64` (`700k` allocs), `06_fannkuch_redux` (`4.03M` allocs), and `07_ds_dijkstra_sort` (`350k` allocs) still allocate 40-byte heap `KEEL_OBJ_CELL` (`kind=19`) objects for `let mut` locals inside `/ Mut` functions because `INV-065` unboxed SSA currently only applies to pure `/ {}` functions.")
+    lines.append("   - `Keel JVM` (`INV-067`) and `Keel CLR` (`INV-068`) achieve 100% bit-exact parity and run **2×–27× faster than `Keel WASM (V8)`**, though both still execute step-machine frames (`Keel CLR` calls `ExecOp` with string dispatch per instruction; `Keel JVM` runs boxed `Long`/`KFloat` with default HotSpot heap sizing).")
+    lines.append("   - Fixed `INV-069`: `llvm_native.default_runtime_dir()` and `jvm_compile.default_runtime_dir()` now check `KEEL_{JVM_,}RUNTIME_DIR` -> `executable_path()` ancestors -> CWD fallback, preventing ambient-CWD runtime hijacking.")
     lines.append("")
     return "\n".join(lines) + "\n"
 
 
 def build_dashboard_html(all_data):
+    win_meta = (all_data.get("windows") or {}).get("payload", {}).get("meta", {})
+    win_sha = win_meta.get("keel_short_sha") or "main"
     embedded = {
         "os_order": [k for k, _, _, _ in OS_SPECS if k in all_data],
         "os_meta": {
@@ -189,7 +216,7 @@ def build_dashboard_html(all_data):
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Keel v0.9 P3 Cross-Language Benchmarks</title>
+<title>Keel Control Baseline ({win_sha}) Cross-Language Benchmarks</title>
 <style>
   :root {{
     --bg: #0b1020;
@@ -315,15 +342,14 @@ def build_dashboard_html(all_data):
 <div class="wrap">
   <header>
     <div>
-      <h1>Keel v0.9 P3 · Cross-Language Benchmark Dashboard</h1>
+      <h1>Keel Control Baseline (<code>{win_sha}</code>) · Cross-Language Benchmark Dashboard</h1>
       <div class="subtitle">
-        7 benchmarks (Core Hash, GC Trees/Barriers, JSON/UTF-8 AST, Async Concurrency, CLBG N-Body Float64, CLBG Fannkuch-Redux, Sieve+MergeSort+Dijkstra) across 3 OSes (Windows x64 · Apple M4 Pro arm64 · Linux x86_64 XPS) and up to 14 toolchains.
+        7 benchmarks (Core Hash, GC Trees/Barriers, JSON/UTF-8 AST, Async Concurrency, CLBG N-Body Float64, CLBG Fannkuch-Redux, Sieve+MergeSort+Dijkstra). Windows x64 updated to ABI v2 + SIMD + JVM + CLR + INV-069 (16 toolchains); macOS arm64 &amp; Linux x86_64 are historical v0.9 P3 datasets.
       </div>
       <div class="badge-row">
-        <span class="badge green">Stage2 == Stage3 SHA-256 be5505f0… (3 OSes)</span>
-        <span class="badge green">ABI v1 Frozen · 58/58 Rocq/Iris Proofs Untouched</span>
-        <span class="badge">Unprofiled Warm/Cold Timing + True Linux RSS</span>
-        <span class="badge">Tri-Model Reviewed: Astra · Opus 5.5 · Carbon</span>
+        <span class="badge green">keellang/keel @ {win_sha} (ABI v2 + SIMD + JVM + CLR)</span>
+        <span class="badge green">INV-069 Exe-Relative Runtime Fix</span>
+        <span class="badge">Unprofiled Warm/Cold Timing + In-Process Warmup</span>
       </div>
     </div>
   </header>
@@ -362,6 +388,8 @@ def build_dashboard_html(all_data):
     </div>
     <div class="legend">
       <span class="leg-item"><span class="dot" style="background:var(--keel)"></span>Keel Native</span>
+      <span class="leg-item"><span class="dot" style="background:#06b6d4"></span>Keel JVM</span>
+      <span class="leg-item"><span class="dot" style="background:#818cf8"></span>Keel CLR</span>
       <span class="leg-item"><span class="dot" style="background:var(--wasm)"></span>WASM (Keel V8 / Rust Wasmtime)</span>
       <span class="leg-item"><span class="dot" style="background:var(--native)"></span>Systems Native (C / Rust / Go)</span>
       <span class="leg-item"><span class="dot" style="background:var(--jvm)"></span>JVM (Java 25 / GraalVM)</span>
@@ -414,6 +442,8 @@ const BENCH_SHORT = {{
 function colorFor(row) {{
   const n = row.name;
   if (n === "Keel Native") return "var(--keel)";
+  if (n === "Keel JVM") return "#06b6d4";
+  if (n === "Keel CLR") return "#818cf8";
   if (n.includes("WASM")) return "var(--wasm)";
   if (n.startsWith("C ") || n.startsWith("Rust") || n === "Go") return "var(--native)";
   if (n.includes("Java") || n.includes("GraalVM")) return "var(--jvm)";

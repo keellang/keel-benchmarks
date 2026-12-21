@@ -5,6 +5,7 @@ binary size, and Keel GC profile stats across Windows, Linux, and macOS.
 """
 import argparse
 import ctypes
+import datetime
 import json
 import os
 import pathlib
@@ -247,6 +248,16 @@ def discover_tools(keel_bin_arg, keel_repo_arg):
             "/usr/local/share/dotnet/dotnet" if IS_MAC else "",
             "dotnet",
         ]),
+        "ilasm": find_tool([
+            "ilasm",
+            os.path.join(os.environ.get("WINDIR", r"C:\Windows"), r"Microsoft.NET\Framework64\v4.0.30319\ilasm.exe") if IS_WIN else "",
+        ]),
+        "csc": find_tool([
+            "csc",
+            os.path.join(os.environ.get("WINDIR", r"C:\Windows"), r"Microsoft.NET\Framework64\v4.0.30319\csc.exe") if IS_WIN else "",
+        ]),
+        "jvm_runtime_dir": str(keel_repo / "runtime/jvm") if (keel_repo / "runtime/jvm/KeelRt.class").is_file() else None,
+        "clr_runtime_dir": str(keel_repo / "runtime/clr") if (keel_repo / "runtime/clr/KeelClrRt.cs").is_file() else None,
         "opam": find_tool(["opam"]),
         "ocamlopt": find_tool(["ocamlopt", "/opt/homebrew/bin/ocamlopt" if IS_MAC else ""]),
         "ghc": find_tool([
@@ -274,18 +285,147 @@ def parse_output(text, is_wasm_host=False):
     return runs, checksum
 
 
-def build_all(tools, skip_native_image=False):
+def _cmd_first_line(cmd, timeout=10):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        out = (r.stdout or r.stderr or "").strip().splitlines()
+        return out[0].strip() if out else None
+    except Exception:
+        return None
+
+
+def _cpu_name():
+    if IS_WIN:
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                val, _ = winreg.QueryValueEx(k, "ProcessorNameString")
+                if val:
+                    return str(val).strip()
+        except Exception:
+            pass
+    elif IS_MAC:
+        s = _cmd_first_line(["sysctl", "-n", "machdep.cpu.brand_string"])
+        if s:
+            return s
+    else:
+        p = pathlib.Path("/proc/cpuinfo")
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.startswith("model name"):
+                    return line.split(":", 1)[1].strip()
+    return platform.processor() or platform.machine()
+
+
+def collect_metadata(tools, keel_repo_arg):
+    keel_repo = pathlib.Path(keel_repo_arg)
+    git_commit = _cmd_first_line(["git", "-C", str(keel_repo), "rev-parse", "HEAD"])
+    git_short = _cmd_first_line(["git", "-C", str(keel_repo), "rev-parse", "--short", "HEAD"])
+    git_dirty = False
+    try:
+        st = subprocess.run(["git", "-C", str(keel_repo), "status", "--porcelain"], capture_output=True, text=True, timeout=10)
+        git_dirty = bool(st.stdout.strip())
+    except Exception:
+        pass
+    tool_versions = {}
+    ver_cmds = {
+        "keel": [tools["keel"], "--version"] if tools.get("keel") else None,
+        "clang": [tools["clang"], "--version"] if tools.get("clang") else None,
+        "rustc": [tools["rustc"], "--version"] if tools.get("rustc") else None,
+        "go": [tools["go"], "version"] if tools.get("go") else None,
+        "node": [tools["node"], "--version"] if tools.get("node") else None,
+        "wasmtime": [tools["wasmtime"], "--version"] if tools.get("wasmtime") else None,
+        "java25": [tools["java25"], "-version"] if tools.get("java25") else None,
+        "javac25": [tools["javac25"], "-version"] if tools.get("javac25") else None,
+        "dotnet": [tools["dotnet"], "--version"] if tools.get("dotnet") else None,
+        "ghc": [tools["ghc"], "--version"] if tools.get("ghc") else None,
+    }
+    for k, cmd in ver_cmds.items():
+        if cmd:
+            v = _cmd_first_line(cmd)
+            if v:
+                tool_versions[k] = v
+    return {
+        "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "keel_repo": str(keel_repo.resolve()),
+        "keel_commit": git_commit,
+        "keel_short_sha": git_short,
+        "keel_dirty": git_dirty,
+        "os_version": platform.platform(),
+        "cpu": _cpu_name(),
+        "cpu_count": os.cpu_count(),
+        "tool_versions": tool_versions,
+        "keel_flags": {
+            "Keel Native": "build --release --opt --no-cache -p <proj> -o <exe>",
+            "Keel WASM (V8)": "--project <proj> --opt --emit-wasm <wasm>",
+            "Keel JVM": "--project <proj> --opt --emit-jvm <jar> (run: java25 -jar <jar>, default JVM flags / no -Xmx)",
+            "Keel CLR": "--project <proj> --opt --emit-clr <dll> (run: dotnet <dll>, default CLR flags)",
+        },
+        "warmup_model": "in_process (discarded warmup iterations execute inside the same process before measured iterations)",
+    }
+
+
+def _keel_base_env(keel_repo_arg):
+    e = os.environ.copy()
+    repo_root = pathlib.Path(keel_repo_arg).resolve()
+    rt_nat = repo_root / "runtime/native"
+    std_dir = repo_root / "std"
+    if rt_nat.is_dir():
+        e["KEEL_RUNTIME_DIR"] = str(rt_nat)
+    if std_dir.is_dir():
+        e["KEEL_STD_DIR"] = str(std_dir)
+    return e
+
+
+def _clr_build_env(tools, keel_repo_arg):
+    e = _keel_base_env(keel_repo_arg)
+    if tools.get("dotnet"):
+        e["KEEL_DOTNET"] = tools["dotnet"]
+    if tools.get("clr_runtime_dir"):
+        e["KEEL_CLR_RUNTIME_DIR"] = tools["clr_runtime_dir"]
+    if tools.get("ilasm"):
+        e["KEEL_ILASM"] = tools["ilasm"]
+    if tools.get("csc"):
+        e["KEEL_CSC"] = tools["csc"]
+    return e
+
+
+def _jvm_build_env(tools, keel_repo_arg):
+    e = _keel_base_env(keel_repo_arg)
+    if tools.get("jvm_runtime_dir"):
+        e["KEEL_JVM_RUNTIME_DIR"] = tools["jvm_runtime_dir"]
+    return e
+
+
+def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, only_ids=None, backends=None):
     BUILD.mkdir(parents=True, exist_ok=True)
     exe_ext = ".exe" if IS_WIN else ""
     targets = {}  # bench_id -> list of target descriptors
+    build_errors = {}  # bench_id -> list of failed build rows
 
-    def add(bid, name, cmd, cold_args_fn, warm_args_fn, bin_path=None, env=None, is_wasm=False, category="native"):
+    def want_bid(bid):
+        return only_ids is None or bid in only_ids
+
+    def want_backend(tag):
+        return backends is None or tag in backends
+
+    def add(bid, name, cmd, cold_args_fn, warm_args_fn, bin_path=None, env=None, is_wasm=False, category="native", extra_bin_paths=None):
         targets.setdefault(bid, []).append({
             "name": name, "cmd": cmd, "cold_args_fn": cold_args_fn, "warm_args_fn": warm_args_fn,
-            "bin_path": bin_path, "env": env or {}, "is_wasm": is_wasm, "category": category,
+            "bin_path": bin_path, "extra_bin_paths": extra_bin_paths or [],
+            "env": env or {}, "is_wasm": is_wasm, "category": category,
         })
 
-    # --- 1. Keel Native (--release --opt) & Keel WASM (Node V8) ---
+    def add_build_err(bid, name, category, detail):
+        build_errors.setdefault(bid, []).append({
+            "name": name,
+            "category": category,
+            "status": "BUILD_ERR",
+            "warm_median_ms": None,
+            "stderr": (detail or "")[:500],
+        })
+
+    # --- 1. Keel Native (--release --opt), WASM (V8), JVM (HotSpot 25), CLR (.NET 11) ---
     keel_benches = [
         ("01", "01_scalar_hash"),
         ("02", "02_gc_trees_barriers"),
@@ -313,28 +453,94 @@ def build_all(tools, skip_native_image=False):
         ("07", "07_ds_dijkstra_sort"),
     ]
     if tools["keel"]:
+        nat_env = _keel_base_env(keel_repo_arg)
+        jvm_env = _jvm_build_env(tools, keel_repo_arg)
+        clr_env = _clr_build_env(tools, keel_repo_arg)
         for bid, bname in keel_benches:
+            if not want_bid(bid):
+                continue
             proj = str(ROOT / "keel" / bname)
             out_dir = BUILD / "keel" / bname
             out_dir.mkdir(parents=True, exist_ok=True)
             exe = str(out_dir / f"{bname}_opt{exe_ext}")
             wasm = str(out_dir / f"{bname}.wasm")
-            print(f"[build] Keel {bname} (native --release --opt + wasm)...", flush=True)
-            r = subprocess.run([tools["keel"], "build", "--release", "--opt", "--no-cache", "-p", proj, "-o", exe], capture_output=True, text=True)
-            if r.returncode == 0:
-                add(bid, "Keel Native", [exe], lambda a: a, lambda a: a, bin_path=exe, category="keel")
-            else:
-                print(f"  WARN Keel native {bname} build failed: {r.stderr[:300]}", flush=True)
-            rw = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-wasm", wasm], capture_output=True, text=True)
-            if rw.returncode == 0 and tools["node"] and tools["wasm_host"]:
-                add(bid, "Keel WASM (V8)", [tools["node"], tools["wasm_host"], wasm],
-                    lambda a: [], lambda a: [], bin_path=wasm, is_wasm=True, category="wasm")
+            jar = str(out_dir / f"{bname}.jar")
+            clr_dir = out_dir / "clr"
+            clr_dir.mkdir(parents=True, exist_ok=True)
+            clr_dll = str(clr_dir / f"{bname}.dll")
+            clr_rt_dll = str(clr_dir / "KeelClrRt.dll")
+
+            if want_backend("keel-native"):
+                print(f"[build] Keel Native {bname} (--release --opt --no-cache)...", flush=True)
+                try:
+                    r = subprocess.run([tools["keel"], "build", "--release", "--opt", "--no-cache", "-p", proj, "-o", exe], env=nat_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    if r.returncode == 0 and pathlib.Path(exe).is_file():
+                        add(bid, "Keel Native", [exe], lambda a: a, lambda a: a, bin_path=exe, category="keel")
+                    else:
+                        msg = (r.stderr or r.stdout or f"exit {r.returncode}").strip()
+                        print(f"  WARN Keel native {bname} build failed: {msg[:300]}", flush=True)
+                        add_build_err(bid, "Keel Native", "keel", msg)
+                except subprocess.TimeoutExpired:
+                    print(f"  WARN Keel native {bname} build timed out", flush=True)
+                    add_build_err(bid, "Keel Native", "keel", "build timeout (>180s)")
+
+            if want_backend("keel-wasm") and tools["node"] and tools["wasm_host"]:
+                print(f"[build] Keel WASM {bname} (--opt --emit-wasm)...", flush=True)
+                try:
+                    rw = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-wasm", wasm], env=nat_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    if rw.returncode == 0 and pathlib.Path(wasm).is_file():
+                        add(bid, "Keel WASM (V8)", [tools["node"], tools["wasm_host"], wasm],
+                            lambda a: [], lambda a: [], bin_path=wasm, is_wasm=True, category="wasm")
+                    else:
+                        msg = (rw.stderr or rw.stdout or f"exit {rw.returncode}").strip()
+                        print(f"  WARN Keel WASM {bname} build failed: {msg[:300]}", flush=True)
+                        add_build_err(bid, "Keel WASM (V8)", "wasm", msg)
+                except subprocess.TimeoutExpired:
+                    print(f"  WARN Keel WASM {bname} build timed out", flush=True)
+                    add_build_err(bid, "Keel WASM (V8)", "wasm", "build timeout (>180s)")
+
+            if want_backend("keel-jvm") and tools["java25"] and tools["jvm_runtime_dir"]:
+                print(f"[build] Keel JVM {bname} (--opt --emit-jvm)...", flush=True)
+                try:
+                    rj = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-jvm", jar], env=jvm_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    if rj.returncode == 0 and pathlib.Path(jar).is_file():
+                        add(bid, "Keel JVM", [tools["java25"], "-jar", jar],
+                            lambda a: a, lambda a: a, bin_path=jar, category="jvm")
+                    else:
+                        msg = (rj.stderr or rj.stdout or f"exit {rj.returncode}").strip()
+                        print(f"  WARN Keel JVM {bname} build failed: {msg[:300]}", flush=True)
+                        add_build_err(bid, "Keel JVM", "jvm", msg)
+                except subprocess.TimeoutExpired:
+                    print(f"  WARN Keel JVM {bname} build timed out", flush=True)
+                    add_build_err(bid, "Keel JVM", "jvm", "build timeout (>180s)")
+
+            if want_backend("keel-clr") and tools["dotnet"] and tools["clr_runtime_dir"] and tools["ilasm"] and tools["csc"]:
+                print(f"[build] Keel CLR {bname} (--opt --emit-clr)...", flush=True)
+                try:
+                    rc = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-clr", clr_dll], env=clr_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    if rc.returncode == 0 and pathlib.Path(clr_dll).is_file():
+                        add(bid, "Keel CLR", [tools["dotnet"], clr_dll],
+                            lambda a: a, lambda a: a, bin_path=clr_dll,
+                            extra_bin_paths=[clr_rt_dll] if pathlib.Path(clr_rt_dll).is_file() else [],
+                            category="dotnet")
+                    else:
+                        msg = (rc.stderr or rc.stdout or f"exit {rc.returncode}").strip()
+                        print(f"  WARN Keel CLR {bname} build failed: {msg[:300]}", flush=True)
+                        add_build_err(bid, "Keel CLR", "dotnet", msg)
+                except subprocess.TimeoutExpired:
+                    print(f"  WARN Keel CLR {bname} build timed out", flush=True)
+                    add_build_err(bid, "Keel CLR", "dotnet", "build timeout (>180s)")
+
+    if keel_only:
+        return targets, build_errors
 
     # --- 2. C (Clang -O3) ---
-    if tools["clang"]:
+    if tools["clang"] and want_backend("c"):
         c_dir = BUILD / "c"
         c_dir.mkdir(parents=True, exist_ok=True)
         for bid, bname in c_benches:
+            if not want_bid(bid):
+                continue
             src = str(ROOT / "c" / f"{bname}.c")
             exe = str(c_dir / f"{bname}{exe_ext}")
             print(f"[build] C (clang -O3) {bname}...", flush=True)
@@ -345,10 +551,12 @@ def build_all(tools, skip_native_image=False):
                 print(f"  WARN C {bname} failed: {r.stderr[:300]}", flush=True)
 
     # --- 3. Rust (Native + wasm32-wasip1 on Wasmtime) ---
-    if tools["rustc"]:
+    if tools["rustc"] and want_backend("rust"):
         rs_dir = BUILD / "rust"
         rs_dir.mkdir(parents=True, exist_ok=True)
         for bid, bname in std_benches:
+            if not want_bid(bid):
+                continue
             src = str(ROOT / "rust" / f"{bname}.rs")
             exe = str(rs_dir / f"{bname}{exe_ext}")
             print(f"[build] Rust (-O3) {bname}...", flush=True)
@@ -364,10 +572,12 @@ def build_all(tools, skip_native_image=False):
                     add(bid, "Rust WASM (Wasmtime)", [tools["wasmtime"], wasm], lambda a: a, lambda a: a, bin_path=wasm, category="wasm")
 
     # --- 4. Go ---
-    if tools["go"]:
+    if tools["go"] and want_backend("go"):
         go_dir = BUILD / "go"
         go_dir.mkdir(parents=True, exist_ok=True)
         for bid, bname in std_benches:
+            if not want_bid(bid):
+                continue
             src = str(ROOT / "go" / bname / "main.go")
             exe = str(go_dir / f"{bname}{exe_ext}")
             print(f"[build] Go {bname}...", flush=True)
@@ -387,7 +597,7 @@ def build_all(tools, skip_native_image=False):
         ("06", "Bench06Fannkuch"),
         ("07", "Bench07DsDijkstra"),
     ]
-    if tools["javac25"] and tools["java25"]:
+    if tools["javac25"] and tools["java25"] and want_backend("java"):
         j_dir = BUILD / "java"
         j_dir.mkdir(parents=True, exist_ok=True)
         srcs = [str(ROOT / "java" / f"{cls}.java") for _, cls in java_classes]
@@ -395,6 +605,8 @@ def build_all(tools, skip_native_image=False):
         r = subprocess.run([tools["javac25"], "-d", str(j_dir)] + srcs, capture_output=True, text=True)
         if r.returncode == 0:
             for bid, cls in java_classes:
+                if not want_bid(bid):
+                    continue
                 add(bid, "Java 25 (HotSpot JIT)", [tools["java25"], "-cp", str(j_dir), cls],
                     lambda a: a, lambda a: a, bin_path=str(j_dir / f"{cls}.class"), category="jvm")
                 if tools["graal_java"]:
@@ -423,7 +635,7 @@ def build_all(tools, skip_native_image=False):
             print(f"  WARN javac25 failed: {r.stderr[:400]}", flush=True)
 
     # --- 6. C# (.NET 11 JIT + NativeAOT) ---
-    if tools["dotnet"]:
+    if tools["dotnet"] and want_backend("dotnet"):
         cs_proj = str(ROOT / "csharp/KeelBench.csproj")
         jit_dir = BUILD / "dotnet_jit"
         aot_dir = BUILD / "dotnet_aot"
@@ -432,7 +644,8 @@ def build_all(tools, skip_native_image=False):
         jit_dll = str(jit_dir / "KeelBench.dll")
         if r1.returncode == 0 and pathlib.Path(jit_dll).is_file():
             for bid, _ in keel_benches:
-                add(bid, ".NET 11 (JIT)", [tools["dotnet"], jit_dll, bid], lambda a: a, lambda a: a, bin_path=jit_dll, category="dotnet")
+                if want_bid(bid):
+                    add(bid, ".NET 11 (JIT)", [tools["dotnet"], jit_dll, bid], lambda a: a, lambda a: a, bin_path=jit_dll, category="dotnet")
         else:
             print(f"  WARN .NET JIT build failed: {(r1.stderr or r1.stdout)[-400:]}", flush=True)
 
@@ -441,12 +654,13 @@ def build_all(tools, skip_native_image=False):
         aot_exe = str(aot_dir / f"KeelBench{exe_ext}")
         if r2.returncode == 0 and pathlib.Path(aot_exe).is_file():
             for bid, _ in keel_benches:
-                add(bid, ".NET 11 (NativeAOT)", [aot_exe, bid], lambda a: a, lambda a: a, bin_path=aot_exe, category="dotnet")
+                if want_bid(bid):
+                    add(bid, ".NET 11 (NativeAOT)", [aot_exe, bid], lambda a: a, lambda a: a, bin_path=aot_exe, category="dotnet")
         else:
             print(f"  WARN .NET NativeAOT publish failed: {(r2.stderr or r2.stdout)[-400:]}", flush=True)
 
     # --- 7. OCaml 5.5 (ocamlopt -O2) ---
-    if tools["opam"] or tools["ocamlopt"]:
+    if (tools["opam"] or tools["ocamlopt"]) and want_backend("ocaml"):
         ml_dir = BUILD / "ocaml"
         ml_dir.mkdir(parents=True, exist_ok=True)
         ml_exe = str(ml_dir / f"bench{exe_ext}")
@@ -456,12 +670,13 @@ def build_all(tools, skip_native_image=False):
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode == 0 and pathlib.Path(ml_exe).is_file():
             for bid, _ in keel_benches:
-                add(bid, "OCaml 5.5", [ml_exe, bid], lambda a: a, lambda a: a, bin_path=ml_exe, category="native")
+                if want_bid(bid):
+                    add(bid, "OCaml 5.5", [ml_exe, bid], lambda a: a, lambda a: a, bin_path=ml_exe, category="native")
         else:
             print(f"  WARN OCaml build failed: {r.stderr[:400]}", flush=True)
 
     # --- 8. Haskell (GHC -O2 -threaded) ---
-    if tools["ghc"]:
+    if tools["ghc"] and want_backend("haskell"):
         hs_dir = BUILD / "haskell"
         hs_dir.mkdir(parents=True, exist_ok=True)
         hs_exe = str(hs_dir / f"bench{exe_ext}")
@@ -470,17 +685,19 @@ def build_all(tools, skip_native_image=False):
         r = subprocess.run([tools["ghc"], "-O2", "-threaded", "-rtsopts", "-with-rtsopts=-N", "-outputdir", str(hs_dir), hs_src, "-o", hs_exe], capture_output=True, text=True)
         if r.returncode == 0 and pathlib.Path(hs_exe).is_file():
             for bid, _ in keel_benches:
-                add(bid, "Haskell (GHC -O2)", [hs_exe, bid], lambda a: a, lambda a: a, bin_path=hs_exe, category="native")
+                if want_bid(bid):
+                    add(bid, "Haskell (GHC -O2)", [hs_exe, bid], lambda a: a, lambda a: a, bin_path=hs_exe, category="native")
         else:
             print(f"  WARN Haskell build failed: {(r.stderr or r.stdout)[-400:]}", flush=True)
 
     # --- 9. Node V8 JS ---
-    if tools["node"]:
+    if tools["node"] and want_backend("js"):
         js_src = str(ROOT / "js/bench.mjs")
         for bid in ("01", "02", "03", "05", "06", "07"):
-            add(bid, "Node V8 (JS)", [tools["node"], js_src, bid], lambda a: a, lambda a: a, bin_path=js_src, category="wasm")
+            if want_bid(bid):
+                add(bid, "Node V8 (JS)", [tools["node"], js_src, bid], lambda a: a, lambda a: a, bin_path=js_src, category="wasm")
 
-    return targets
+    return targets, build_errors
 
 
 def find_vcvars64():
@@ -499,16 +716,35 @@ def main():
     ap.add_argument("--keel", default=None)
     ap.add_argument("--keel-repo", default=str(pathlib.Path.cwd().parent / "keel-lang"))
     ap.add_argument("--skip-native-image", action="store_true")
+    ap.add_argument("--keel-only", action="store_true", help="Build and run only Keel targets (Native/WASM/JVM/CLR)")
+    ap.add_argument("--backends", default=None, help="Comma-separated backend filter (keel-native,keel-wasm,keel-jvm,keel-clr,c,rust,go,java,dotnet,ocaml,haskell,js)")
     ap.add_argument("--scale", choices=["smoke", "full"], default="full")
     ap.add_argument("--only", default=None, help="Comma-separated benchmark IDs (e.g. 05,06,07)")
+    ap.add_argument("--out", default=None, help="Custom output JSON path")
+    ap.add_argument("--timeout", type=int, default=180, help="Warm run timeout in seconds for slow/VM targets")
+    ap.add_argument("--keel-vm-reps", choices=["auto", "single", "jit"], default="auto",
+                    help="Warmup/run schedule for Keel JVM/CLR (auto: single for step-machine parity/speed, jit: 3/5)")
     args = ap.parse_args()
 
+    only_ids = {x.strip() for x in args.only.split(",") if x.strip()} if args.only else None
+    backends = {x.strip() for x in args.backends.split(",") if x.strip()} if args.backends else None
+
     tools = discover_tools(args.keel, args.keel_repo)
+    meta = collect_metadata(tools, args.keel_repo)
     print("=== Discovered Toolchains ===", flush=True)
     for k, v in tools.items():
-        print(f"  {k:14s}: {v}", flush=True)
+        print(f"  {k:16s}: {v}", flush=True)
+    print(f"  keel_commit     : {meta['keel_commit']} (dirty={meta['keel_dirty']})", flush=True)
+    print(f"  cpu             : {meta['cpu']} ({meta['cpu_count']} logical)", flush=True)
 
-    targets = build_all(tools, skip_native_image=args.skip_native_image)
+    targets, build_errors = build_all(
+        tools,
+        args.keel_repo,
+        skip_native_image=args.skip_native_image,
+        keel_only=args.keel_only,
+        only_ids=only_ids,
+        backends=backends,
+    )
 
     # Workload parameters: (id, title, params_native, params_wasm)
     if args.scale == "smoke":
@@ -531,8 +767,7 @@ def main():
             ("06", "06_fannkuch_redux (CLBG Fannkuch-Redux, N=9)", ["9"], ["9"]),
             ("07", "07_ds_dijkstra_sort (200k Sieve + 65k MergeSort + 4x2048 Dijkstra)", [], []),
         ]
-    if args.only:
-        only_ids = {x.strip() for x in args.only.split(",") if x.strip()}
+    if only_ids:
         specs = [s for s in specs if s[0] in only_ids]
 
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -541,22 +776,37 @@ def main():
         "os": platform.system(),
         "arch": platform.machine(),
         "scale": args.scale,
+        "meta": meta,
         "tools": tools,
         "benchmarks": {},
     }
 
     for bid, title, params, wasm_params in specs:
         print(f"\n==================== {title} ====================", flush=True)
-        bench_rows = []
+        bench_rows = list(build_errors.get(bid, []))
         expected_checksum = None
 
         for t in targets.get(bid, []):
             name = t["name"]
+            is_keel_wasm = name == "Keel WASM (V8)"
+            is_keel_jvm = name == "Keel JVM"
+            is_keel_clr = name == "Keel CLR"
+            is_keel_vm = is_keel_wasm or is_keel_jvm or is_keel_clr
             is_jit = t["category"] in ("jvm", "dotnet") and "Native" not in name and "NativeAOT" not in name
             is_js = name == "Node V8 (JS)"
-            is_keel_wasm = name == "Keel WASM (V8)"
-            warmup = 3 if (is_jit or is_js) else (0 if is_keel_wasm else 1)
-            runs = 5 if (is_jit or is_js) else (1 if is_keel_wasm else 3)
+            if is_keel_wasm:
+                warmup, runs = 0, 1
+            elif is_keel_jvm or is_keel_clr:
+                if args.keel_vm_reps == "jit":
+                    warmup, runs = 3, 5
+                elif args.keel_vm_reps == "single":
+                    warmup, runs = 0, 1
+                else:
+                    warmup, runs = 1, 3
+            elif is_jit or is_js:
+                warmup, runs = 3, 5
+            else:
+                warmup, runs = 1, 3
 
             # Warm / steady-state run (UNPROFILED for apples-to-apples timing!)
             warm_argv = [str(warmup), str(runs)] + (wasm_params if is_keel_wasm else params)
@@ -567,29 +817,48 @@ def main():
             else:
                 cmd_warm = t["cmd"] + warm_argv
 
-            rw = run_measured(cmd_warm, env=env, timeout=90 if not is_keel_wasm else 45)
+            warm_timeout = args.timeout if is_keel_vm else 90
+            rw = run_measured(cmd_warm, env=env, timeout=warm_timeout)
+            app_bin_kb = (pathlib.Path(t["bin_path"]).stat().st_size / 1024.0) if (t["bin_path"] and pathlib.Path(t["bin_path"]).is_file()) else 0.0
+            rt_bin_kb = sum(
+                pathlib.Path(p).stat().st_size / 1024.0
+                for p in t.get("extra_bin_paths", [])
+                if p and pathlib.Path(p).is_file()
+            )
             row = {
                 "name": name,
                 "category": t["category"],
-                "bin_kb": (pathlib.Path(t["bin_path"]).stat().st_size / 1024.0) if (t["bin_path"] and pathlib.Path(t["bin_path"]).is_file()) else 0.0,
+                "bin_kb": app_bin_kb + rt_bin_kb,
+                "app_bin_kb": app_bin_kb,
+                "rt_bin_kb": rt_bin_kb,
+                "warmup": warmup,
+                "runs": runs,
             }
             if rw.get("timeout"):
                 row["status"] = "TIMEOUT"
                 row["warm_median_ms"] = None
-                print(f"  {name:24s}: TIMEOUT (>45s)", flush=True)
+                row["timeout_s"] = warm_timeout
+                print(f"  {name:24s}: TIMEOUT (>{warm_timeout}s)", flush=True)
                 bench_rows.append(row)
                 continue
             if rw["rc"] != 0:
                 row["status"] = f"ERR({rw['rc']})"
-                row["stderr"] = rw["stderr"][:300]
-                print(f"  {name:24s}: FAILED rc={rw['rc']} {rw['stderr'][:200]}", flush=True)
+                row["stderr"] = (rw["stderr"] or rw["stdout"])[:500]
+                print(f"  {name:24s}: FAILED rc={rw['rc']} {row['stderr'][:200]}", flush=True)
                 bench_rows.append(row)
                 continue
 
-            run_ms_list, cksum = parse_output(rw["stdout"], is_wasm_host=t["is_wasm"])
+            try:
+                run_ms_list, cksum = parse_output(rw["stdout"], is_wasm_host=t["is_wasm"])
+            except Exception as ex:
+                row["status"] = f"PARSE_ERR"
+                row["stderr"] = f"{ex}: {rw['stdout'][:300]}"
+                print(f"  {name:24s}: PARSE_ERR {ex}", flush=True)
+                bench_rows.append(row)
+                continue
             if expected_checksum is None and cksum:
                 expected_checksum = cksum
-            parity_ok = (cksum == expected_checksum)
+            parity_ok = (cksum == expected_checksum) if (cksum and expected_checksum) else False
 
             # Cold single-run measurement (wall, CPU, peak RAM)
             cold_argv = ["0", "1"] + (wasm_params if is_keel_wasm else params)
@@ -599,7 +868,8 @@ def main():
                 cmd_cold = t["cmd"]
             else:
                 cmd_cold = t["cmd"] + cold_argv
-            rcold = run_measured(cmd_cold, env=env_cold, timeout=45)
+            cold_timeout = max(45, args.timeout) if is_keel_vm else 45
+            rcold = run_measured(cmd_cold, env=env_cold, timeout=cold_timeout)
 
             gc_prof = None
             if name == "Keel Native":
@@ -621,6 +891,9 @@ def main():
                 "parity_ok": parity_ok,
                 "warm_runs_ms": run_ms_list,
                 "warm_median_ms": warm_med,
+                "warm_min_ms": min(run_ms_list) if run_ms_list else None,
+                "warm_max_ms": max(run_ms_list) if run_ms_list else None,
+                "warmup_model": "in_process",
                 "cold_wall_ms": rcold["wall_ms"] if not rcold.get("timeout") else None,
                 "cold_cpu_ms": rcold.get("cpu_ms"),
                 "cold_cpu_pct": rcold.get("cpu_pct"),
@@ -631,15 +904,19 @@ def main():
                 "gc_profile": gc_prof,
             })
             bench_rows.append(row)
+            warm_s = f"{warm_med:8.2f}ms" if warm_med is not None else "    —     "
+            cold_s = f"{row['cold_wall_ms']:8.2f}ms" if row["cold_wall_ms"] is not None else "  TIMEOUT "
+            cpu_s = f"{row['warm_cpu_ms']:8.1f}ms ({row['warm_cpu_pct']:5.0f}%)" if row["warm_cpu_ms"] is not None else "—"
             print(
-                f"  {name:24s}: warm={warm_med:8.2f}ms | cold={row['cold_wall_ms']:8.2f}ms | "
-                f"cpu={row['warm_cpu_ms']:8.1f}ms ({row['warm_cpu_pct']:5.0f}%) | "
+                f"  {name:24s}: warm={warm_s} | cold={cold_s} | "
+                f"cpu={cpu_s} | "
                 f"ram={row['peak_rss_mb']:6.1f}MB | bin={row['bin_kb']:7.1f}KB | cksum={cksum} ({'OK' if parity_ok else 'MISMATCH!'})",
                 flush=True
             )
         report["benchmarks"][bid] = {"title": title, "expected_checksum": expected_checksum, "rows": bench_rows}
 
-    out_json = RESULTS / f"{os_tag}_{args.scale}.json"
+    out_json = pathlib.Path(args.out) if args.out else (RESULTS / f"{os_tag}_{args.scale}.json")
+    out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\nSaved JSON report -> {out_json}", flush=True)
 
