@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate REPORT.md and self-contained interactive dashboard.html from 3-OS 7-benchmark JSON runs."""
+"""Generate REPORT.md and self-contained interactive dashboard.html from 3-OS 11-benchmark JSON runs."""
 
 import json
 import os
@@ -344,7 +344,7 @@ def build_dashboard_html(all_data):
     <div>
       <h1>Keel Control Baseline (<code>{win_sha}</code>) · Cross-Language Benchmark Dashboard</h1>
       <div class="subtitle">
-        7 benchmarks (Core Hash, GC Trees/Barriers, JSON/UTF-8 AST, Async Concurrency, CLBG N-Body Float64, CLBG Fannkuch-Redux, Sieve+MergeSort+Dijkstra). Windows x64 updated to ABI v2 + SIMD + JVM + CLR + INV-069 (16 toolchains); macOS arm64 &amp; Linux x86_64 are historical v0.9 P3 datasets.
+        11 benchmarks (Core Hash, GC Trees/Barriers, JSON/UTF-8 AST, Async Concurrency, CLBG N-Body Float64, CLBG Fannkuch-Redux, Sieve+MergeSort+Dijkstra, Parallel SIMD, Concurrent Contention, Loopback TCP+FS I/O, Async Reactor Multiplexing). Windows x64 updated to ABI v2 + SIMD + JVM + CLR + INV-069 (16 toolchains); macOS arm64 &amp; Linux x86_64 are historical v0.9 P3 datasets.
       </div>
       <div class="badge-row">
         <span class="badge green">keellang/keel @ {win_sha} (ABI v2 + SIMD + JVM + CLR)</span>
@@ -437,6 +437,10 @@ const BENCH_SHORT = {{
   "05": "05 · N-Body f64",
   "06": "06 · Fannkuch N=9",
   "07": "07 · Sieve+Sort+Dijkstra",
+  "08": "08 · Parallel SIMD",
+  "09": "09 · Concurrent Heavy",
+  "10": "10 · TCP + Batch FS",
+  "11": "11 · Async Reactor",
 }};
 
 function colorFor(row) {{

@@ -434,6 +434,10 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         ("05", "08_nbody_f64"),
         ("06", "09_fannkuch_redux"),
         ("07", "10_ds_dijkstra_sort"),
+        ("08", "08_cpu_parallel_simd"),
+        ("09", "09_concurrent_heavy"),
+        ("10", "10_io_bound_net_fs"),
+        ("11", "11_async_heavy"),
     ]
     std_benches = [
         ("01", "01_scalar_hash"),
@@ -443,6 +447,10 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         ("05", "05_nbody_f64"),
         ("06", "06_fannkuch_redux"),
         ("07", "07_ds_dijkstra_sort"),
+        ("08", "08_cpu_parallel_simd"),
+        ("09", "09_concurrent_heavy"),
+        ("10", "10_io_bound_net_fs"),
+        ("11", "11_async_heavy"),
     ]
     c_benches = [
         ("01", "01_scalar_hash"),
@@ -451,6 +459,10 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         ("05", "05_nbody_f64"),
         ("06", "06_fannkuch_redux"),
         ("07", "07_ds_dijkstra_sort"),
+        ("08", "08_cpu_parallel_simd"),
+        ("09", "09_concurrent_heavy"),
+        ("10", "10_io_bound_net_fs"),
+        ("11", "11_async_heavy"),
     ]
     if tools["keel"]:
         nat_env = _keel_base_env(keel_repo_arg)
@@ -484,7 +496,8 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                     print(f"  WARN Keel native {bname} build timed out", flush=True)
                     add_build_err(bid, "Keel Native", "keel", "build timeout (>180s)")
 
-            if want_backend("keel-wasm") and tools["node"] and tools["wasm_host"]:
+            # Workloads 10 & 11 require native OS TCP reactor (Keel Native only).
+            if bid not in ("10", "11") and want_backend("keel-wasm") and tools["node"] and tools["wasm_host"]:
                 print(f"[build] Keel WASM {bname} (--opt --emit-wasm)...", flush=True)
                 try:
                     rw = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-wasm", wasm], env=nat_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
@@ -499,7 +512,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                     print(f"  WARN Keel WASM {bname} build timed out", flush=True)
                     add_build_err(bid, "Keel WASM (V8)", "wasm", "build timeout (>180s)")
 
-            if want_backend("keel-jvm") and tools["java25"] and tools["jvm_runtime_dir"]:
+            if bid not in ("10", "11") and want_backend("keel-jvm") and tools["java25"] and tools["jvm_runtime_dir"]:
                 print(f"[build] Keel JVM {bname} (--opt --emit-jvm)...", flush=True)
                 try:
                     rj = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-jvm", jar], env=jvm_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
@@ -514,7 +527,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                     print(f"  WARN Keel JVM {bname} build timed out", flush=True)
                     add_build_err(bid, "Keel JVM", "jvm", "build timeout (>180s)")
 
-            if want_backend("keel-clr") and tools["dotnet"] and tools["clr_runtime_dir"] and tools["ilasm"] and tools["csc"]:
+            if bid not in ("10", "11") and want_backend("keel-clr") and tools["dotnet"] and tools["clr_runtime_dir"] and tools["ilasm"] and tools["csc"]:
                 print(f"[build] Keel CLR {bname} (--opt --emit-clr)...", flush=True)
                 try:
                     rc = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-clr", clr_dll], env=clr_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
@@ -544,7 +557,10 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             src = str(ROOT / "c" / f"{bname}.c")
             exe = str(c_dir / f"{bname}{exe_ext}")
             print(f"[build] C (clang -O3) {bname}...", flush=True)
-            r = subprocess.run([tools["clang"], "-O3", "-ffp-contract=off", src, "-o", exe], capture_output=True, text=True)
+            c_cmd = [tools["clang"], "-O3", "-ffp-contract=off", src, "-o", exe]
+            if bid in ("08", "09", "10", "11"):
+                c_cmd += ["-lws2_32"] if IS_WIN else ["-pthread"]
+            r = subprocess.run(c_cmd, capture_output=True, text=True)
             if r.returncode == 0:
                 add(bid, "C (Clang -O3)", [exe], lambda a: a, lambda a: a, bin_path=exe, category="native")
             else:
@@ -596,6 +612,10 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         ("05", "Bench05NBody"),
         ("06", "Bench06Fannkuch"),
         ("07", "Bench07DsDijkstra"),
+        ("08", "Bench08CpuParallelSimd"),
+        ("09", "Bench09ConcurrentHeavy"),
+        ("10", "Bench10IoBoundNetFs"),
+        ("11", "Bench11AsyncHeavy"),
     ]
     if tools["javac25"] and tools["java25"] and want_backend("java"):
         j_dir = BUILD / "java"
@@ -670,7 +690,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode == 0 and pathlib.Path(ml_exe).is_file():
             for bid, _ in keel_benches:
-                if want_bid(bid):
+                if bid in ("01", "02", "03", "04", "05", "06", "07") and want_bid(bid):
                     add(bid, "OCaml 5.5", [ml_exe, bid], lambda a: a, lambda a: a, bin_path=ml_exe, category="native")
         else:
             print(f"  WARN OCaml build failed: {r.stderr[:400]}", flush=True)
@@ -685,7 +705,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         r = subprocess.run([tools["ghc"], "-O2", "-threaded", "-rtsopts", "-with-rtsopts=-N", "-outputdir", str(hs_dir), hs_src, "-o", hs_exe], capture_output=True, text=True)
         if r.returncode == 0 and pathlib.Path(hs_exe).is_file():
             for bid, _ in keel_benches:
-                if want_bid(bid):
+                if bid in ("01", "02", "03", "04", "05", "06", "07") and want_bid(bid):
                     add(bid, "Haskell (GHC -O2)", [hs_exe, bid], lambda a: a, lambda a: a, bin_path=hs_exe, category="native")
         else:
             print(f"  WARN Haskell build failed: {(r.stderr or r.stdout)[-400:]}", flush=True)
@@ -693,7 +713,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
     # --- 9. Node V8 JS ---
     if tools["node"] and want_backend("js"):
         js_src = str(ROOT / "js/bench.mjs")
-        for bid in ("01", "02", "03", "05", "06", "07"):
+        for bid in ("01", "02", "03", "05", "06", "07", "08", "09", "10", "11"):
             if want_bid(bid):
                 add(bid, "Node V8 (JS)", [tools["node"], js_src, bid], lambda a: a, lambda a: a, bin_path=js_src, category="wasm")
 
@@ -756,6 +776,10 @@ def main():
             ("05", "05_nbody_f64 (CLBG N-Body Float64)", ["50000"], ["50000"]),
             ("06", "06_fannkuch_redux (CLBG Fannkuch-Redux)", ["8"], ["8"]),
             ("07", "07_ds_dijkstra_sort (Sieve + MergeSort + Min-Heap Dijkstra)", [], []),
+            ("08", "08_cpu_parallel_simd (Multi-Core par.map + 128-bit SIMD)", ["128"], ["128"]),
+            ("09", "09_concurrent_heavy (Contended MPMC Channel + Mutex + Atomic)", ["1000"], ["1000"]),
+            ("10", "10_io_bound_net_fs (Loopback TCP Echo + Batch File I/O)", ["4", "16", "16"], ["4", "16", "16"]),
+            ("11", "11_async_heavy (Multiplexed TCP + Timers + Channel Fan-In)", ["64"], ["64"]),
         ]
     else:
         specs = [
@@ -766,6 +790,10 @@ def main():
             ("05", "05_nbody_f64 (CLBG N-Body Float64, 100k steps)", ["100000"], ["100000"]),
             ("06", "06_fannkuch_redux (CLBG Fannkuch-Redux, N=9)", ["9"], ["9"]),
             ("07", "07_ds_dijkstra_sort (200k Sieve + 65k MergeSort + 4x2048 Dijkstra)", [], []),
+            ("08", "08_cpu_parallel_simd (Multi-Core par.map + 128-bit SIMD, 4096 chunks)", ["4096"], ["4096"]),
+            ("09", "09_concurrent_heavy (Contended MPMC Channel + Mutex + Atomic, 25k/prod)", ["25000"], ["25000"]),
+            ("10", "10_io_bound_net_fs (16 TCP Conns x 256 Reqs + 128x4KiB FS)", ["16", "256", "128"], ["16", "256", "128"]),
+            ("11", "11_async_heavy (512 Concurrent Tasks: 128 TCP + 384 Timers/Channel)", ["512"], ["512"]),
         ]
     if only_ids:
         specs = [s for s in specs if s[0] in only_ids]

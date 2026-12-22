@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Numerics;
 using System.Text;
 using System.Threading.Channels;
@@ -25,6 +27,10 @@ static class Program
             case "05": Bench05.Run(rest); break;
             case "06": Bench06.Run(rest); break;
             case "07": Bench07.Run(rest); break;
+            case "08": Bench08.Run(rest); break;
+            case "09": await Bench09.RunAsync(rest); break;
+            case "10": await Bench10.RunAsync(rest); break;
+            case "11": await Bench11.RunAsync(rest); break;
             default:
                 Console.Error.WriteLine($"Unknown bench: {bench}");
                 Environment.Exit(1);
@@ -920,6 +926,448 @@ static class Bench04
         {
             long t0 = Stopwatch.GetTimestamp();
             last = await RunOnceAsync(msgsPerProd, cancelWaves);
+            double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            Console.WriteLine($"RUN_MS={ms:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench08
+{
+    static ulong SplitMix64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+
+    static ulong ChunkKernel(int c)
+    {
+        ulong cu = (ulong)c;
+        ulong i0 = SplitMix64(cu * 2UL + 1UL);
+        ulong i1 = SplitMix64(cu * 2UL + 2UL);
+        const ulong s0 = 0x9e3779b97f4a7c15UL;
+        const ulong s1 = 0x517cc1b727220a95UL;
+        double f0 = 0.5 + (c % 17) * 0.125;
+        double f1 = 1.0 + (c % 13) * 0.25;
+        const double m0 = 1.0001220703125;
+        const double m1 = 0.9998779296875;
+        const double a0 = 0.0078125;
+        const double a1 = -0.00390625;
+        for (int r = 0; r < 256; r++)
+        {
+            ulong ru = (ulong)r;
+            i0 = (i0 + s0) ^ ru;
+            i1 = (i1 + s1) ^ (ru * 3UL + 1UL);
+            f0 = (f0 * m0) + a0;
+            f1 = (f1 * m1) + a1;
+        }
+        ulong fb0 = BitConverter.DoubleToUInt64Bits(f0);
+        ulong fb1 = BitConverter.DoubleToUInt64Bits(f1);
+        return SplitMix64(i0 ^ i1 ^ fb0 ^ fb1 ^ cu);
+    }
+
+    static ulong RunOnce(int chunks)
+    {
+        const int workers = 4;
+        var partials = new ulong[workers];
+        Parallel.For(0, workers, w =>
+        {
+            int lo = (int)((long)chunks * w / workers);
+            int hi = (int)((long)chunks * (w + 1) / workers);
+            ulong acc = 0;
+            for (int c = lo; c < hi; c++) acc ^= ChunkKernel(c);
+            partials[w] = acc;
+        });
+        ulong total = 0;
+        for (int w = 0; w < workers; w++) total ^= partials[w];
+        return total;
+    }
+
+    public static void Run(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int chunks = args.Length > 2 ? int.Parse(args[2]) : 128;
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++) last = RunOnce(chunks);
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            last = RunOnce(chunks);
+            double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            Console.WriteLine($"RUN_MS={ms:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench09
+{
+    static ulong SplitMix64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+
+    static async Task<ulong> RunOnceAsync(int msgsPerProd)
+    {
+        var ch = Channel.CreateBounded<ulong>(256);
+        long totalOps = 0;
+        ulong accXor = 0;
+        ulong accCnt = 0;
+        var mu = new object();
+
+        var prodTasks = new Task[4];
+        for (int pid = 0; pid < 4; pid++)
+        {
+            ulong id = (ulong)pid;
+            prodTasks[pid] = Task.Run(async () =>
+            {
+                for (int i = 0; i < msgsPerProd; i++)
+                    await ch.Writer.WriteAsync(SplitMix64(id * 1_000_000UL + (ulong)i));
+            });
+        }
+        var closeTask = Task.WhenAll(prodTasks).ContinueWith(_ => ch.Writer.Complete());
+
+        var consTasks = new Task[4];
+        for (int c = 0; c < 4; c++)
+        {
+            consTasks[c] = Task.Run(async () =>
+            {
+                ulong bx = 0;
+                ulong bc = 0;
+                await foreach (var v in ch.Reader.ReadAllAsync())
+                {
+                    Interlocked.Increment(ref totalOps);
+                    bx ^= v;
+                    bc++;
+                    if (bc == 4)
+                    {
+                        lock (mu) { accXor ^= bx; accCnt += 4; }
+                        bx = 0;
+                        bc = 0;
+                    }
+                }
+                if (bc > 0)
+                {
+                    lock (mu) { accXor ^= bx; accCnt += bc; }
+                }
+            });
+        }
+
+        await closeTask;
+        await Task.WhenAll(consTasks);
+
+        int waves = Math.Max(8, msgsPerProd / 250);
+        long waveAtomic = 0;
+        ulong waveXor = 0;
+        for (int w = 0; w < waves; w++)
+        {
+            var wch = Channel.CreateBounded<ulong>(4);
+            var wtasks = new Task[4];
+            for (int t = 0; t < 4; t++)
+            {
+                ulong wv = (ulong)w;
+                ulong tv = (ulong)t;
+                wtasks[t] = Task.Run(async () =>
+                {
+                    for (int k = 0; k < 16; k++) Interlocked.Increment(ref waveAtomic);
+                    await wch.Writer.WriteAsync(SplitMix64(wv * 17UL + tv));
+                });
+            }
+            await Task.WhenAll(wtasks);
+            wch.Writer.Complete();
+            await foreach (var v in wch.Reader.ReadAllAsync()) waveXor ^= v;
+        }
+
+        return accXor ^ waveXor ^ SplitMix64((ulong)totalOps) ^ SplitMix64(accCnt * 31UL + (ulong)waveAtomic);
+    }
+
+    public static async Task RunAsync(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int msgsPerProd = args.Length > 2 ? int.Parse(args[2]) : 1000;
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++) last = await RunOnceAsync(msgsPerProd);
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            last = await RunOnceAsync(msgsPerProd);
+            double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            Console.WriteLine($"RUN_MS={ms:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench10
+{
+    static ulong SplitMix64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+
+    static async Task ReadExactAsync(NetworkStream ns, byte[] buf)
+    {
+        int off = 0;
+        while (off < buf.Length)
+        {
+            int n = await ns.ReadAsync(buf.AsMemory(off, buf.Length - off));
+            if (n <= 0) throw new IOException("unexpected eof");
+            off += n;
+        }
+    }
+
+    static async Task<ulong> RunOnceAsync(int conns, int reqs, int numFiles)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start(Math.Max(64, conns));
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var srvTask = Task.Run(async () =>
+        {
+            var handlers = new Task[conns];
+            for (int i = 0; i < conns; i++)
+            {
+                var client = await listener.AcceptTcpClientAsync();
+                handlers[i] = Task.Run(async () =>
+                {
+                    using (client)
+                    {
+                        client.NoDelay = true;
+                        var ns = client.GetStream();
+                        var buf = new byte[128];
+                        for (int r = 0; r < reqs; r++)
+                        {
+                            await ReadExactAsync(ns, buf);
+                            for (int w = 0; w < 16; w++)
+                            {
+                                ulong v = BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(w * 8, 8)) ^ 0x5a5a5a5a5a5a5a5aUL;
+                                BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(w * 8, 8), v);
+                            }
+                            await ns.WriteAsync(buf);
+                        }
+                    }
+                });
+            }
+            await Task.WhenAll(handlers);
+        });
+
+        var cliTasks = new Task<ulong>[conns];
+        for (int cid = 0; cid < conns; cid++)
+        {
+            int id = cid;
+            cliTasks[cid] = Task.Run(async () =>
+            {
+                using var client = new TcpClient();
+                await client.ConnectAsync(IPAddress.Loopback, port);
+                client.NoDelay = true;
+                var ns = client.GetStream();
+                var buf = new byte[128];
+                ulong acc = 0;
+                for (int r = 0; r < reqs; r++)
+                {
+                    for (int w = 0; w < 16; w++)
+                    {
+                        ulong v = SplitMix64(((ulong)id << 20) ^ ((ulong)r << 4) ^ (ulong)w);
+                        BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(w * 8, 8), v);
+                    }
+                    await ns.WriteAsync(buf);
+                    await ReadExactAsync(ns, buf);
+                    for (int w = 0; w < 16; w++)
+                        acc ^= BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(w * 8, 8));
+                }
+                return acc;
+            });
+        }
+
+        var xors = await Task.WhenAll(cliTasks);
+        await srvTask;
+        listener.Stop();
+
+        ulong netXor = 0;
+        foreach (var x in xors) netXor ^= x;
+
+        string dir = $"keel_bench10_{Environment.ProcessId}";
+        Directory.CreateDirectory(dir);
+        var page = new byte[4096];
+        for (int f = 0; f < numFiles; f++)
+        {
+            for (int w = 0; w < 512; w++)
+            {
+                ulong v = SplitMix64(((ulong)f << 16) ^ (ulong)w ^ 0x1234UL);
+                BinaryPrimitives.WriteUInt64LittleEndian(page.AsSpan(w * 8, 8), v);
+            }
+            await File.WriteAllBytesAsync(Path.Combine(dir, $"f_{f}.bin"), page);
+        }
+        ulong fsXor = 0;
+        for (int f = 0; f < numFiles; f++)
+        {
+            string p = Path.Combine(dir, $"f_{f}.bin");
+            var raw = await File.ReadAllBytesAsync(p);
+            for (int w = 0; w < 512; w++)
+                fsXor ^= SplitMix64(BinaryPrimitives.ReadUInt64LittleEndian(raw.AsSpan(w * 8, 8)));
+            File.Delete(p);
+        }
+        Directory.Delete(dir);
+
+        return netXor ^ fsXor ^ SplitMix64((ulong)conns * 1000003UL + (ulong)reqs * 1009UL + (ulong)numFiles);
+    }
+
+    public static async Task RunAsync(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int conns = args.Length > 2 ? int.Parse(args[2]) : 4;
+        int reqs = args.Length > 3 ? int.Parse(args[3]) : 16;
+        int files = args.Length > 4 ? int.Parse(args[4]) : 16;
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++) last = await RunOnceAsync(conns, reqs, files);
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            last = await RunOnceAsync(conns, reqs, files);
+            double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            Console.WriteLine($"RUN_MS={ms:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench11
+{
+    static ulong SplitMix64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+
+    static async Task ReadExactAsync(NetworkStream ns, byte[] buf)
+    {
+        int off = 0;
+        while (off < buf.Length)
+        {
+            int n = await ns.ReadAsync(buf.AsMemory(off, buf.Length - off));
+            if (n <= 0) throw new IOException("unexpected eof");
+            off += n;
+        }
+    }
+
+    static async Task<ulong> RunOnceAsync(int numTasks)
+    {
+        int sockTasks = Math.Max(1, numTasks / 4);
+        int timerTasks = numTasks - sockTasks;
+
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start(Math.Max(128, sockTasks));
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var srvTask = Task.Run(async () =>
+        {
+            var handlers = new Task[sockTasks];
+            for (int i = 0; i < sockTasks; i++)
+            {
+                var client = await listener.AcceptTcpClientAsync();
+                handlers[i] = Task.Run(async () =>
+                {
+                    using (client)
+                    {
+                        client.NoDelay = true;
+                        var ns = client.GetStream();
+                        var buf = new byte[32];
+                        for (int r = 0; r < 4; r++)
+                        {
+                            await ReadExactAsync(ns, buf);
+                            for (int w = 0; w < 4; w++)
+                            {
+                                ulong v = BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(w * 8, 8)) ^ 0xa5a5a5a5a5a5a5a5UL;
+                                BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(w * 8, 8), v);
+                            }
+                            await ns.WriteAsync(buf);
+                        }
+                    }
+                });
+            }
+            await Task.WhenAll(handlers);
+        });
+
+        var cliTasks = new Task<ulong>[sockTasks];
+        for (int cid = 0; cid < sockTasks; cid++)
+        {
+            int id = cid;
+            cliTasks[cid] = Task.Run(async () =>
+            {
+                using var client = new TcpClient();
+                await client.ConnectAsync(IPAddress.Loopback, port);
+                client.NoDelay = true;
+                var ns = client.GetStream();
+                var buf = new byte[32];
+                ulong acc = 0;
+                for (int r = 0; r < 4; r++)
+                {
+                    for (int w = 0; w < 4; w++)
+                    {
+                        ulong v = SplitMix64(((ulong)id << 12) ^ ((ulong)r << 4) ^ (ulong)w ^ 0x77UL);
+                        BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(w * 8, 8), v);
+                    }
+                    await ns.WriteAsync(buf);
+                    await ReadExactAsync(ns, buf);
+                    for (int w = 0; w < 4; w++)
+                        acc ^= BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(w * 8, 8));
+                }
+                return acc;
+            });
+        }
+
+        var ch = Channel.CreateUnbounded<ulong>();
+        var tTasks = new Task[timerTasks];
+        for (int tid = 0; tid < timerTasks; tid++)
+        {
+            int id = tid;
+            tTasks[tid] = Task.Run(async () =>
+            {
+                if (id % 16 == 0) await Task.Delay(1);
+                else await Task.Yield();
+                await ch.Writer.WriteAsync(SplitMix64((ulong)id * 131UL + 0x55UL));
+            });
+        }
+
+        ulong timerXor = 0;
+        for (int i = 0; i < timerTasks; i++) timerXor ^= await ch.Reader.ReadAsync();
+        await Task.WhenAll(tTasks);
+
+        var sxArr = await Task.WhenAll(cliTasks);
+        await srvTask;
+        listener.Stop();
+
+        ulong sockXor = 0;
+        foreach (var v in sxArr) sockXor ^= v;
+
+        return sockXor ^ timerXor ^ SplitMix64((ulong)numTasks * 7919UL + 17UL);
+    }
+
+    public static async Task RunAsync(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int numTasks = args.Length > 2 ? int.Parse(args[2]) : 64;
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++) last = await RunOnceAsync(numTasks);
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            last = await RunOnceAsync(numTasks);
             double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
             Console.WriteLine($"RUN_MS={ms:F6}");
         }

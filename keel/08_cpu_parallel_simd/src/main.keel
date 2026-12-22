@@ -1,0 +1,23 @@
+package bench_08_cpu_parallel_simd version "0.1.0"
+module main
+import package std
+import package std module simd
+fn sm(x: Int) -> Int / {} { let mut z=x.wrapping_add(-7046029254386353131); z=(z^(z>>>30)).wrapping_mul(-4658895280553007687); z=(z^(z>>>27)).wrapping_mul(-7723592293110705685); z^(z>>>31) }
+fn ck(c: Int) -> Int / {} {
+  let mut iv = I64x2.from_lanes(sm(c * 2 + 1), sm(c * 2 + 2))
+  let mut fv = F64x2.from_lanes(0.5 + (c % 17).to_float() * 0.125, 1.0 + (c % 13).to_float() * 0.25)
+  let step = I64x2.from_lanes(-7046029254386353131, 5871781006564002453)
+  let mul = F64x2.from_lanes(1.0001220703125, 0.9998779296875)
+  let add = F64x2.from_lanes(0.0078125, -0.00390625)
+  let mut r = 0
+  while r < 256 {
+    iv = iv.add(step).xor(I64x2.from_lanes(r, r * 3 + 1))
+    fv = fv.mul(mul).add(add)
+    r = r + 1
+  }
+  let b = fv.to_bits()
+  sm(iv.extract(0) ^ iv.extract(1) ^ b.extract(0) ^ b.extract(1) ^ c)
+}
+fn hex(v:Int)->String / {} { let d="0123456789abcdef".bytes(); let b=Bytes.build { o => let mut i=15;while i>=0{o.push_byte(d.byte_at((v>>>(i*4))&15));i=i-1}};match b.to_string(){.Ok(s)=>s,.Err(e)=>panic(e)} }
+fn pi(s: String, d: Int) -> Int / {} { let b=s.bytes(); if b.len==0{return d}; let mut n=0;let mut i=0;while i<b.len{let c=b.byte_at(i);if c<48||c>57{return d};n=n*10+c-48;i=i+1};n }
+fn main(args:List[String])->Result[Unit,String] / {IO,Mut} { let w=match args.get(0){.Some(x)=>pi(x,1),.None=>1};let n=match args.get(1){.Some(x)=>pi(x,3),.None=>3};let c=match args.get(2){.Some(x)=>pi(x,128),.None=>128};let xs=List[Int].build { b =>let mut i=0;while i<c{b.push(i);i=i+1}};let mut z=0;let mut i=0;while i<w{let ys=par.map(xs,x=>ck(x));z=0;let mut j=0;while j<ys.len{match ys.get(j){.Some(v)=>z=z^v,.None=>unit};j=j+1};i=i+1};let mut r=0;while r<n{let t=io.monotonic_ns();let ys=par.map(xs,x=>ck(x));z=0;let mut j=0;while j<ys.len{match ys.get(j){.Some(v)=>z=z^v,.None=>unit};j=j+1};std.io.println("RUN_MS=${((io.monotonic_ns()-t).to_float()/1000000.0)}")?;r=r+1};std.io.println("CHECKSUM=${hex(z)}")?;.Ok(unit)}

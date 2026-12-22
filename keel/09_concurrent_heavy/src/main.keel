@@ -1,0 +1,194 @@
+package bench_09_concurrent_heavy version "0.1.0"
+module main
+
+import package std
+
+fn splitmix64(x: Int) -> Int / {} {
+  let mut z = x.wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+fn run_once(msgs_per_prod: Int) -> Int / {Async, Mut} {
+  let ch = Channel[Int].new()
+  let done_prods = Atomic[Int].new(0)
+  let total_ops = Atomic[Int].new(0)
+  let acc_xor = Mutex[Int].new(0)
+  let acc_cnt = Mutex[Int].new(0)
+
+  let mut prods: List[Task[Unit]] = []
+  let mut p = 0
+  while p < 4 {
+    let pid = p
+    let t = await async.spawn {
+      let mut i = 0
+      while i < msgs_per_prod {
+        await ch.send(splitmix64(pid * 1000000 + i))
+        i = i + 1
+      }
+      if done_prods.fetch_add(1) + 1 == 4 {
+        ch.close()
+      }
+    }
+    prods = List[Task[Unit]].build { b =>
+      let mut k = 0
+      while k < prods.len {
+        b.push(prods[k])
+        k = k + 1
+      }
+      b.push(t)
+    }
+    p = p + 1
+  }
+
+  let mut cons: List[Task[Unit]] = []
+  let mut c = 0
+  while c < 4 {
+    let t = await async.spawn {
+      let mut bx = 0
+      let mut bc = 0
+      let mut running = true
+      while running {
+        match await ch.recv() {
+          .Some(v) => {
+            ignore(total_ops.fetch_add(1))
+            bx = bx ^ v
+            bc = bc + 1
+            if bc == 4 {
+              acc_xor.with_lock { g => g.set(g.get() ^ bx) }
+              acc_cnt.with_lock { g => g.set(g.get() + 4) }
+              bx = 0
+              bc = 0
+            }
+          },
+          .None => running = false
+        }
+      }
+      if bc > 0 {
+        acc_xor.with_lock { g => g.set(g.get() ^ bx) }
+        acc_cnt.with_lock { g => g.set(g.get() + bc) }
+      }
+    }
+    cons = List[Task[Unit]].build { b =>
+      let mut k = 0
+      while k < cons.len {
+        b.push(cons[k])
+        k = k + 1
+      }
+      b.push(t)
+    }
+    c = c + 1
+  }
+
+  let mut pi = 0
+  while pi < prods.len {
+    match await prods[pi].join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+    pi = pi + 1
+  }
+  let mut ci = 0
+  while ci < cons.len {
+    match await cons[ci].join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+    ci = ci + 1
+  }
+
+  let raw_waves = msgs_per_prod / 250
+  let waves = if raw_waves > 8 { raw_waves } else { 8 }
+  let wave_atomic = Atomic[Int].new(0)
+  let mut wave_xor = 0
+  let mut w = 0
+  while w < waves {
+    let widx = w
+    let wch = Channel[Int].new()
+    let mut wt: List[Task[Unit]] = []
+    let mut t = 0
+    while t < 4 {
+      let tid = t
+      let task = await async.spawn {
+        let mut j = 0
+        while j < 16 {
+          ignore(wave_atomic.fetch_add(1))
+          j = j + 1
+        }
+        await wch.send(splitmix64(widx * 17 + tid))
+      }
+      wt = List[Task[Unit]].build { b =>
+        let mut k = 0
+        while k < wt.len {
+          b.push(wt[k])
+          k = k + 1
+        }
+        b.push(task)
+      }
+      t = t + 1
+    }
+    let mut got = 0
+    while got < 4 {
+      match await wch.recv() {
+        .Some(v) => wave_xor = wave_xor ^ v,
+        .None => panic("wave channel closed early")
+      }
+      got = got + 1
+    }
+    let mut ti = 0
+    while ti < wt.len {
+      match await wt[ti].join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+      ti = ti + 1
+    }
+    w = w + 1
+  }
+
+  let ax = acc_xor.with_lock { g => g.get() }
+  let ac = acc_cnt.with_lock { g => g.get() }
+  ax ^ wave_xor ^ splitmix64(total_ops.load()) ^ splitmix64(ac * 31 + wave_atomic.load())
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int_arg(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Async, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int_arg(s, 1), .None => 1 }
+  let runs = match args.get(1) { .Some(s) => parse_int_arg(s, 3), .None => 3 }
+  let msgs = match args.get(2) { .Some(s) => parse_int_arg(s, 1000), .None => 1000 }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = await run_once(msgs)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    last = await run_once(msgs)
+    let dt_ns = io.monotonic_ns() - t0
+    let ms = dt_ns.to_float() / 1000000.0
+    std.io.println("RUN_MS=${ms}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}
