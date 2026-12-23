@@ -14,7 +14,7 @@ Cross-language 11-benchmark × 3-OS performance suite for [Keel](https://github.
 
 - Markdown report: [`results/REPORT.md`](results/REPORT.md)
 - Interactive HTML dashboard: [`results/dashboard.html`](results/dashboard.html)
-- Wave 4 4-target dashboard (workloads `01`–`11` incl. JVM/CLR/WASM `10`/`11`, measured on `keellang/keel@d784cee`): [`results/wave4_full_benchmark_report.html`](results/wave4_full_benchmark_report.html) · [`results/wave4_full_all_langs.json`](results/wave4_full_all_langs.json)
+- Wave 4 4-target dashboard (workloads `01`–`11` incl. JVM/CLR/WASM `10`/`11`, measured on `keel 1.2.0` / `keellang/keel@400cb6c`): [`results/wave4_full_benchmark_report.html`](results/wave4_full_benchmark_report.html) · [`results/wave4_full_all_langs.json`](results/wave4_full_all_langs.json)
 - Raw JSON datasets: `results/{windows_amd64,darwin_arm64,linux_x86_64}_full.json`
 
 ## Running Locally
