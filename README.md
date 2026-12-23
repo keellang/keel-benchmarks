@@ -14,6 +14,7 @@ Cross-language 11-benchmark × 3-OS performance suite for [Keel](https://github.
 
 - Markdown report: [`results/REPORT.md`](results/REPORT.md)
 - Interactive HTML dashboard: [`results/dashboard.html`](results/dashboard.html)
+- Wave 4 4-target dashboard (workloads `01`–`11` incl. JVM/CLR/WASM `10`/`11`, measured on `keellang/keel@d784cee`): [`results/wave4_full_benchmark_report.html`](results/wave4_full_benchmark_report.html) · [`results/wave4_full_all_langs.json`](results/wave4_full_all_langs.json)
 - Raw JSON datasets: `results/{windows_amd64,darwin_arm64,linux_x86_64}_full.json`
 
 ## Running Locally
@@ -21,6 +22,7 @@ Cross-language 11-benchmark × 3-OS performance suite for [Keel](https://github.
 ```sh
 python3 run_bench.py --keel-repo /path/to/keel-lang --scale full
 python3 generate_report.py
+python3 generate_wave4_report.py --wave4 results/wave4_full_all_langs.json --out results/wave4_full_benchmark_report.html
 ```
 
 Pass `--scale smoke` for a quick run or `--only 01,05` to select individual benchmarks.

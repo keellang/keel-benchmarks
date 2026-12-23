@@ -1,0 +1,3291 @@
+{
+  "os": "Windows",
+  "arch": "AMD64",
+  "scale": "full",
+  "meta": {
+    "timestamp_utc": "2026-12-22T19:23:43.175776+00:00",
+    "keel_repo": "D:\\projects\\keel-lang",
+    "keel_commit": "1b6189cf3ce46bc105d3ae0e21af0752ef5ba115",
+    "keel_short_sha": "1b6189c",
+    "keel_dirty": false,
+    "os_version": "Windows-11-10.0.26300-SP0",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "cpu_count": 16,
+    "tool_versions": {
+      "keel": "keel 1.0.0",
+      "clang": "clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)",
+      "rustc": "rustc 1.90.0 (1159e78c4 2025-09-14)",
+      "go": "go version go1.27.5 windows/amd64",
+      "node": "v26.15.1",
+      "wasmtime": "wasmtime 52.0.0 (78604e5c0 2026-12-21)",
+      "java25": "openjdk version \"25.0.5.1\" 2026-11-17 LTS",
+      "javac25": "javac 25.0.5.1",
+      "dotnet": "11.0.101",
+      "ghc": "The Glorious Glasgow Haskell Compilation System, version 9.14.2"
+    },
+    "keel_flags": {
+      "Keel Native": "build --release --opt --no-cache -p <proj> -o <exe>",
+      "Keel WASM (V8)": "--project <proj> --opt --emit-wasm <wasm>",
+      "Keel JVM": "--project <proj> --opt --emit-jvm <jar> (run: java25 -jar <jar>, default JVM flags / no -Xmx)",
+      "Keel CLR": "--project <proj> --opt --emit-clr <dll> (run: dotnet <dll>, default CLR flags)"
+    },
+    "warmup_model": "in_process (discarded warmup iterations execute inside the same process before measured iterations)"
+  },
+  "tools": {
+    "keel": "D:\\projects\\keel-lang\\target\\bootstrap\\keel.exe",
+    "wasm_host": "D:\\projects\\keel-lang\\runtime\\keel_wasm_host.mjs",
+    "clang": "C:\\Users\\user\\scoop\\apps\\llvm\\current\\bin\\clang.EXE",
+    "rustc": "C:\\Users\\user\\.cargo\\bin\\rustc.EXE",
+    "go": "C:\\Users\\user\\scoop\\shims\\go.EXE",
+    "node": "C:\\Users\\user\\scoop\\apps\\nodejs\\current\\node.EXE",
+    "wasmtime": "C:\\Users\\user\\scoop\\shims\\wasmtime.EXE",
+    "java25": "C:\\Users\\user\\scoop\\apps\\temurin25-jdk\\current\\bin\\java.exe",
+    "javac25": "C:\\Users\\user\\scoop\\apps\\temurin25-jdk\\current\\bin\\javac.exe",
+    "graal_java": "C:\\Users\\user\\scoop\\apps\\graalvm25-jdk\\current\\bin\\java.exe",
+    "native_image": "C:\\Users\\user\\scoop\\apps\\graalvm25-jdk\\current\\bin\\native-image.cmd",
+    "dotnet": "C:\\Users\\user\\scoop\\apps\\dotnet-sdk\\current\\dotnet.exe",
+    "ilasm": "C:\\WINDOWS\\Microsoft.NET\\Framework64\\v4.0.30319\\ilasm.exe",
+    "csc": "C:\\WINDOWS\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe",
+    "jvm_runtime_dir": "D:\\projects\\keel-lang\\runtime\\jvm",
+    "clr_runtime_dir": "D:\\projects\\keel-lang\\runtime\\clr",
+    "opam": "C:\\Users\\user\\scoop\\shims\\opam.EXE",
+    "ocamlopt": null,
+    "ghc": "C:\\Users\\user\\scoop\\shims\\ghc.EXE"
+  },
+  "benchmarks": {
+    "01": {
+      "title": "01_scalar_hash (BLAKE2b 4MiB + 1M scalar)",
+      "expected_checksum": "5a608c385b7ae798",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 962.0,
+          "app_bin_kb": 962.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            15.5056,
+            15.6913,
+            16.167
+          ],
+          "warm_median_ms": 15.6913,
+          "warm_min_ms": 15.5056,
+          "warm_max_ms": 16.167,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 23.051200027111918,
+          "cold_cpu_ms": 15.625,
+          "cold_cpu_pct": 67.78388969607867,
+          "warm_cpu_ms": 78.125,
+          "warm_cpu_pct": 33.76957500753519,
+          "peak_rss_mb": 6.78125,
+          "peak_commit_mb": 33.0390625,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 1917198600,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 87,
+              "young_bytes": 2102336,
+              "old_direct_allocs": 10,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 10,
+              "old_live_bytes": 1600,
+              "peak_old_bytes": 1600,
+              "peak_nursery_bytes": 2102336,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 10
+            },
+            "functions": [
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.make_buffer",
+                "fn_id": 0,
+                "calls": 1,
+                "self_ns": 3200,
+                "total_ns": 1546100,
+                "alloc_objs": 3,
+                "alloc_bytes": 136
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.read_u64_le",
+                "fn_id": 1,
+                "calls": 524288,
+                "self_ns": 20978000,
+                "total_ns": 20978000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.scalar_kernel",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 1432600,
+                "total_ns": 1432600,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.blake2b_256_xor_first",
+                "fn_id": 3,
+                "calls": 4,
+                "self_ns": 1244187600,
+                "total_ns": 1914120100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.main",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 31500,
+                "total_ns": 1917160400,
+                "alloc_objs": 18,
+                "alloc_bytes": 936
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.hex64",
+                "fn_id": 5,
+                "calls": 1,
+                "self_ns": 1600,
+                "total_ns": 2300,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.rotr64",
+                "fn_id": 6,
+                "calls": 12582912,
+                "self_ns": 434937500,
+                "total_ns": 434937500,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.run_once",
+                "fn_id": 7,
+                "calls": 1,
+                "self_ns": 12800,
+                "total_ns": 1915565500,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.parse_int",
+                "fn_id": 8,
+                "calls": 3,
+                "self_ns": 2500,
+                "total_ns": 2500,
+                "alloc_objs": 6,
+                "alloc_bytes": 264
+              },
+              {
+                "name": "bench_01_scalar_hash@0.1.0::main.pick_word",
+                "fn_id": 9,
+                "calls": 6291456,
+                "self_ns": 214017000,
+                "total_ns": 214017000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 33,
+                "calls": 2,
+                "self_ns": 12500,
+                "total_ns": 12500,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.0",
+                "fn_id": 170,
+                "calls": 1,
+                "self_ns": 1542900,
+                "total_ns": 1542900,
+                "alloc_objs": 17,
+                "alloc_bytes": 2097680
+              },
+              {
+                "name": "$closure.#symbol:20:bench_01_scalar_hash5:0.1.04:main0:.1",
+                "fn_id": 171,
+                "calls": 1,
+                "self_ns": 700,
+                "total_ns": 700,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV0",
+                "fn_id": 224,
+                "calls": 1,
+                "self_ns": 1900,
+                "total_ns": 1900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV1",
+                "fn_id": 225,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV2",
+                "fn_id": 226,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV3",
+                "fn_id": 227,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV4",
+                "fn_id": 228,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV5",
+                "fn_id": 229,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV6",
+                "fn_id": 230,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main3:IV7",
+                "fn_id": 231,
+                "calls": 1,
+                "self_ns": 200,
+                "total_ns": 200,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:20:bench_01_scalar_hash5:0.1.04:main5:SIGMA",
+                "fn_id": 232,
+                "calls": 1,
+                "self_ns": 5800,
+                "total_ns": 5800,
+                "alloc_objs": 22,
+                "alloc_bytes": 2320
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 607.123046875,
+          "app_bin_kb": 607.123046875,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            27.8404
+          ],
+          "warm_median_ms": 27.8404,
+          "warm_min_ms": 27.8404,
+          "warm_max_ms": 27.8404,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 376.2867000186816,
+          "cold_cpu_ms": 453.125,
+          "cold_cpu_pct": 120.42014771648948,
+          "warm_cpu_ms": 437.5,
+          "warm_cpu_pct": 106.59045752950193,
+          "peak_rss_mb": 107.0078125,
+          "peak_commit_mb": 88.984375,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 600.6748046875,
+          "app_bin_kb": 600.6748046875,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            18.7539,
+            15.0354,
+            22.2855,
+            16.678,
+            17.0259
+          ],
+          "warm_median_ms": 17.0259,
+          "warm_min_ms": 15.0354,
+          "warm_max_ms": 22.2855,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 213.091199984774,
+          "cold_cpu_ms": 359.375,
+          "cold_cpu_pct": 168.6484472496651,
+          "warm_cpu_ms": 593.75,
+          "warm_cpu_pct": 147.75468864053212,
+          "peak_rss_mb": 96.55859375,
+          "peak_commit_mb": 1150.96484375,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 782.0,
+          "app_bin_kb": 682.5,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "5a608c385b7ae798",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            60.8035,
+            37.11,
+            36.0448,
+            37.6549,
+            60.7643
+          ],
+          "warm_median_ms": 37.6549,
+          "warm_min_ms": 36.0448,
+          "warm_max_ms": 60.8035,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 132.79249996412545,
+          "cold_cpu_ms": 125.0,
+          "cold_cpu_pct": 94.1318222292444,
+          "warm_cpu_ms": 468.75,
+          "warm_cpu_pct": 90.44979452177343,
+          "peak_rss_mb": 42.140625,
+          "peak_commit_mb": 24.21875,
+          "gc_profile": null
+        }
+      ]
+    },
+    "02": {
+      "title": "02_gc_trees_barriers (Depth 14 + 120 barrier rounds)",
+      "expected_checksum": "83ae29d65168059e",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 914.0,
+          "app_bin_kb": 914.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            55.4514,
+            93.0929,
+            70.822
+          ],
+          "warm_median_ms": 70.822,
+          "warm_min_ms": 55.4514,
+          "warm_max_ms": 93.0929,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 59.60350000532344,
+          "cold_cpu_ms": 62.5,
+          "cold_cpu_pct": 104.85961393947983,
+          "warm_cpu_ms": 296.875,
+          "warm_cpu_pct": 57.793942666872034,
+          "peak_rss_mb": 115.828125,
+          "peak_commit_mb": 115.36328125,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 749294800,
+            "minor_gc_ns": 23345500,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 9,
+              "major_gcs": 0,
+              "young_allocs": 3953362,
+              "young_bytes": 310979408,
+              "old_direct_allocs": 1,
+              "promoted_objs": 314785,
+              "promoted_bytes": 25004288,
+              "old_live_objs": 314786,
+              "old_live_bytes": 25004448,
+              "peak_old_bytes": 25004448,
+              "peak_nursery_bytes": 33554432,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 4098
+            },
+            "functions": [
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.check_tree",
+                "fn_id": 0,
+                "calls": 3351198,
+                "self_ns": 307395800,
+                "total_ns": 307395800,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.main",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 28800,
+                "total_ns": 749262800,
+                "alloc_objs": 19,
+                "alloc_bytes": 992
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.hex64",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 2800,
+                "total_ns": 4500,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.run_once",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 9357100,
+                "total_ns": 749213300,
+                "alloc_objs": 144386,
+                "alloc_bytes": 7235408
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.make_tree",
+                "fn_id": 4,
+                "calls": 3794590,
+                "self_ns": 408501400,
+                "total_ns": 423604800,
+                "alloc_objs": 3794590,
+                "alloc_bytes": 302938944
+              },
+              {
+                "name": "bench_02_gc_trees@0.1.0::main.parse_int",
+                "fn_id": 5,
+                "calls": 4,
+                "self_ns": 2600,
+                "total_ns": 2600,
+                "alloc_objs": 8,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 29,
+                "calls": 2,
+                "self_ns": 13600,
+                "total_ns": 13600,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.0",
+                "fn_id": 166,
+                "calls": 1,
+                "self_ns": 1700,
+                "total_ns": 1700,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$closure.#symbol:17:bench_02_gc_trees5:0.1.04:main0:.1",
+                "fn_id": 167,
+                "calls": 1,
+                "self_ns": 613500,
+                "total_ns": 4163800,
+                "alloc_objs": 14345,
+                "alloc_bytes": 802976
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 511.0068359375,
+          "app_bin_kb": 511.0068359375,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            1304.8654
+          ],
+          "warm_median_ms": 1304.8654,
+          "warm_min_ms": 1304.8654,
+          "warm_max_ms": 1304.8654,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 1405.759500048589,
+          "cold_cpu_ms": 2296.875,
+          "cold_cpu_pct": 163.39032387265462,
+          "warm_cpu_ms": 2062.5,
+          "warm_cpu_pct": 148.85211742348662,
+          "peak_rss_mb": 307.265625,
+          "peak_commit_mb": 283.5703125,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 554.0654296875,
+          "app_bin_kb": 554.0654296875,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            41.8249,
+            51.0786,
+            27.9599,
+            24.7924,
+            26.6381
+          ],
+          "warm_median_ms": 27.9599,
+          "warm_min_ms": 24.7924,
+          "warm_max_ms": 51.0786,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 150.35330003593117,
+          "cold_cpu_ms": 171.875,
+          "cold_cpu_pct": 114.31408552983247,
+          "warm_cpu_ms": 640.625,
+          "warm_cpu_pct": 146.50311221439813,
+          "peak_rss_mb": 665.07421875,
+          "peak_commit_mb": 1152.4609375,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 697.5,
+          "app_bin_kb": 598.0,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "83ae29d65168059e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            61.6419,
+            47.4511,
+            71.439,
+            68.1786,
+            46.7114
+          ],
+          "warm_median_ms": 61.6419,
+          "warm_min_ms": 46.7114,
+          "warm_max_ms": 71.439,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 230.23990000365302,
+          "cold_cpu_ms": 218.75,
+          "cold_cpu_pct": 95.00959651065227,
+          "warm_cpu_ms": 750.0,
+          "warm_cpu_pct": 92.06409919793379,
+          "peak_rss_mb": 102.43359375,
+          "peak_commit_mb": 83.80078125,
+          "gc_profile": null
+        }
+      ]
+    },
+    "03": {
+      "title": "03_json_ast_utf8 (250 records x 10 + 10k trampoline)",
+      "expected_checksum": "999fe9e0680cd451",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 979.5,
+          "app_bin_kb": 979.5,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            21.7656,
+            22.3079,
+            24.3379
+          ],
+          "warm_median_ms": 22.3079,
+          "warm_min_ms": 21.7656,
+          "warm_max_ms": 24.3379,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 37.0402000262402,
+          "cold_cpu_ms": 31.25,
+          "cold_cpu_pct": 84.36779493053959,
+          "warm_cpu_ms": 109.375,
+          "warm_cpu_pct": 28.17478645768557,
+          "peak_rss_mb": 44.91796875,
+          "peak_commit_mb": 41.375,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 59238800,
+            "minor_gc_ns": 1377300,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 1,
+              "major_gcs": 0,
+              "young_allocs": 555843,
+              "young_bytes": 38415248,
+              "old_direct_allocs": 1,
+              "promoted_objs": 14986,
+              "promoted_bytes": 1322872,
+              "old_live_objs": 14987,
+              "old_live_bytes": 1323032,
+              "peak_old_bytes": 1323032,
+              "peak_nursery_bytes": 33554384,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 8
+            },
+            "functions": [
+              {
+                "name": "bench_03_json_ast@0.1.0::main.write_json",
+                "fn_id": 0,
+                "calls": 45030,
+                "self_ns": 11321700,
+                "total_ns": 11321700,
+                "alloc_objs": 143930,
+                "alloc_bytes": 8372400
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.fnv1a_bytes",
+                "fn_id": 1,
+                "calls": 10,
+                "self_ns": 321300,
+                "total_ns": 321300,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_value",
+                "fn_id": 2,
+                "calls": 27520,
+                "self_ns": 16148100,
+                "total_ns": 29299200,
+                "alloc_objs": 117700,
+                "alloc_bytes": 10575520
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.build_fixture",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 2500,
+                "total_ns": 222600,
+                "alloc_objs": 3,
+                "alloc_bytes": 136
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_int_arg",
+                "fn_id": 4,
+                "calls": 3,
+                "self_ns": 3000,
+                "total_ns": 3000,
+                "alloc_objs": 6,
+                "alloc_bytes": 264
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_int_val",
+                "fn_id": 5,
+                "calls": 12500,
+                "self_ns": 682600,
+                "total_ns": 682600,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.count_runes_and_tags",
+                "fn_id": 6,
+                "calls": 27520,
+                "self_ns": 5936200,
+                "total_ns": 5936200,
+                "alloc_objs": 55220,
+                "alloc_bytes": 3584640
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.main",
+                "fn_id": 7,
+                "calls": 1,
+                "self_ns": 28400,
+                "total_ns": 59216400,
+                "alloc_objs": 18,
+                "alloc_bytes": 920
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.hex64",
+                "fn_id": 8,
+                "calls": 1,
+                "self_ns": 2600,
+                "total_ns": 3900,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.skip_ws",
+                "fn_id": 9,
+                "calls": 97570,
+                "self_ns": 3520500,
+                "total_ns": 3520500,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.mutual_a",
+                "fn_id": 10,
+                "calls": 5001,
+                "self_ns": 319400,
+                "total_ns": 319400,
+                "alloc_objs": 10001,
+                "alloc_bytes": 680064
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.mutual_b",
+                "fn_id": 11,
+                "calls": 5000,
+                "self_ns": 289400,
+                "total_ns": 289400,
+                "alloc_objs": 10000,
+                "alloc_bytes": 680000
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.run_once",
+                "fn_id": 12,
+                "calls": 1,
+                "self_ns": 25700,
+                "total_ns": 58941800,
+                "alloc_objs": 250,
+                "alloc_bytes": 26400
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.parse_str",
+                "fn_id": 13,
+                "calls": 20010,
+                "self_ns": 5001300,
+                "total_ns": 7570700,
+                "alloc_objs": 100050,
+                "alloc_bytes": 4822400
+              },
+              {
+                "name": "bench_03_json_ast@0.1.0::main.transform",
+                "fn_id": 14,
+                "calls": 27520,
+                "self_ns": 3736200,
+                "total_ns": 9786900,
+                "alloc_objs": 70090,
+                "alloc_bytes": 4365040
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 38,
+                "calls": 2,
+                "self_ns": 16700,
+                "total_ns": 16700,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.1",
+                "fn_id": 176,
+                "calls": 1,
+                "self_ns": 220100,
+                "total_ns": 220100,
+                "alloc_objs": 6012,
+                "alloc_bytes": 401584
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.2",
+                "fn_id": 177,
+                "calls": 1,
+                "self_ns": 1300,
+                "total_ns": 1300,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.3",
+                "fn_id": 178,
+                "calls": 5000,
+                "self_ns": 463000,
+                "total_ns": 752400,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.4",
+                "fn_id": 179,
+                "calls": 5000,
+                "self_ns": 459600,
+                "total_ns": 778900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.5",
+                "fn_id": 180,
+                "calls": 10,
+                "self_ns": 2300,
+                "total_ns": 11324000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.6",
+                "fn_id": 181,
+                "calls": 20010,
+                "self_ns": 2569400,
+                "total_ns": 2569400,
+                "alloc_objs": 20010,
+                "alloc_bytes": 960480
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.7",
+                "fn_id": 182,
+                "calls": 2510,
+                "self_ns": 1601100,
+                "total_ns": 9766100,
+                "alloc_objs": 12560,
+                "alloc_bytes": 1122560
+              },
+              {
+                "name": "$closure.#symbol:17:bench_03_json_ast5:0.1.04:main0:.8",
+                "fn_id": 183,
+                "calls": 5010,
+                "self_ns": 4449600,
+                "total_ns": 9778300,
+                "alloc_objs": 57540,
+                "alloc_bytes": 4944880
+              },
+              {
+                "name": "trampoline",
+                "fn_id": 237,
+                "calls": 1,
+                "self_ns": 717100,
+                "total_ns": 2248400,
+                "alloc_objs": 1,
+                "alloc_bytes": 40
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 567.3408203125,
+          "app_bin_kb": 567.3408203125,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            550.587
+          ],
+          "warm_median_ms": 550.587,
+          "warm_min_ms": 550.587,
+          "warm_max_ms": 550.587,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 654.0390999871306,
+          "cold_cpu_ms": 1187.5,
+          "cold_cpu_pct": 181.564068573785,
+          "warm_cpu_ms": 1109.375,
+          "warm_cpu_pct": 175.00051662517726,
+          "peak_rss_mb": 184.44921875,
+          "peak_commit_mb": 172.0859375,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 604.072265625,
+          "app_bin_kb": 604.072265625,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            11.8441,
+            11.1331,
+            15.6849,
+            14.857,
+            10.2112
+          ],
+          "warm_median_ms": 11.8441,
+          "warm_min_ms": 10.2112,
+          "warm_max_ms": 15.6849,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 169.43790001096204,
+          "cold_cpu_ms": 718.75,
+          "cold_cpu_pct": 424.19671157013835,
+          "warm_cpu_ms": 750.0,
+          "warm_cpu_pct": 291.2047996268193,
+          "peak_rss_mb": 248.4609375,
+          "peak_commit_mb": 1185.2265625,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 767.5,
+          "app_bin_kb": 668.0,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "999fe9e0680cd451",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            44.2605,
+            41.7281,
+            46.23,
+            63.8707,
+            65.8463
+          ],
+          "warm_median_ms": 46.23,
+          "warm_min_ms": 41.7281,
+          "warm_max_ms": 65.8463,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 159.63809995446354,
+          "cold_cpu_ms": 156.25,
+          "cold_cpu_pct": 97.87763700806387,
+          "warm_cpu_ms": 515.625,
+          "warm_cpu_pct": 87.41455835872809,
+          "peak_rss_mb": 91.51953125,
+          "peak_commit_mb": 72.9375,
+          "gc_profile": null
+        }
+      ]
+    },
+    "04": {
+      "title": "04_async_concurrency (20k msgs + 100 cancel waves)",
+      "expected_checksum": "411c1722ca400de8",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 909.0,
+          "app_bin_kb": 909.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            3.5598,
+            3.5537,
+            3.9941
+          ],
+          "warm_median_ms": 3.5598,
+          "warm_min_ms": 3.5537,
+          "warm_max_ms": 3.9941,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 11.056699964683503,
+          "cold_cpu_ms": 15.625,
+          "cold_cpu_pct": 141.31702994481375,
+          "warm_cpu_ms": 15.625,
+          "warm_cpu_pct": 8.135427666558941,
+          "peak_rss_mb": 10.58984375,
+          "peak_commit_mb": 33.25,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 7678200,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 22984,
+              "young_bytes": 1460768,
+              "old_direct_allocs": 311,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 311,
+              "old_live_bytes": 40768,
+              "peak_old_bytes": 40768,
+              "peak_nursery_bytes": 1460768,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 210
+            },
+            "functions": [
+              {
+                "name": "bench_04_async@0.1.0::main.parse_int_arg",
+                "fn_id": 0,
+                "calls": 4,
+                "self_ns": 2000,
+                "total_ns": 2000,
+                "alloc_objs": 8,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.main",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 22800,
+                "total_ns": 7661200,
+                "alloc_objs": 19,
+                "alloc_bytes": 984
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.hex64",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 900,
+                "total_ns": 1300,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.mix64",
+                "fn_id": 3,
+                "calls": 20002,
+                "self_ns": 654100,
+                "total_ns": 654100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_04_async@0.1.0::main.run_once",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 71700,
+                "total_ns": 7626100,
+                "alloc_objs": 965,
+                "alloc_bytes": 64696
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 28,
+                "calls": 2,
+                "self_ns": 8900,
+                "total_ns": 8900,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.0",
+                "fn_id": 165,
+                "calls": 1,
+                "self_ns": 400,
+                "total_ns": 400,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.1",
+                "fn_id": 166,
+                "calls": 4,
+                "self_ns": 2625700,
+                "total_ns": 29514700,
+                "alloc_objs": 7,
+                "alloc_bytes": 1152
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.10",
+                "fn_id": 167,
+                "calls": 100,
+                "self_ns": 23600,
+                "total_ns": 72100,
+                "alloc_objs": 100,
+                "alloc_bytes": 5600
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.11",
+                "fn_id": 168,
+                "calls": 100,
+                "self_ns": 4800,
+                "total_ns": 4800,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.12",
+                "fn_id": 169,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.2",
+                "fn_id": 170,
+                "calls": 4,
+                "self_ns": 1800,
+                "total_ns": 1800,
+                "alloc_objs": 10,
+                "alloc_bytes": 1024
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.3",
+                "fn_id": 171,
+                "calls": 4,
+                "self_ns": 2461400,
+                "total_ns": 29490700,
+                "alloc_objs": 22520,
+                "alloc_bytes": 1370880
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.4",
+                "fn_id": 172,
+                "calls": 1248,
+                "self_ns": 59100,
+                "total_ns": 59100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.5",
+                "fn_id": 173,
+                "calls": 4,
+                "self_ns": 200,
+                "total_ns": 200,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.6",
+                "fn_id": 174,
+                "calls": 4,
+                "self_ns": 1800,
+                "total_ns": 1800,
+                "alloc_objs": 10,
+                "alloc_bytes": 1024
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.7",
+                "fn_id": 175,
+                "calls": 100,
+                "self_ns": 69600,
+                "total_ns": 119500,
+                "alloc_objs": 800,
+                "alloc_bytes": 89600
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.8",
+                "fn_id": 176,
+                "calls": 100,
+                "self_ns": 23800,
+                "total_ns": 142400,
+                "alloc_objs": 100,
+                "alloc_bytes": 5600
+              },
+              {
+                "name": "$closure.#symbol:14:bench_04_async5:0.1.04:main0:.9",
+                "fn_id": 177,
+                "calls": 100,
+                "self_ns": 3900,
+                "total_ns": 3900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 518.7958984375,
+          "app_bin_kb": 518.7958984375,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            114.25
+          ],
+          "warm_median_ms": 114.25,
+          "warm_min_ms": 114.25,
+          "warm_max_ms": 114.25,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 167.39850002340972,
+          "cold_cpu_ms": 281.25,
+          "cold_cpu_pct": 168.01225815086084,
+          "warm_cpu_ms": 312.5,
+          "warm_cpu_pct": 173.33983428554018,
+          "peak_rss_mb": 113.02734375,
+          "peak_commit_mb": 100.03125,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 556.814453125,
+          "app_bin_kb": 556.814453125,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            10.3218,
+            26.7648,
+            19.4568,
+            13.0981,
+            11.5973
+          ],
+          "warm_median_ms": 13.0981,
+          "warm_min_ms": 10.3218,
+          "warm_max_ms": 26.7648,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 131.2430999823846,
+          "cold_cpu_ms": 265.625,
+          "cold_cpu_pct": 202.39159242326045,
+          "warm_cpu_ms": 875.0,
+          "warm_cpu_pct": 314.2718196247779,
+          "peak_rss_mb": 314.4296875,
+          "peak_commit_mb": 1187.18359375,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 704.0,
+          "app_bin_kb": 604.5,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "411c1722ca400de8",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            90.7398,
+            66.1598,
+            76.1473,
+            89.7778,
+            149.5164
+          ],
+          "warm_median_ms": 89.7778,
+          "warm_min_ms": 66.1598,
+          "warm_max_ms": 149.5164,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 168.93360001267865,
+          "cold_cpu_ms": 171.875,
+          "cold_cpu_pct": 101.74115746488597,
+          "warm_cpu_ms": 796.875,
+          "warm_cpu_pct": 91.69587222452252,
+          "peak_rss_mb": 86.98828125,
+          "peak_commit_mb": 68.546875,
+          "gc_profile": null
+        }
+      ]
+    },
+    "05": {
+      "title": "05_nbody_f64 (CLBG N-Body Float64, 100k steps)",
+      "expected_checksum": "401296e3ff33a77e",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 905.0,
+          "app_bin_kb": 905.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            37.2998,
+            35.9735,
+            37.1282
+          ],
+          "warm_median_ms": 37.1282,
+          "warm_min_ms": 35.9735,
+          "warm_max_ms": 37.2998,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 44.66989997308701,
+          "cold_cpu_ms": 31.25,
+          "cold_cpu_pct": 69.9576225127607,
+          "warm_cpu_ms": 140.625,
+          "warm_cpu_pct": 79.01066566905908,
+          "peak_rss_mb": 5.24609375,
+          "peak_commit_mb": 33.03515625,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 159226800,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 47,
+              "young_bytes": 2896,
+              "old_direct_allocs": 4,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 4,
+              "old_live_bytes": 640,
+              "peak_old_bytes": 640,
+              "peak_nursery_bytes": 2896,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 4
+            },
+            "functions": [
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.make_bodies",
+                "fn_id": 0,
+                "calls": 1,
+                "self_ns": 1900,
+                "total_ns": 1900,
+                "alloc_objs": 7,
+                "alloc_bytes": 920
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.parse_int_arg",
+                "fn_id": 1,
+                "calls": 3,
+                "self_ns": 1900,
+                "total_ns": 1900,
+                "alloc_objs": 6,
+                "alloc_bytes": 264
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.main",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 42200,
+                "total_ns": 159199700,
+                "alloc_objs": 19,
+                "alloc_bytes": 992
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.hex64",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 1100,
+                "total_ns": 1600,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.energy",
+                "fn_id": 4,
+                "calls": 2,
+                "self_ns": 2800,
+                "total_ns": 4300,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.advance",
+                "fn_id": 5,
+                "calls": 100000,
+                "self_ns": 80566600,
+                "total_ns": 153060100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.sqrt_nr",
+                "fn_id": 6,
+                "calls": 1000020,
+                "self_ns": 72495000,
+                "total_ns": 72495000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_05_nbody_f64@0.1.0::main.run_once",
+                "fn_id": 7,
+                "calls": 1,
+                "self_ns": 6087700,
+                "total_ns": 159154000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:18:bench_05_nbody_f645:0.1.04:main0:.0",
+                "fn_id": 168,
+                "calls": 1,
+                "self_ns": 500,
+                "total_ns": 500,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main10:SOLAR_MASS",
+                "fn_id": 221,
+                "calls": 1,
+                "self_ns": 200,
+                "total_ns": 200,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main13:DAYS_PER_YEAR",
+                "fn_id": 222,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:18:bench_05_nbody_f645:0.1.04:main2:PI",
+                "fn_id": 223,
+                "calls": 1,
+                "self_ns": 2400,
+                "total_ns": 2400,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 532.123046875,
+          "app_bin_kb": 532.123046875,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            105.742
+          ],
+          "warm_median_ms": 105.742,
+          "warm_min_ms": 105.742,
+          "warm_max_ms": 105.742,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 156.39369998825714,
+          "cold_cpu_ms": 296.875,
+          "cold_cpu_pct": 189.82542137073997,
+          "warm_cpu_ms": 250.0,
+          "warm_cpu_pct": 145.72840889147835,
+          "peak_rss_mb": 108.85546875,
+          "peak_commit_mb": 95.45703125,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 561.32421875,
+          "app_bin_kb": 561.32421875,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            38.0706,
+            37.7839,
+            34.693,
+            36.3831,
+            35.529
+          ],
+          "warm_median_ms": 36.3831,
+          "warm_min_ms": 34.693,
+          "warm_max_ms": 38.0706,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 137.52669998211786,
+          "cold_cpu_ms": 203.125,
+          "cold_cpu_pct": 147.69859236527282,
+          "warm_cpu_ms": 468.75,
+          "warm_cpu_pct": 117.72390899175333,
+          "peak_rss_mb": 50.0859375,
+          "peak_commit_mb": 1143.1953125,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 715.5,
+          "app_bin_kb": 616.0,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "401296e3ff33a77e",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            69.9671,
+            44.5961,
+            43.8871,
+            59.3035,
+            57.221
+          ],
+          "warm_median_ms": 57.221,
+          "warm_min_ms": 43.8871,
+          "warm_max_ms": 69.9671,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 271.6548999887891,
+          "cold_cpu_ms": 281.25,
+          "cold_cpu_pct": 103.53209163965269,
+          "warm_cpu_ms": 703.125,
+          "warm_cpu_pct": 95.12956901592467,
+          "peak_rss_mb": 39.62109375,
+          "peak_commit_mb": 21.34375,
+          "gc_profile": null
+        }
+      ]
+    },
+    "06": {
+      "title": "06_fannkuch_redux (CLBG Fannkuch-Redux, N=9)",
+      "expected_checksum": "0000001e000021b5",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 895.0,
+          "app_bin_kb": 895.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            36.5961,
+            49.183,
+            44.9042
+          ],
+          "warm_median_ms": 44.9042,
+          "warm_min_ms": 36.5961,
+          "warm_max_ms": 49.183,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 40.35060002934188,
+          "cold_cpu_ms": 46.875,
+          "cold_cpu_pct": 116.16927620881413,
+          "warm_cpu_ms": 156.25,
+          "warm_cpu_pct": 47.66605633211687,
+          "peak_rss_mb": 5.2421875,
+          "peak_commit_mb": 33.02734375,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 31135200,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 49,
+              "young_bytes": 2904,
+              "old_direct_allocs": 1,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 1,
+              "old_live_bytes": 160,
+              "peak_old_bytes": 160,
+              "peak_nursery_bytes": 2904,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 1
+            },
+            "functions": [
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.parse_int_arg",
+                "fn_id": 0,
+                "calls": 3,
+                "self_ns": 1900,
+                "total_ns": 1900,
+                "alloc_objs": 6,
+                "alloc_bytes": 264
+              },
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.main",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 36500,
+                "total_ns": 31115200,
+                "alloc_objs": 19,
+                "alloc_bytes": 984
+              },
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.hex64",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 1800,
+                "total_ns": 2100,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_06_fannkuch_redux@0.1.0::main.fannkuch",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 31074700,
+                "total_ns": 31074700,
+                "alloc_objs": 12,
+                "alloc_bytes": 1056
+              },
+              {
+                "name": "$closure.#symbol:23:bench_06_fannkuch_redux5:0.1.04:main0:.0",
+                "fn_id": 164,
+                "calls": 1,
+                "self_ns": 300,
+                "total_ns": 300,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 509.8525390625,
+          "app_bin_kb": 509.8525390625,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            78.3744
+          ],
+          "warm_median_ms": 78.3744,
+          "warm_min_ms": 78.3744,
+          "warm_max_ms": 78.3744,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 151.18250000523403,
+          "cold_cpu_ms": 187.5,
+          "cold_cpu_pct": 124.02229093546451,
+          "warm_cpu_ms": 187.5,
+          "warm_cpu_pct": 127.93569785660873,
+          "peak_rss_mb": 106.6484375,
+          "peak_commit_mb": 91.12109375,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 551.9384765625,
+          "app_bin_kb": 551.9384765625,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            16.9346,
+            22.9538,
+            17.849,
+            23.8912,
+            20.8454
+          ],
+          "warm_median_ms": 20.8454,
+          "warm_min_ms": 16.9346,
+          "warm_max_ms": 23.8912,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 174.8096000519581,
+          "cold_cpu_ms": 328.125,
+          "cold_cpu_pct": 187.70422213795607,
+          "warm_cpu_ms": 546.875,
+          "warm_cpu_pct": 162.47772474986343,
+          "peak_rss_mb": 52.1484375,
+          "peak_commit_mb": 1145.5390625,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 692.5,
+          "app_bin_kb": 593.0,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "0000001e000021b5",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            73.5093,
+            82.9939,
+            52.2577,
+            58.0383,
+            53.3675
+          ],
+          "warm_median_ms": 58.0383,
+          "warm_min_ms": 52.2577,
+          "warm_max_ms": 82.9939,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 137.24180002463982,
+          "cold_cpu_ms": 125.0,
+          "cold_cpu_pct": 91.08012280337188,
+          "warm_cpu_ms": 625.0,
+          "warm_cpu_pct": 92.5140858267923,
+          "peak_rss_mb": 40.0859375,
+          "peak_commit_mb": 22.0703125,
+          "gc_profile": null
+        }
+      ]
+    },
+    "07": {
+      "title": "07_ds_dijkstra_sort (200k Sieve + 65k MergeSort + 4x2048 Dijkstra)",
+      "expected_checksum": "5a2aa0248781b8d7",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 934.5,
+          "app_bin_kb": 934.5,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            20.4203,
+            20.4365,
+            17.8787
+          ],
+          "warm_median_ms": 20.4203,
+          "warm_min_ms": 17.8787,
+          "warm_max_ms": 20.4365,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 24.8585999943316,
+          "cold_cpu_ms": 15.625,
+          "cold_cpu_pct": 62.85551078324163,
+          "warm_cpu_ms": 78.125,
+          "warm_cpu_pct": 29.285460992455164,
+          "peak_rss_mb": 37.19921875,
+          "peak_commit_mb": 33.53125,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 39850000,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 38924,
+              "young_bytes": 9400856,
+              "old_direct_allocs": 3,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 3,
+              "old_live_bytes": 480,
+              "peak_old_bytes": 480,
+              "peak_nursery_bytes": 9400856,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 3
+            },
+            "functions": [
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.xorshift64",
+                "fn_id": 0,
+                "calls": 90112,
+                "self_ns": 2966200,
+                "total_ns": 2966200,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_dijkstra",
+                "fn_id": 1,
+                "calls": 1,
+                "self_ns": 4105300,
+                "total_ns": 9302400,
+                "alloc_objs": 43,
+                "alloc_bytes": 558400
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.parse_int_arg",
+                "fn_id": 2,
+                "calls": 2,
+                "self_ns": 2400,
+                "total_ns": 2400,
+                "alloc_objs": 4,
+                "alloc_bytes": 176
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_mergesort",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 22714000,
+                "total_ns": 24857500,
+                "alloc_objs": 32,
+                "alloc_bytes": 2098112
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.main",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 35100,
+                "total_ns": 39826000,
+                "alloc_objs": 18,
+                "alloc_bytes": 920
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.hex64",
+                "fn_id": 5,
+                "calls": 1,
+                "self_ns": 1100,
+                "total_ns": 1800,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.fnv_mix",
+                "fn_id": 6,
+                "calls": 27186,
+                "self_ns": 833300,
+                "total_ns": 833300,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_pop",
+                "fn_id": 7,
+                "calls": 12926,
+                "self_ns": 3428100,
+                "total_ns": 3428100,
+                "alloc_objs": 38778,
+                "alloc_bytes": 2481792
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_once",
+                "fn_id": 8,
+                "calls": 1,
+                "self_ns": 3200,
+                "total_ns": 39786700,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.heap_push",
+                "fn_id": 9,
+                "calls": 12926,
+                "self_ns": 662000,
+                "total_ns": 662000,
+                "alloc_objs": 18,
+                "alloc_bytes": 65984
+              },
+              {
+                "name": "bench_07_ds_dijkstra_sort@0.1.0::main.run_sieve",
+                "fn_id": 10,
+                "calls": 1,
+                "self_ns": 5074600,
+                "total_ns": 5623600,
+                "alloc_objs": 18,
+                "alloc_bytes": 4194848
+              },
+              {
+                "name": "$closure.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main0:.0",
+                "fn_id": 171,
+                "calls": 1,
+                "self_ns": 700,
+                "total_ns": 700,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main10:FNV_OFFSET",
+                "fn_id": 224,
+                "calls": 1,
+                "self_ns": 1800,
+                "total_ns": 1800,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$const.#symbol:25:bench_07_ds_dijkstra_sort5:0.1.04:main9:FNV_PRIME",
+                "fn_id": 225,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 550.9423828125,
+          "app_bin_kb": 550.9423828125,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            33.5118
+          ],
+          "warm_median_ms": 33.5118,
+          "warm_min_ms": 33.5118,
+          "warm_max_ms": 33.5118,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 104.5647999853827,
+          "cold_cpu_ms": 140.625,
+          "cold_cpu_pct": 134.4859838297957,
+          "warm_cpu_ms": 140.625,
+          "warm_cpu_pct": 129.22122673664038,
+          "peak_rss_mb": 108.1015625,
+          "peak_commit_mb": 92.4765625,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 578.234375,
+          "app_bin_kb": 578.234375,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            21.0561,
+            15.8758,
+            15.5336,
+            12.486,
+            14.1945
+          ],
+          "warm_median_ms": 15.5336,
+          "warm_min_ms": 12.486,
+          "warm_max_ms": 21.0561,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 183.12340002739802,
+          "cold_cpu_ms": 359.375,
+          "cold_cpu_pct": 196.24744841250876,
+          "warm_cpu_ms": 656.25,
+          "warm_cpu_pct": 216.5470666890035,
+          "peak_rss_mb": 110.56640625,
+          "peak_commit_mb": 1159.3984375,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 733.5,
+          "app_bin_kb": 634.0,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "5a2aa0248781b8d7",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            30.3831,
+            32.877,
+            37.6587,
+            43.4125,
+            36.5556
+          ],
+          "warm_median_ms": 36.5556,
+          "warm_min_ms": 30.3831,
+          "warm_max_ms": 43.4125,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 150.94139997381717,
+          "cold_cpu_ms": 140.625,
+          "cold_cpu_pct": 93.16529462718202,
+          "warm_cpu_ms": 437.5,
+          "warm_cpu_pct": 91.58833857157792,
+          "peak_rss_mb": 51.7734375,
+          "peak_commit_mb": 34.30859375,
+          "gc_profile": null
+        }
+      ]
+    },
+    "08": {
+      "title": "08_cpu_parallel_simd (Multi-Core par.map + 128-bit SIMD, 4096 chunks)",
+      "expected_checksum": "552a587ebbf5e3d0",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 898.0,
+          "app_bin_kb": 898.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "552a587ebbf5e3d0",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            0.4449,
+            0.4396,
+            0.4318
+          ],
+          "warm_median_ms": 0.4396,
+          "warm_min_ms": 0.4318,
+          "warm_max_ms": 0.4449,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 8.124499989207834,
+          "cold_cpu_ms": 0.0,
+          "cold_cpu_pct": 0.0,
+          "warm_cpu_ms": 0.0,
+          "warm_cpu_pct": 0.0,
+          "peak_rss_mb": 6.640625,
+          "peak_commit_mb": 577.671875,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 240649000,
+            "minor_gc_ns": 54400,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 7,
+              "major_gcs": 0,
+              "young_allocs": 5271605,
+              "young_bytes": 253233488,
+              "old_direct_allocs": 1,
+              "promoted_objs": 94,
+              "promoted_bytes": 102800,
+              "old_live_objs": 95,
+              "old_live_bytes": 102960,
+              "peak_old_bytes": 102960,
+              "peak_nursery_bytes": 33554424,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 2
+            },
+            "functions": [
+              {
+                "name": "bench_08_cpu_parallel_simd@0.1.0::main.ck",
+                "fn_id": 0,
+                "calls": 4096,
+                "self_ns": 238899100,
+                "total_ns": 239463400,
+                "alloc_objs": 5267456,
+                "alloc_bytes": 252837888
+              },
+              {
+                "name": "bench_08_cpu_parallel_simd@0.1.0::main.pi",
+                "fn_id": 1,
+                "calls": 3,
+                "self_ns": 2600,
+                "total_ns": 2600,
+                "alloc_objs": 6,
+                "alloc_bytes": 264
+              },
+              {
+                "name": "bench_08_cpu_parallel_simd@0.1.0::main.sm",
+                "fn_id": 2,
+                "calls": 12288,
+                "self_ns": 509900,
+                "total_ns": 509900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_08_cpu_parallel_simd@0.1.0::main.hex",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 3000,
+                "total_ns": 3500,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_08_cpu_parallel_simd@0.1.0::main.main",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 599400,
+                "total_ns": 240627200,
+                "alloc_objs": 4120,
+                "alloc_bytes": 328864
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 28,
+                "calls": 2,
+                "self_ns": 13700,
+                "total_ns": 13700,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:26:bench_08_cpu_parallel_simd5:0.1.04:main0:.0",
+                "fn_id": 165,
+                "calls": 1,
+                "self_ns": 500,
+                "total_ns": 500,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$closure.#symbol:26:bench_08_cpu_parallel_simd5:0.1.04:main0:.1",
+                "fn_id": 166,
+                "calls": 1,
+                "self_ns": 69100,
+                "total_ns": 69100,
+                "alloc_objs": 10,
+                "alloc_bytes": 65792
+              },
+              {
+                "name": "$closure.#symbol:26:bench_08_cpu_parallel_simd5:0.1.04:main0:.3",
+                "fn_id": 168,
+                "calls": 4096,
+                "self_ns": 475500,
+                "total_ns": 239938900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 503.9990234375,
+          "app_bin_kb": 503.9990234375,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "552a587ebbf5e3d0",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            3290.5182
+          ],
+          "warm_median_ms": 3290.5182,
+          "warm_min_ms": 3290.5182,
+          "warm_max_ms": 3290.5182,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 3530.3581999614835,
+          "cold_cpu_ms": 4484.375,
+          "cold_cpu_pct": 127.0232295422296,
+          "warm_cpu_ms": 4609.375,
+          "warm_cpu_pct": 136.9181910699294,
+          "peak_rss_mb": 112.89453125,
+          "peak_commit_mb": 99.63671875,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 547.9052734375,
+          "app_bin_kb": 547.9052734375,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "552a587ebbf5e3d0",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            306.9969,
+            366.8471,
+            398.37,
+            291.5209,
+            308.1882
+          ],
+          "warm_median_ms": 308.1882,
+          "warm_min_ms": 291.5209,
+          "warm_max_ms": 398.37,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 477.30150003917515,
+          "cold_cpu_ms": 593.75,
+          "cold_cpu_pct": 124.3972625167252,
+          "warm_cpu_ms": 3078.125,
+          "warm_cpu_pct": 112.35331060653549,
+          "peak_rss_mb": 676.46484375,
+          "peak_commit_mb": 1168.6640625,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 690.5,
+          "app_bin_kb": 591.0,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "552a587ebbf5e3d0",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            303.3947,
+            348.084,
+            331.8649,
+            345.8506,
+            298.109
+          ],
+          "warm_median_ms": 331.8649,
+          "warm_min_ms": 298.109,
+          "warm_max_ms": 348.084,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 814.5177999977022,
+          "cold_cpu_ms": 875.0,
+          "cold_cpu_pct": 107.42552219269712,
+          "warm_cpu_ms": 3156.25,
+          "warm_cpu_pct": 99.71357679841802,
+          "peak_rss_mb": 91.76171875,
+          "peak_commit_mb": 72.44921875,
+          "gc_profile": null
+        }
+      ]
+    },
+    "09": {
+      "title": "09_concurrent_heavy (Contended MPMC Channel + Mutex + Atomic, 25k/prod)",
+      "expected_checksum": "c3da99b5a11c3c1b",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 914.0,
+          "app_bin_kb": 914.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "c3da99b5a11c3c1b",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            23.7035,
+            23.0052,
+            23.4606
+          ],
+          "warm_median_ms": 23.4606,
+          "warm_min_ms": 23.0052,
+          "warm_max_ms": 23.7035,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 39.1304999939166,
+          "cold_cpu_ms": 31.25,
+          "cold_cpu_pct": 79.86097802189663,
+          "warm_cpu_ms": 93.75,
+          "warm_cpu_pct": 32.947012773042225,
+          "peak_rss_mb": 37.2578125,
+          "peak_commit_mb": 33.53125,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 46322800,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 153120,
+              "young_bytes": 9059456,
+              "old_direct_allocs": 512,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 512,
+              "old_live_bytes": 72824,
+              "peak_old_bytes": 72824,
+              "peak_nursery_bytes": 9059456,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 510
+            },
+            "functions": [
+              {
+                "name": "bench_09_concurrent_heavy@0.1.0::main.splitmix64",
+                "fn_id": 0,
+                "calls": 100402,
+                "self_ns": 3346000,
+                "total_ns": 3346000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_09_concurrent_heavy@0.1.0::main.parse_int_arg",
+                "fn_id": 1,
+                "calls": 3,
+                "self_ns": 2000,
+                "total_ns": 2000,
+                "alloc_objs": 6,
+                "alloc_bytes": 264
+              },
+              {
+                "name": "bench_09_concurrent_heavy@0.1.0::main.main",
+                "fn_id": 2,
+                "calls": 1,
+                "self_ns": 23000,
+                "total_ns": 46302500,
+                "alloc_objs": 18,
+                "alloc_bytes": 920
+              },
+              {
+                "name": "bench_09_concurrent_heavy@0.1.0::main.hex64",
+                "fn_id": 3,
+                "calls": 1,
+                "self_ns": 800,
+                "total_ns": 2700,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_09_concurrent_heavy@0.1.0::main.run_once",
+                "fn_id": 4,
+                "calls": 1,
+                "self_ns": 297000,
+                "total_ns": 46264400,
+                "alloc_objs": 3067,
+                "alloc_bytes": 243936
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 28,
+                "calls": 2,
+                "self_ns": 10400,
+                "total_ns": 10400,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.0",
+                "fn_id": 165,
+                "calls": 1,
+                "self_ns": 1900,
+                "total_ns": 1900,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.1",
+                "fn_id": 166,
+                "calls": 4,
+                "self_ns": 13255200,
+                "total_ns": 182383100,
+                "alloc_objs": 7,
+                "alloc_bytes": 1152
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.10",
+                "fn_id": 167,
+                "calls": 400,
+                "self_ns": 48500,
+                "total_ns": 48500,
+                "alloc_objs": 400,
+                "alloc_bytes": 64000
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.11",
+                "fn_id": 168,
+                "calls": 1,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.12",
+                "fn_id": 169,
+                "calls": 1,
+                "self_ns": 300,
+                "total_ns": 300,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.2",
+                "fn_id": 170,
+                "calls": 4,
+                "self_ns": 600,
+                "total_ns": 600,
+                "alloc_objs": 4,
+                "alloc_bytes": 640
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.3",
+                "fn_id": 171,
+                "calls": 4,
+                "self_ns": 19206500,
+                "total_ns": 182374900,
+                "alloc_objs": 200024,
+                "alloc_bytes": 10401056
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.4",
+                "fn_id": 172,
+                "calls": 24998,
+                "self_ns": 1206100,
+                "total_ns": 1206100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.5",
+                "fn_id": 173,
+                "calls": 24998,
+                "self_ns": 1112900,
+                "total_ns": 1112900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.6",
+                "fn_id": 174,
+                "calls": 4,
+                "self_ns": 300,
+                "total_ns": 300,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.7",
+                "fn_id": 175,
+                "calls": 4,
+                "self_ns": 100,
+                "total_ns": 100,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.8",
+                "fn_id": 176,
+                "calls": 4,
+                "self_ns": 1400,
+                "total_ns": 1400,
+                "alloc_objs": 4,
+                "alloc_bytes": 640
+              },
+              {
+                "name": "$closure.#symbol:25:bench_09_concurrent_heavy5:0.1.04:main0:.9",
+                "fn_id": 177,
+                "calls": 400,
+                "self_ns": 200800,
+                "total_ns": 430700,
+                "alloc_objs": 500,
+                "alloc_bytes": 32000
+              }
+            ]
+          }
+        },
+        {
+          "name": "Keel WASM (V8)",
+          "category": "wasm",
+          "bin_kb": 527.3037109375,
+          "app_bin_kb": 527.3037109375,
+          "rt_bin_kb": 0,
+          "warmup": 0,
+          "runs": 1,
+          "status": "OK",
+          "checksum": "c3da99b5a11c3c1b",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            434.9314
+          ],
+          "warm_median_ms": 434.9314,
+          "warm_min_ms": 434.9314,
+          "warm_max_ms": 434.9314,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 489.31269999593496,
+          "cold_cpu_ms": 640.625,
+          "cold_cpu_pct": 130.92343607785412,
+          "warm_cpu_ms": 812.5,
+          "warm_cpu_pct": 161.47649735820286,
+          "peak_rss_mb": 117.31640625,
+          "peak_commit_mb": 103.19140625,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel JVM",
+          "category": "jvm",
+          "bin_kb": 560.58203125,
+          "app_bin_kb": 560.58203125,
+          "rt_bin_kb": 0,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "c3da99b5a11c3c1b",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            52.1033,
+            48.9127,
+            43.0296,
+            36.6531,
+            39.4183
+          ],
+          "warm_median_ms": 43.0296,
+          "warm_min_ms": 36.6531,
+          "warm_max_ms": 52.1033,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 203.85609997902066,
+          "cold_cpu_ms": 468.75,
+          "cold_cpu_pct": 229.94161079714576,
+          "warm_cpu_ms": 1078.125,
+          "warm_cpu_pct": 193.00213853408482,
+          "peak_rss_mb": 681.0625,
+          "peak_commit_mb": 1178.203125,
+          "gc_profile": null
+        },
+        {
+          "name": "Keel CLR",
+          "category": "dotnet",
+          "bin_kb": 711.5,
+          "app_bin_kb": 612.0,
+          "rt_bin_kb": 99.5,
+          "warmup": 3,
+          "runs": 5,
+          "status": "OK",
+          "checksum": "c3da99b5a11c3c1b",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            126.9966,
+            134.3542,
+            153.664,
+            116.5151,
+            115.7241
+          ],
+          "warm_median_ms": 126.9966,
+          "warm_min_ms": 115.7241,
+          "warm_max_ms": 153.664,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 580.5526999756694,
+          "cold_cpu_ms": 562.5,
+          "cold_cpu_pct": 96.89042872827464,
+          "warm_cpu_ms": 1984.375,
+          "warm_cpu_pct": 105.41613842481917,
+          "peak_rss_mb": 101.4140625,
+          "peak_commit_mb": 82.7265625,
+          "gc_profile": null
+        }
+      ]
+    },
+    "10": {
+      "title": "10_io_bound_net_fs (16 TCP Conns x 256 Reqs + 128x4KiB FS)",
+      "expected_checksum": "38150853ec9246ac",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 939.5,
+          "app_bin_kb": 939.5,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "38150853ec9246ac",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            198.7785,
+            254.505,
+            235.9379
+          ],
+          "warm_median_ms": 235.9379,
+          "warm_min_ms": 198.7785,
+          "warm_max_ms": 254.505,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 301.4467000029981,
+          "cold_cpu_ms": 140.625,
+          "cold_cpu_pct": 46.65003796644693,
+          "warm_cpu_ms": 500.0,
+          "warm_cpu_pct": 48.66564637567104,
+          "peak_rss_mb": 37.58203125,
+          "peak_commit_mb": 33.359375,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 421987400,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 135409,
+              "young_bytes": 10633688,
+              "old_direct_allocs": 34,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 34,
+              "old_live_bytes": 5440,
+              "peak_old_bytes": 5440,
+              "peak_nursery_bytes": 10633688,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 34
+            },
+            "functions": [
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.read_exact",
+                "fn_id": 0,
+                "calls": 8192,
+                "self_ns": 2226600,
+                "total_ns": 1968631600,
+                "alloc_objs": 24576,
+                "alloc_bytes": 1048576
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.splitmix64",
+                "fn_id": 1,
+                "calls": 196609,
+                "self_ns": 6590800,
+                "total_ns": 6590800,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.push_u64_le",
+                "fn_id": 2,
+                "calls": 196608,
+                "self_ns": 10129700,
+                "total_ns": 10129700,
+                "alloc_objs": 33920,
+                "alloc_bytes": 4098048
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.read_u64_le",
+                "fn_id": 3,
+                "calls": 196608,
+                "self_ns": 7500000,
+                "total_ns": 7500000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.parse_int_arg",
+                "fn_id": 4,
+                "calls": 5,
+                "self_ns": 2800,
+                "total_ns": 2800,
+                "alloc_objs": 10,
+                "alloc_bytes": 440
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.xor_frame_words",
+                "fn_id": 5,
+                "calls": 4096,
+                "self_ns": 4047400,
+                "total_ns": 6474500,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.build_client_frame",
+                "fn_id": 6,
+                "calls": 4096,
+                "self_ns": 684400,
+                "total_ns": 14102700,
+                "alloc_objs": 12288,
+                "alloc_bytes": 557056
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.transform_server_frame",
+                "fn_id": 7,
+                "calls": 4096,
+                "self_ns": 705000,
+                "total_ns": 14400300,
+                "alloc_objs": 12288,
+                "alloc_bytes": 557056
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.main",
+                "fn_id": 8,
+                "calls": 1,
+                "self_ns": 28600,
+                "total_ns": 421964800,
+                "alloc_objs": 20,
+                "alloc_bytes": 1056
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.hex64",
+                "fn_id": 9,
+                "calls": 1,
+                "self_ns": 2000,
+                "total_ns": 2700,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_10_io_bound_net_fs@0.1.0::main.run_once",
+                "fn_id": 10,
+                "calls": 1,
+                "self_ns": 277772100,
+                "total_ns": 421916800,
+                "alloc_objs": 3047,
+                "alloc_bytes": 684472
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 34,
+                "calls": 2,
+                "self_ns": 13400,
+                "total_ns": 13400,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "std@1.0.0::net.TcpListener.accept",
+                "fn_id": 49,
+                "calls": 16,
+                "self_ns": 329400,
+                "total_ns": 3001100,
+                "alloc_objs": 96,
+                "alloc_bytes": 6272
+              },
+              {
+                "name": "std@1.0.0::net.TcpListener.close",
+                "fn_id": 50,
+                "calls": 1,
+                "self_ns": 14000,
+                "total_ns": 14000,
+                "alloc_objs": 1,
+                "alloc_bytes": 64
+              },
+              {
+                "name": "std@1.0.0::net.TcpListener.local_addr",
+                "fn_id": 51,
+                "calls": 1,
+                "self_ns": 9400,
+                "total_ns": 9400,
+                "alloc_objs": 3,
+                "alloc_bytes": 176
+              },
+              {
+                "name": "std@1.0.0::net.listen",
+                "fn_id": 52,
+                "calls": 1,
+                "self_ns": 892800,
+                "total_ns": 892800,
+                "alloc_objs": 3,
+                "alloc_bytes": 184
+              },
+              {
+                "name": "std@1.0.0::net.connect",
+                "fn_id": 53,
+                "calls": 16,
+                "self_ns": 1573700,
+                "total_ns": 14321700,
+                "alloc_objs": 48,
+                "alloc_bytes": 2944
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.close",
+                "fn_id": 55,
+                "calls": 32,
+                "self_ns": 442500,
+                "total_ns": 442500,
+                "alloc_objs": 32,
+                "alloc_bytes": 2048
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.read",
+                "fn_id": 58,
+                "calls": 8192,
+                "self_ns": 12043700,
+                "total_ns": 1823217200,
+                "alloc_objs": 24576,
+                "alloc_bytes": 2228224
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.set_nodelay",
+                "fn_id": 59,
+                "calls": 32,
+                "self_ns": 108700,
+                "total_ns": 108700,
+                "alloc_objs": 32,
+                "alloc_bytes": 2048
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.write_all",
+                "fn_id": 62,
+                "calls": 8192,
+                "self_ns": 66036600,
+                "total_ns": 902957200,
+                "alloc_objs": 40960,
+                "alloc_bytes": 2162688
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.10",
+                "fn_id": 173,
+                "calls": 128,
+                "self_ns": 7292800,
+                "total_ns": 12235900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.2",
+                "fn_id": 174,
+                "calls": 4096,
+                "self_ns": 7583200,
+                "total_ns": 13418300,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.3",
+                "fn_id": 175,
+                "calls": 4096,
+                "self_ns": 7556300,
+                "total_ns": 13695300,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.4",
+                "fn_id": 176,
+                "calls": 1,
+                "self_ns": 700,
+                "total_ns": 700,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.5",
+                "fn_id": 177,
+                "calls": 1,
+                "self_ns": 34000,
+                "total_ns": 126190100,
+                "alloc_objs": 85,
+                "alloc_bytes": 7496
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.6",
+                "fn_id": 178,
+                "calls": 16,
+                "self_ns": 1526900,
+                "total_ns": 1952820600,
+                "alloc_objs": 16,
+                "alloc_bytes": 640
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.7",
+                "fn_id": 179,
+                "calls": 16,
+                "self_ns": 8200,
+                "total_ns": 8200,
+                "alloc_objs": 24,
+                "alloc_bytes": 4864
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.8",
+                "fn_id": 180,
+                "calls": 16,
+                "self_ns": 1843200,
+                "total_ns": 1992027200,
+                "alloc_objs": 48,
+                "alloc_bytes": 2048
+              },
+              {
+                "name": "$closure.#symbol:24:bench_10_io_bound_net_fs5:0.1.04:main0:.9",
+                "fn_id": 181,
+                "calls": 16,
+                "self_ns": 13600,
+                "total_ns": 13600,
+                "alloc_objs": 24,
+                "alloc_bytes": 4864
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "11": {
+      "title": "11_async_heavy (512 Concurrent Tasks: 128 TCP + 384 Timers/Channel)",
+      "expected_checksum": "874099979b69d662",
+      "rows": [
+        {
+          "name": "Keel Native",
+          "category": "keel",
+          "bin_kb": 937.0,
+          "app_bin_kb": 937.0,
+          "rt_bin_kb": 0,
+          "warmup": 1,
+          "runs": 3,
+          "status": "OK",
+          "checksum": "874099979b69d662",
+          "parity_ok": true,
+          "warm_runs_ms": [
+            30.8655,
+            30.1548,
+            46.4607
+          ],
+          "warm_median_ms": 30.8655,
+          "warm_min_ms": 30.1548,
+          "warm_max_ms": 46.4607,
+          "warmup_model": "in_process",
+          "cold_wall_ms": 76.81470003444701,
+          "cold_cpu_ms": 31.25,
+          "cold_cpu_pct": 40.682317298624035,
+          "warm_cpu_ms": 125.0,
+          "warm_cpu_pct": 67.87822973125304,
+          "peak_rss_mb": 26.6796875,
+          "peak_commit_mb": 34.28515625,
+          "gc_profile": {
+            "schema": "keel.profile.v1",
+            "total_ns": 41355300,
+            "minor_gc_ns": 0,
+            "major_gc_ns": 0,
+            "events_recorded": 0,
+            "events_dropped": 0,
+            "gc": {
+              "minor_gcs": 0,
+              "major_gcs": 0,
+              "young_allocs": 22506,
+              "young_bytes": 5318968,
+              "old_direct_allocs": 643,
+              "promoted_objs": 0,
+              "promoted_bytes": 0,
+              "old_live_objs": 643,
+              "old_live_bytes": 102792,
+              "peak_old_bytes": 102792,
+              "peak_nursery_bytes": 5318968,
+              "major_swept_objs": 0,
+              "major_swept_bytes": 0,
+              "write_barriers": 643
+            },
+            "functions": [
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.echo_rep32",
+                "fn_id": 0,
+                "calls": 512,
+                "self_ns": 99500,
+                "total_ns": 627500,
+                "alloc_objs": 1536,
+                "alloc_bytes": 69632
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.read_exact",
+                "fn_id": 1,
+                "calls": 1024,
+                "self_ns": 338600,
+                "total_ns": 2060398500,
+                "alloc_objs": 3072,
+                "alloc_bytes": 131072
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.splitmix64",
+                "fn_id": 2,
+                "calls": 2433,
+                "self_ns": 102700,
+                "total_ns": 102700,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.build_req32",
+                "fn_id": 3,
+                "calls": 512,
+                "self_ns": 91400,
+                "total_ns": 639100,
+                "alloc_objs": 1536,
+                "alloc_bytes": 69632
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.push_u64_le",
+                "fn_id": 4,
+                "calls": 4096,
+                "self_ns": 345300,
+                "total_ns": 345300,
+                "alloc_objs": 2048,
+                "alloc_bytes": 114688
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.read_u64_le",
+                "fn_id": 5,
+                "calls": 4096,
+                "self_ns": 156900,
+                "total_ns": 156900,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.parse_int_arg",
+                "fn_id": 6,
+                "calls": 3,
+                "self_ns": 2600,
+                "total_ns": 2600,
+                "alloc_objs": 6,
+                "alloc_bytes": 264
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.main",
+                "fn_id": 7,
+                "calls": 1,
+                "self_ns": 27200,
+                "total_ns": 41339100,
+                "alloc_objs": 18,
+                "alloc_bytes": 920
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.hex64",
+                "fn_id": 8,
+                "calls": 1,
+                "self_ns": 800,
+                "total_ns": 1100,
+                "alloc_objs": 7,
+                "alloc_bytes": 352
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.xor32",
+                "fn_id": 9,
+                "calls": 512,
+                "self_ns": 170000,
+                "total_ns": 249800,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "bench_11_async_heavy@0.1.0::main.run_once",
+                "fn_id": 10,
+                "calls": 1,
+                "self_ns": 18400,
+                "total_ns": 41298800,
+                "alloc_objs": 5,
+                "alloc_bytes": 10568
+              },
+              {
+                "name": "std@1.0.0::io.println",
+                "fn_id": 34,
+                "calls": 2,
+                "self_ns": 9400,
+                "total_ns": 9400,
+                "alloc_objs": 2,
+                "alloc_bytes": 128
+              },
+              {
+                "name": "std@1.0.0::net.TcpListener.accept",
+                "fn_id": 49,
+                "calls": 128,
+                "self_ns": 1981800,
+                "total_ns": 13810400,
+                "alloc_objs": 768,
+                "alloc_bytes": 50176
+              },
+              {
+                "name": "std@1.0.0::net.TcpListener.close",
+                "fn_id": 50,
+                "calls": 1,
+                "self_ns": 15000,
+                "total_ns": 15000,
+                "alloc_objs": 1,
+                "alloc_bytes": 64
+              },
+              {
+                "name": "std@1.0.0::net.TcpListener.local_addr",
+                "fn_id": 51,
+                "calls": 1,
+                "self_ns": 6800,
+                "total_ns": 6800,
+                "alloc_objs": 3,
+                "alloc_bytes": 176
+              },
+              {
+                "name": "std@1.0.0::net.listen",
+                "fn_id": 52,
+                "calls": 1,
+                "self_ns": 723200,
+                "total_ns": 723200,
+                "alloc_objs": 3,
+                "alloc_bytes": 184
+              },
+              {
+                "name": "std@1.0.0::net.connect",
+                "fn_id": 53,
+                "calls": 128,
+                "self_ns": 8113000,
+                "total_ns": 91908200,
+                "alloc_objs": 384,
+                "alloc_bytes": 23552
+              },
+              {
+                "name": "std@1.0.0::net.sleep_ms",
+                "fn_id": 54,
+                "calls": 384,
+                "self_ns": 65500,
+                "total_ns": 207442100,
+                "alloc_objs": 384,
+                "alloc_bytes": 24576
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.close",
+                "fn_id": 55,
+                "calls": 256,
+                "self_ns": 4120500,
+                "total_ns": 4120500,
+                "alloc_objs": 256,
+                "alloc_bytes": 16384
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.read",
+                "fn_id": 58,
+                "calls": 1024,
+                "self_ns": 1562400,
+                "total_ns": 2031557700,
+                "alloc_objs": 3072,
+                "alloc_bytes": 180224
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.set_nodelay",
+                "fn_id": 59,
+                "calls": 256,
+                "self_ns": 704100,
+                "total_ns": 704100,
+                "alloc_objs": 256,
+                "alloc_bytes": 16384
+              },
+              {
+                "name": "std@1.0.0::net.TcpStream.write_all",
+                "fn_id": 62,
+                "calls": 1024,
+                "self_ns": 8770000,
+                "total_ns": 144241200,
+                "alloc_objs": 5120,
+                "alloc_bytes": 270336
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.0",
+                "fn_id": 171,
+                "calls": 512,
+                "self_ns": 264300,
+                "total_ns": 528000,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.10",
+                "fn_id": 173,
+                "calls": 128,
+                "self_ns": 313200,
+                "total_ns": 313200,
+                "alloc_objs": 520,
+                "alloc_bytes": 350464
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.11",
+                "fn_id": 174,
+                "calls": 384,
+                "self_ns": 160100,
+                "total_ns": 235947600,
+                "alloc_objs": 8,
+                "alloc_bytes": 16544
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.12",
+                "fn_id": 175,
+                "calls": 384,
+                "self_ns": 2446600,
+                "total_ns": 2446600,
+                "alloc_objs": 2184,
+                "alloc_bytes": 3516672
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.3",
+                "fn_id": 177,
+                "calls": 512,
+                "self_ns": 302100,
+                "total_ns": 547700,
+                "alloc_objs": 0,
+                "alloc_bytes": 0
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.4",
+                "fn_id": 178,
+                "calls": 1,
+                "self_ns": 300,
+                "total_ns": 300,
+                "alloc_objs": 1,
+                "alloc_bytes": 48
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.5",
+                "fn_id": 179,
+                "calls": 1,
+                "self_ns": 566800,
+                "total_ns": 40535000,
+                "alloc_objs": 2966,
+                "alloc_bytes": 258928
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.6",
+                "fn_id": 180,
+                "calls": 1,
+                "self_ns": 152400,
+                "total_ns": 33189500,
+                "alloc_objs": 644,
+                "alloc_bytes": 48296
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.7",
+                "fn_id": 181,
+                "calls": 128,
+                "self_ns": 288800,
+                "total_ns": 196733200,
+                "alloc_objs": 128,
+                "alloc_bytes": 5120
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.8",
+                "fn_id": 182,
+                "calls": 128,
+                "self_ns": 299500,
+                "total_ns": 299500,
+                "alloc_objs": 520,
+                "alloc_bytes": 350464
+              },
+              {
+                "name": "$closure.#symbol:20:bench_11_async_heavy5:0.1.04:main0:.9",
+                "fn_id": 183,
+                "calls": 128,
+                "self_ns": 359800,
+                "total_ns": 2240320700,
+                "alloc_objs": 384,
+                "alloc_bytes": 16384
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
