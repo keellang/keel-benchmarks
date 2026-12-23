@@ -1,19 +1,26 @@
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class Bench11AsyncHeavy {
+    static final class LongChannel { final long[] a; int h,t,n; final ReentrantLock l=new ReentrantLock(); final Condition ne=l.newCondition(),nf=l.newCondition(); LongChannel(int c){a=new long[c];} void put(long v)throws InterruptedException{l.lock();try{while(n==a.length)nf.await();a[t]=v;t=(t+1)%a.length;n++;ne.signal();}finally{l.unlock();}} long take()throws InterruptedException{l.lock();try{while(n==0)ne.await();long v=a[h];h=(h+1)%a.length;n--;nf.signal();return v;}finally{l.unlock();}} }
+    private static final VarHandle LONG_LE =
+        MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+
     static long splitmix64(long x) {
         long z = x + 0x9e3779b97f4a7c15L;
         z = (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9L;
@@ -30,14 +37,42 @@ public class Bench11AsyncHeavy {
         }
     }
 
-    static void putLe64(byte[] buf, int off, long v) {
-        for (int i = 0; i < 8; i++) buf[off + i] = (byte) (v >>> (8 * i));
-    }
+    static final class LongChan {
+        private final long[] buf;
+        private int head = 0;
+        private int tail = 0;
+        private int count = 0;
+        private final ReentrantLock lock = new ReentrantLock();
+        private final Condition notEmpty = lock.newCondition();
 
-    static long getLe64(byte[] buf, int off) {
-        long v = 0L;
-        for (int i = 0; i < 8; i++) v |= ((long) (buf[off + i] & 0xff)) << (8 * i);
-        return v;
+        LongChan(int cap) {
+            this.buf = new long[Math.max(16, cap)];
+        }
+
+        void put(long v) {
+            lock.lock();
+            try {
+                buf[tail] = v;
+                if (++tail == buf.length) tail = 0;
+                count++;
+                notEmpty.signal();
+            } finally {
+                lock.unlock();
+            }
+        }
+
+        long take() throws InterruptedException {
+            lock.lock();
+            try {
+                while (count == 0) notEmpty.await();
+                long v = buf[head];
+                if (++head == buf.length) head = 0;
+                count--;
+                return v;
+            } finally {
+                lock.unlock();
+            }
+        }
     }
 
     static long runOnce(int numTasks) throws Exception {
@@ -62,7 +97,8 @@ public class Bench11AsyncHeavy {
                                 for (int r = 0; r < 4; r++) {
                                     readExact(in, buf);
                                     for (int w = 0; w < 4; w++) {
-                                        putLe64(buf, w * 8, getLe64(buf, w * 8) ^ 0xa5a5a5a5a5a5a5a5L);
+                                        long cur = (long) LONG_LE.get(buf, w * 8);
+                                        LONG_LE.set(buf, w * 8, cur ^ 0xa5a5a5a5a5a5a5a5L);
                                     }
                                     out.write(buf);
                                 }
@@ -90,24 +126,24 @@ public class Bench11AsyncHeavy {
                         for (int r = 0; r < 4; r++) {
                             for (int w = 0; w < 4; w++) {
                                 long v = splitmix64(((long) id << 12) ^ ((long) r << 4) ^ w ^ 0x77L);
-                                putLe64(buf, w * 8, v);
+                                LONG_LE.set(buf, w * 8, v);
                             }
                             out.write(buf);
                             readExact(in, buf);
-                            for (int w = 0; w < 4; w++) acc ^= getLe64(buf, w * 8);
+                            for (int w = 0; w < 4; w++) acc ^= (long) LONG_LE.get(buf, w * 8);
                         }
                         return acc;
                     }
                 }));
             }
 
-            BlockingQueue<Long> ch = new LinkedBlockingQueue<>();
+            LongChan ch = new LongChan(timerTasks + 8);
             for (int tid = 0; tid < timerTasks; tid++) {
                 final int id = tid;
                 exec.submit(() -> {
                     try {
                         if (id % 16 == 0) Thread.sleep(1);
-                        else Thread.yield();
+                        else Thread.sleep(0);
                         ch.put(splitmix64((long) id * 131L + 0x55L));
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();

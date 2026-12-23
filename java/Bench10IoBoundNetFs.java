@@ -103,8 +103,8 @@ public class Bench10IoBoundNetFs {
             srv.get();
         }
 
-        Path dir = Paths.get("keel_bench10_" + ProcessHandle.current().pid());
-        Files.createDirectory(dir);
+        Path dir = Paths.get(System.getProperty("java.io.tmpdir"), "keel_bench10_" + ProcessHandle.current().pid());
+        Files.createDirectories(dir);
         byte[] page = new byte[4096];
         for (int f = 0; f < numFiles; f++) {
             for (int w = 0; w < 512; w++) {
@@ -119,7 +119,8 @@ public class Bench10IoBoundNetFs {
             for (int w = 0; w < 512; w++) fsXor ^= splitmix64(getLe64(raw, w * 8));
             Files.delete(p);
         }
-        Files.delete(dir);
+        try (var entries = Files.list(dir)) { entries.forEach(path -> { try { Files.deleteIfExists(path); } catch (IOException e) { throw new RuntimeException(e); } }); }
+        Files.deleteIfExists(dir);
 
         return netXor ^ fsXor ^ splitmix64((long) conns * 1000003L + (long) reqs * 1009L + numFiles);
     }

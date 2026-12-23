@@ -1,7 +1,7 @@
 (* Idiomatic OCaml 5.5 benchmark suite: 01 | 02 | 03 | 04 *)
 
-let monotonic_ns () =
-  Int64.of_float (Unix.gettimeofday () *. 1e9)
+external monotonic_ns : unit -> int64 = "caml_keel_monotonic_ns"
+external simd_ck : int64 -> int64 = "caml_keel_simd_ck"
 
 (* ==================== 01: Scalar & BLAKE2b ==================== *)
 module B01 = struct
@@ -836,11 +836,375 @@ module B07 = struct
     Printf.printf "CHECKSUM=%016Lx\n%!" !last
 end
 
+(* ==================== 08: CPU Parallel + 64-bit Kernel ==================== *)
+module B08 = struct
+  let sm x =
+    let z = Int64.add x 0x9e3779b97f4a7c15L in
+    let z = Int64.mul (Int64.logxor z (Int64.shift_right_logical z 30)) 0xbf58476d1ce4e5b9L in
+    let z = Int64.mul (Int64.logxor z (Int64.shift_right_logical z 27)) 0x94d049bb133111ebL in
+    Int64.logxor z (Int64.shift_right_logical z 31)
+
+  let ck c =
+    simd_ck (Int64.of_int c)
+
+  let ck_scalar c =
+    let ci = Int64.of_int c in
+    let a = ref (sm (Int64.add (Int64.mul ci 2L) 1L)) in
+    let b = ref (sm (Int64.add (Int64.mul ci 2L) 2L)) in
+    let x = ref (0.5 +. float_of_int (c mod 17) *. 0.125) in
+    let y = ref (1.0 +. float_of_int (c mod 13) *. 0.25) in
+    for r = 0 to 255 do
+      let ri = Int64.of_int r in
+      a := Int64.logxor (Int64.add !a 0x9e3779b97f4a7c15L) ri;
+      b := Int64.logxor (Int64.add !b 0x517cc1b727220a95L) (Int64.add (Int64.mul ri 3L) 1L);
+      x := !x *. 1.0001220703125 +. 0.0078125;
+      y := !y *. 0.9998779296875 -. 0.00390625
+    done;
+    sm (Int64.logxor
+          (Int64.logxor (Int64.logxor !a !b) (Int64.bits_of_float !x))
+          (Int64.logxor (Int64.bits_of_float !y) ci))
+
+  let run_once n =
+    let workers = 4 in
+    let ds = Array.init workers (fun k ->
+      Domain.spawn (fun () ->
+        let lo = n * k / workers in
+        let hi = n * (k + 1) / workers in
+        let acc = ref 0L in
+        for c = lo to hi - 1 do
+          acc := Int64.logxor !acc (ck c)
+        done;
+        !acc
+      )
+    ) in
+    Array.fold_left (fun acc d -> Int64.logxor acc (Domain.join d)) 0L ds
+
+  let main warmup runs n =
+    let last = ref 0L in
+    for _ = 1 to warmup do last := run_once n done;
+    for _ = 1 to runs do
+      let t0 = monotonic_ns () in
+      last := run_once n;
+      let dt = Int64.to_float (Int64.sub (monotonic_ns ()) t0) /. 1e6 in
+      Printf.printf "RUN_MS=%.6f\n%!" dt
+    done;
+    Printf.printf "CHECKSUM=%016Lx\n%!" !last
+end
+
+(* ==================== 09: Contended MPMC Channel + Mutex + Atomic ==================== *)
+module B09 = struct
+  let sm x = B08.sm x
+
+  let run_once m =
+    let cap = 256 in
+    let buf = Array.make cap 0L in
+    let head = ref 0 and tail = ref 0 and len = ref 0 and closed = ref false in
+    let mu = Mutex.create () in
+    let not_empty = Condition.create () in
+    let not_full = Condition.create () in
+    let ops = Atomic.make 0 in
+    let acc_mu = Mutex.create () in
+    let acc_x = ref 0L and acc_c = ref 0L in
+    let prods = Array.init 4 (fun pid ->
+      Domain.spawn (fun () ->
+        let base = Int64.mul (Int64.of_int pid) 1000000L in
+        for i = 0 to m - 1 do
+          let v = sm (Int64.add base (Int64.of_int i)) in
+          Mutex.lock mu;
+          while !len = cap do Condition.wait not_full mu done;
+          buf.(!tail) <- v;
+          tail := (!tail + 1) land (cap - 1);
+          incr len;
+          Condition.signal not_empty;
+          Mutex.unlock mu
+        done
+      )
+    ) in
+    let cons = Array.init 4 (fun _ ->
+      Domain.spawn (fun () ->
+        let bx = ref 0L and bc = ref 0 in
+        let rec loop () =
+          Mutex.lock mu;
+          while !len = 0 && not !closed do Condition.wait not_empty mu done;
+          if !len = 0 && !closed then begin
+            Mutex.unlock mu
+          end else begin
+            let v = buf.(!head) in
+            head := (!head + 1) land (cap - 1);
+            decr len;
+            Condition.signal not_full;
+            Mutex.unlock mu;
+            ignore (Atomic.fetch_and_add ops 1);
+            bx := Int64.logxor !bx v;
+            incr bc;
+            if !bc = 4 then begin
+              Mutex.lock acc_mu;
+              acc_x := Int64.logxor !acc_x !bx;
+              acc_c := Int64.add !acc_c 4L;
+              Mutex.unlock acc_mu;
+              bx := 0L; bc := 0
+            end;
+            loop ()
+          end
+        in
+        loop ();
+        if !bc > 0 then begin
+          Mutex.lock acc_mu;
+          acc_x := Int64.logxor !acc_x !bx;
+          acc_c := Int64.add !acc_c (Int64.of_int !bc);
+          Mutex.unlock acc_mu
+        end
+      )
+    ) in
+    Array.iter Domain.join prods;
+    Mutex.lock mu;
+    closed := true;
+    Condition.broadcast not_empty;
+    Mutex.unlock mu;
+    Array.iter Domain.join cons;
+    let wave = Atomic.make 0 in
+    let waves = max 8 (m / 250) in
+    let wx = ref 0L in
+    for w = 0 to waves - 1 do
+      let hs = Array.init 4 (fun t ->
+        Domain.spawn (fun () ->
+          for _ = 1 to 16 do ignore (Atomic.fetch_and_add wave 1) done;
+          sm (Int64.of_int (w * 17 + t))
+        )
+      ) in
+      Array.iter (fun h -> wx := Int64.logxor !wx (Domain.join h)) hs
+    done;
+    let ops_v = Int64.of_int (Atomic.get ops) in
+    let wave_v = Int64.of_int (Atomic.get wave) in
+    Int64.logxor
+      (Int64.logxor !acc_x !wx)
+      (Int64.logxor (sm ops_v) (sm (Int64.add (Int64.mul !acc_c 31L) wave_v)))
+
+  let main warmup runs m =
+    let last = ref 0L in
+    for _ = 1 to warmup do last := run_once m done;
+    for _ = 1 to runs do
+      let t0 = monotonic_ns () in
+      last := run_once m;
+      let dt = Int64.to_float (Int64.sub (monotonic_ns ()) t0) /. 1e6 in
+      Printf.printf "RUN_MS=%.6f\n%!" dt
+    done;
+    Printf.printf "CHECKSUM=%016Lx\n%!" !last
+end
+
+(* ==================== 10: Loopback TCP Echo + Batch File I/O ==================== *)
+module B10 = struct
+  let sm x = B08.sm x
+
+  let io_all fd buf len is_write =
+    let off = ref 0 in
+    while !off < len do
+      let k =
+        if is_write then Unix.write fd buf !off (len - !off)
+        else Unix.read fd buf !off (len - !off)
+      in
+      if k <= 0 then failwith "socket eof";
+      off := !off + k
+    done
+
+  let run_once conns reqs num_files =
+    let srv = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in
+    Unix.bind srv (Unix.ADDR_INET (Unix.inet_addr_loopback, 0));
+    Unix.listen srv (max 64 conns);
+    let port = match Unix.getsockname srv with Unix.ADDR_INET (_, p) -> p | _ -> failwith "addr" in
+    let srv_t = Thread.create (fun () ->
+      let hs = Array.init conns (fun _ ->
+        let (s, _) = Unix.accept srv in
+        Unix.setsockopt s Unix.TCP_NODELAY true;
+        Thread.create (fun () ->
+          let buf = Bytes.create 128 in
+          for _ = 0 to reqs - 1 do
+            io_all s buf 128 false;
+            for w = 0 to 15 do
+              let v = Int64.logxor (Bytes.get_int64_le buf (w * 8)) 0x5a5a5a5a5a5a5a5aL in
+              Bytes.set_int64_le buf (w * 8) v
+            done;
+            io_all s buf 128 true
+          done;
+          Unix.close s
+        ) ()
+      ) in
+      Array.iter Thread.join hs;
+      Unix.close srv
+    ) () in
+    let res = Array.make conns 0L in
+    let cs = Array.init conns (fun cid ->
+      Thread.create (fun () ->
+        let s = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in
+        Unix.connect s (Unix.ADDR_INET (Unix.inet_addr_loopback, port));
+        Unix.setsockopt s Unix.TCP_NODELAY true;
+        let buf = Bytes.create 128 in
+        let acc = ref 0L in
+        for rid = 0 to reqs - 1 do
+          for w = 0 to 15 do
+            let x = Int64.logxor
+              (Int64.logxor (Int64.shift_left (Int64.of_int cid) 20)
+                            (Int64.shift_left (Int64.of_int rid) 4))
+              (Int64.of_int w) in
+            Bytes.set_int64_le buf (w * 8) (sm x)
+          done;
+          io_all s buf 128 true;
+          io_all s buf 128 false;
+          for w = 0 to 15 do
+            acc := Int64.logxor !acc (Bytes.get_int64_le buf (w * 8))
+          done
+        done;
+        Unix.close s;
+        res.(cid) <- !acc
+      ) ()
+    ) in
+    Array.iter Thread.join cs;
+    Thread.join srv_t;
+    let net_xor = Array.fold_left Int64.logxor 0L res in
+    let dir = Printf.sprintf "keel_bench10_ml_%d" (Unix.getpid ()) in
+    Unix.mkdir dir 0o755;
+    let page = Bytes.create 4096 in
+    for f = 0 to num_files - 1 do
+      for w = 0 to 511 do
+        let x = Int64.logxor
+          (Int64.logxor (Int64.shift_left (Int64.of_int f) 16) (Int64.of_int w))
+          0x1234L in
+        Bytes.set_int64_le page (w * 8) (sm x)
+      done;
+      let oc = open_out_bin (Printf.sprintf "%s/f_%d.bin" dir f) in
+      output_bytes oc page;
+      close_out oc
+    done;
+    let fs_xor = ref 0L in
+    for f = 0 to num_files - 1 do
+      let p = Printf.sprintf "%s/f_%d.bin" dir f in
+      let ic = open_in_bin p in
+      really_input ic page 0 4096;
+      close_in ic;
+      for w = 0 to 511 do
+        fs_xor := Int64.logxor !fs_xor (sm (Bytes.get_int64_le page (w * 8)))
+      done;
+      Sys.remove p
+    done;
+    Unix.rmdir dir;
+    let tag = Int64.add
+      (Int64.add (Int64.mul (Int64.of_int conns) 1000003L) (Int64.mul (Int64.of_int reqs) 1009L))
+      (Int64.of_int num_files) in
+    Int64.logxor (Int64.logxor net_xor !fs_xor) (sm tag)
+
+  let main warmup runs conns reqs num_files =
+    let last = ref 0L in
+    for _ = 1 to warmup do last := run_once conns reqs num_files done;
+    for _ = 1 to runs do
+      let t0 = monotonic_ns () in
+      last := run_once conns reqs num_files;
+      let dt = Int64.to_float (Int64.sub (monotonic_ns ()) t0) /. 1e6 in
+      Printf.printf "RUN_MS=%.6f\n%!" dt
+    done;
+    Printf.printf "CHECKSUM=%016Lx\n%!" !last
+end
+
+(* ==================== 11: Multiplexed TCP + Timers + Channel Fan-In ==================== *)
+module B11 = struct
+  let sm x = B08.sm x
+
+  let run_once num_tasks =
+    let sock_tasks = max 1 (num_tasks / 4) in
+    let timer_tasks = num_tasks - sock_tasks in
+    let srv = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in
+    Unix.bind srv (Unix.ADDR_INET (Unix.inet_addr_loopback, 0));
+    Unix.listen srv (max 64 sock_tasks);
+    let port = match Unix.getsockname srv with Unix.ADDR_INET (_, p) -> p | _ -> failwith "addr" in
+    let q_mu = Mutex.create () in
+    let q_cv = Condition.create () in
+    let q = Queue.create () in
+    let srv_t = Thread.create (fun () ->
+      let hs = Array.init sock_tasks (fun _ ->
+        let (s, _) = Unix.accept srv in
+        Unix.setsockopt s Unix.TCP_NODELAY true;
+        Thread.create (fun () ->
+          let buf = Bytes.create 32 in
+          for _ = 0 to 3 do
+            B10.io_all s buf 32 false;
+            for w = 0 to 3 do
+              let v = Int64.logxor (Bytes.get_int64_le buf (w * 8)) 0xa5a5a5a5a5a5a5a5L in
+              Bytes.set_int64_le buf (w * 8) v
+            done;
+            B10.io_all s buf 32 true
+          done;
+          Unix.close s
+        ) ()
+      ) in
+      Array.iter Thread.join hs;
+      Unix.close srv
+    ) () in
+    let sres = Array.make sock_tasks 0L in
+    let cs = Array.init sock_tasks (fun cid ->
+      Thread.create (fun () ->
+        let s = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in
+        Unix.connect s (Unix.ADDR_INET (Unix.inet_addr_loopback, port));
+        Unix.setsockopt s Unix.TCP_NODELAY true;
+        let buf = Bytes.create 32 in
+        let acc = ref 0L in
+        for rid = 0 to 3 do
+          for w = 0 to 3 do
+            let x = Int64.logxor
+              (Int64.logxor (Int64.shift_left (Int64.of_int cid) 12)
+                            (Int64.shift_left (Int64.of_int rid) 4))
+              (Int64.logxor (Int64.of_int w) 0x77L) in
+            Bytes.set_int64_le buf (w * 8) (sm x)
+          done;
+          B10.io_all s buf 32 true;
+          B10.io_all s buf 32 false;
+          for w = 0 to 3 do
+            acc := Int64.logxor !acc (Bytes.get_int64_le buf (w * 8))
+          done
+        done;
+        Unix.close s;
+        sres.(cid) <- !acc
+      ) ()
+    ) in
+    let ts = Array.init timer_tasks (fun tid ->
+      Thread.create (fun () ->
+        if tid mod 16 = 0 then Unix.sleepf 0.001 else Thread.yield ();
+        let v = sm (Int64.add (Int64.mul (Int64.of_int tid) 131L) 0x55L) in
+        Mutex.lock q_mu;
+        Queue.push v q;
+        Condition.signal q_cv;
+        Mutex.unlock q_mu
+      ) ()
+    ) in
+    Array.iter Thread.join cs;
+    Array.iter Thread.join ts;
+    Thread.join srv_t;
+    let sock_xor = Array.fold_left Int64.logxor 0L sres in
+    let timer_xor = ref 0L in
+    Mutex.lock q_mu;
+    for _ = 1 to timer_tasks do
+      while Queue.is_empty q do Condition.wait q_cv q_mu done;
+      timer_xor := Int64.logxor !timer_xor (Queue.pop q)
+    done;
+    Mutex.unlock q_mu;
+    Int64.logxor (Int64.logxor sock_xor !timer_xor)
+      (sm (Int64.add (Int64.mul (Int64.of_int num_tasks) 7919L) 17L))
+
+  let main warmup runs num_tasks =
+    let last = ref 0L in
+    for _ = 1 to warmup do last := run_once num_tasks done;
+    for _ = 1 to runs do
+      let t0 = monotonic_ns () in
+      last := run_once num_tasks;
+      let dt = Int64.to_float (Int64.sub (monotonic_ns ()) t0) /. 1e6 in
+      Printf.printf "RUN_MS=%.6f\n%!" dt
+    done;
+    Printf.printf "CHECKSUM=%016Lx\n%!" !last
+end
+
 let arg_int idx def =
   if Array.length Sys.argv > idx then int_of_string Sys.argv.(idx) else def
 
 let () =
-  if Array.length Sys.argv < 2 then (prerr_endline "Usage: bench <01..07> ..."; exit 1);
+  if Array.length Sys.argv < 2 then (prerr_endline "Usage: bench <01..11> ..."; exit 1);
   match Sys.argv.(1) with
   | "01" -> B01.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 4)
   | "02" -> B02.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 14) (arg_int 5 120)
@@ -849,4 +1213,8 @@ let () =
   | "05" -> B05.main (arg_int 2 1) (arg_int 3 5) (arg_int 4 100000)
   | "06" -> B06.main (arg_int 2 1) (arg_int 3 5) (arg_int 4 9)
   | "07" -> B07.main (arg_int 2 1) (arg_int 3 5)
+  | "08" -> B08.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 4096)
+  | "09" -> B09.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 25000)
+  | "10" -> B10.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 16) (arg_int 5 256) (arg_int 6 128)
+  | "11" -> B11.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 512)
   | s -> prerr_endline ("Unknown bench: " ^ s); exit 1

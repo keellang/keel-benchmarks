@@ -4,11 +4,11 @@ Cross-language 11-benchmark × 3-OS performance suite for [Keel](https://github.
 
 ## Workloads
 
-- `01`–`07`: Scalar hash (BLAKE2b), GC trees & write barriers, JSON AST + UTF-8, async channels/cancel, N-Body F64, Fannkuch-Redux, Sieve + MergeSort + Dijkstra
-- `08_cpu_parallel_simd`: CPU-bound multi-core `par.map` + 128-bit `I64x2`/`F64x2` SIMD kernel
+- `01`–`07`: Scalar hash (BLAKE2b), GC trees & write barriers (C and Rust report both per-node heap and manual bump-arena rows), JSON AST + strict UTF-8 byte validation + 10k `Bounce` closure trampoline, async channels/cancel, N-Body F64, Fannkuch-Redux, Sieve + MergeSort + Dijkstra
+- `08_cpu_parallel_simd`: CPU-bound multi-core `par.map` + 128-bit `I64x2`/`F64x2` hardware SIMD kernel (`SSE2`/`NEON`, `.NET Vector128`, Java Vector API, Node WASM `v128` + `worker_threads`, OCaml/GHC C SIMD stubs) scaled across logical CPU cores
 - `09_concurrent_heavy`: Contended MPMC channel + `Mutex` + `Atomic` queue + barrier waves
-- `10_io_bound_net_fs`: Loopback TCP echo burst + multi-file batch FS read/write
-- `11_async_heavy`: High-concurrency reactor multiplexing (concurrent TCP + OS timers + channel fan-in; C uses native `epoll`/`kqueue`/`WSAPoll`)
+- `10_io_bound_net_fs`: Loopback TCP echo burst + two-phase multi-file batch FS write/read
+- `11_async_heavy`: High-concurrency reactor multiplexing (concurrent non-blocking TCP + monotonic timers + concurrent channel fan-in across all targets)
 
 ## Reports
 

@@ -12,13 +12,19 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as BSB
 import qualified Data.ByteString.Lazy as BSL
 import Data.Char (ord)
-import Data.Int (Int64)
+import Control.Concurrent.STM
+import Data.Int (Int32, Int64)
 import Data.IORef
 import Data.List (foldl')
 import qualified Data.Set as Set
 import Data.Word (Word8, Word32, Word64)
+import Foreign.C.Types (CInt(..))
+import Foreign.Marshal.Alloc (alloca, allocaBytes)
+import Foreign.Ptr (Ptr)
+import Foreign.Storable (peek, peekByteOff, pokeByteOff)
 import GHC.Clock (getMonotonicTimeNSec)
 import GHC.Float (castDoubleToWord64)
+import System.Directory (createDirectoryIfMissing, removeDirectory, removeFile)
 import System.Environment (getArgs)
 import Text.Printf (printf)
 
@@ -804,6 +810,305 @@ runTimed warmup runs action = do
 argInt :: [String] -> Int -> Int -> Int
 argInt xs idx def = if length xs > idx then read (xs !! idx) else def
 
+-- ==================== 08..11: Parallel, Concurrent Heavy, Net/FS, Async Heavy ====================
+foreign import ccall safe "hs_tcp_listen"  c_tcpListen  :: Int32 -> Ptr Int32 -> IO Int64
+foreign import ccall safe "hs_tcp_accept"  c_tcpAccept  :: Int64 -> IO Int64
+foreign import ccall safe "hs_tcp_connect" c_tcpConnect :: Int32 -> IO Int64
+foreign import ccall safe "hs_tcp_io_all"  c_tcpIoAll   :: Int64 -> Ptr Word8 -> Int32 -> Int32 -> IO Int32
+foreign import ccall safe "hs_tcp_close"   c_tcpClose   :: Int64 -> IO ()
+
+sm64H :: Word64 -> Word64
+sm64H !x =
+  let !z0 = x + 0x9e3779b97f4a7c15
+      !z1 = (z0 `xor` (z0 `shiftR` 30)) * 0xbf58476d1ce4e5b9
+      !z2 = (z1 `xor` (z1 `shiftR` 27)) * 0x94d049bb133111eb
+  in z2 `xor` (z2 `shiftR` 31)
+
+ck08 :: Word64 -> Word64
+ck08 !c = go 0 (sm64H (c * 2 + 1)) (sm64H (c * 2 + 2))
+               (0.5 + fromIntegral (c `mod` 17) * 0.125)
+               (1.0 + fromIntegral (c `mod` 13) * 0.25)
+  where
+    go :: Int -> Word64 -> Word64 -> Double -> Double -> Word64
+    go !r !a !b !x !y
+      | r >= 256 = sm64H (a `xor` b `xor` castDoubleToWord64 x `xor` castDoubleToWord64 y `xor` c)
+      | otherwise =
+          let !ri = fromIntegral r
+              !a' = (a + 0x9e3779b97f4a7c15) `xor` ri
+              !b' = (b + 0x517cc1b727220a95) `xor` (ri * 3 + 1)
+              !x' = x * 1.0001220703125 + 0.0078125
+              !y' = y * 0.9998779296875 - 0.00390625
+          in go (r + 1) a' b' x' y'
+
+run08Once :: Int -> IO Word64
+run08Once !n = do
+  dones <- mapM (\k -> do
+    mv <- newEmptyMVar
+    let !lo = n * k `div` 4
+        !hi = n * (k + 1) `div` 4
+    _ <- forkIO $ do
+      let loop !c !acc
+            | c >= hi = putMVar mv acc
+            | otherwise = loop (c + 1) (acc `xor` ck08 (fromIntegral c))
+      loop lo 0
+    pure mv) [0..3 :: Int]
+  vals <- mapM takeMVar dones
+  pure (foldl' xor 0 vals)
+
+run09Once :: Int -> IO Word64
+run09Once !m = do
+  q <- newTBQueueIO 256 :: IO (TBQueue Word64)
+  closed <- newTVarIO False
+  opsRef <- newIORef (0 :: Word64)
+  accMv <- newMVar (0 :: Word64, 0 :: Word64)
+  prodDones <- mapM (\pid -> do
+    mv <- newEmptyMVar
+    _ <- forkIO $ do
+      let !base = fromIntegral pid * 1000000
+      let loop !i
+            | i >= m = putMVar mv ()
+            | otherwise = do
+                atomically $ writeTBQueue q (sm64H (base + fromIntegral i))
+                loop (i + 1)
+      loop 0
+    pure mv) [0..3 :: Int]
+  consDones <- mapM (\_ -> do
+    mv <- newEmptyMVar
+    _ <- forkIO $ do
+      let loop !bx !bc = do
+            item <- atomically $ do
+              mval <- tryReadTBQueue q
+              case mval of
+                Just v -> pure (Just v)
+                Nothing -> do
+                  cl <- readTVar closed
+                  if cl then pure Nothing else retry
+            case item of
+              Nothing -> do
+                when (bc > 0) $ modifyMVar_ accMv (\(!ax, !ac) -> pure (ax `xor` bx, ac + fromIntegral bc))
+                putMVar mv ()
+              Just !v -> do
+                atomicModifyIORef' opsRef (\o -> (o + 1, ()))
+                let !bx' = bx `xor` v
+                    !bc' = bc + 1
+                if bc' == 4
+                  then modifyMVar_ accMv (\(!ax, !ac) -> pure (ax `xor` bx', ac + 4)) >> loop 0 (0 :: Int)
+                  else loop bx' bc'
+      loop 0 0
+    pure mv) [0..3 :: Int]
+  mapM_ takeMVar prodDones
+  atomically $ writeTVar closed True
+  mapM_ takeMVar consDones
+  (!ax, !ac) <- readMVar accMv
+  waveRef <- newIORef (0 :: Word64)
+  let !waves = max 8 (m `div` 250)
+  let runWaves !w !wx
+        | w >= waves = pure wx
+        | otherwise = do
+            ws <- mapM (\t -> do
+              mv <- newEmptyMVar
+              _ <- forkIO $ do
+                replicateM_ 16 $ atomicModifyIORef' waveRef (\o -> (o + 1, ()))
+                putMVar mv $! sm64H (fromIntegral (w * 17 + t))
+              pure mv) [0..3 :: Int]
+            xs <- mapM takeMVar ws
+            runWaves (w + 1) (foldl' xor wx xs)
+  !wx <- runWaves 0 0
+  !ops <- readIORef opsRef
+  !wv <- readIORef waveRef
+  pure (ax `xor` wx `xor` sm64H ops `xor` sm64H (ac * 31 + wv))
+
+pokeU64LE :: Ptr Word8 -> Int -> Word64 -> IO ()
+pokeU64LE !p !off !v = do
+  pokeByteOff p off       (fromIntegral v :: Word8)
+  pokeByteOff p (off + 1) (fromIntegral (v `shiftR` 8) :: Word8)
+  pokeByteOff p (off + 2) (fromIntegral (v `shiftR` 16) :: Word8)
+  pokeByteOff p (off + 3) (fromIntegral (v `shiftR` 24) :: Word8)
+  pokeByteOff p (off + 4) (fromIntegral (v `shiftR` 32) :: Word8)
+  pokeByteOff p (off + 5) (fromIntegral (v `shiftR` 40) :: Word8)
+  pokeByteOff p (off + 6) (fromIntegral (v `shiftR` 48) :: Word8)
+  pokeByteOff p (off + 7) (fromIntegral (v `shiftR` 56) :: Word8)
+
+peekU64LE :: Ptr Word8 -> Int -> IO Word64
+peekU64LE !p !off = do
+  b0 <- peekByteOff p off       :: IO Word8
+  b1 <- peekByteOff p (off + 1) :: IO Word8
+  b2 <- peekByteOff p (off + 2) :: IO Word8
+  b3 <- peekByteOff p (off + 3) :: IO Word8
+  b4 <- peekByteOff p (off + 4) :: IO Word8
+  b5 <- peekByteOff p (off + 5) :: IO Word8
+  b6 <- peekByteOff p (off + 6) :: IO Word8
+  b7 <- peekByteOff p (off + 7) :: IO Word8
+  pure (fromIntegral b0
+        .|. (fromIntegral b1 `shiftL` 8)
+        .|. (fromIntegral b2 `shiftL` 16)
+        .|. (fromIntegral b3 `shiftL` 24)
+        .|. (fromIntegral b4 `shiftL` 32)
+        .|. (fromIntegral b5 `shiftL` 40)
+        .|. (fromIntegral b6 `shiftL` 48)
+        .|. (fromIntegral b7 `shiftL` 56))
+
+bsReadU64LE :: BS.ByteString -> Int -> Word64
+bsReadU64LE !bs !off =
+      fromIntegral (BS.index bs off)
+  .|. (fromIntegral (BS.index bs (off + 1)) `shiftL` 8)
+  .|. (fromIntegral (BS.index bs (off + 2)) `shiftL` 16)
+  .|. (fromIntegral (BS.index bs (off + 3)) `shiftL` 24)
+  .|. (fromIntegral (BS.index bs (off + 4)) `shiftL` 32)
+  .|. (fromIntegral (BS.index bs (off + 5)) `shiftL` 40)
+  .|. (fromIntegral (BS.index bs (off + 6)) `shiftL` 48)
+  .|. (fromIntegral (BS.index bs (off + 7)) `shiftL` 56)
+
+run10Once :: Int -> Int -> Int -> IO Word64
+run10Once !conns !reqs !numFiles = do
+  (!srvSock, !port) <- alloca $ \pp -> do
+    s <- c_tcpListen (fromIntegral (max 64 conns)) pp
+    when (s < 0) $ error "hs_tcp_listen failed"
+    p <- peek pp
+    pure (s, p)
+  srvDone <- newEmptyMVar
+  _ <- forkOS $ do
+    hs <- mapM (\_ -> do
+      s <- c_tcpAccept srvSock
+      when (s < 0) $ error "hs_tcp_accept failed"
+      mv <- newEmptyMVar
+      _ <- forkIO $ do
+        allocaBytes 128 $ \buf ->
+          forM_ [0..reqs - 1] $ \_ -> do
+            rc1 <- c_tcpIoAll s buf 128 0
+            when (rc1 /= 0) $ error "srv recv"
+            forM_ [0..15] $ \w -> do
+              v <- peekU64LE buf (w * 8)
+              pokeU64LE buf (w * 8) (v `xor` 0x5a5a5a5a5a5a5a5a)
+            rc2 <- c_tcpIoAll s buf 128 1
+            when (rc2 /= 0) $ error "srv send"
+        c_tcpClose s
+        putMVar mv ()
+      pure mv) [0..conns - 1]
+    mapM_ takeMVar hs
+    c_tcpClose srvSock
+    putMVar srvDone ()
+  cliDones <- mapM (\cid -> do
+    mv <- newEmptyMVar
+    _ <- forkIO $ do
+      s <- c_tcpConnect port
+      when (s < 0) $ error "hs_tcp_connect failed"
+      !acc <- allocaBytes 128 $ \buf -> do
+        let loop !rid !a
+              | rid >= reqs = pure a
+              | otherwise = do
+                  forM_ [0..15] $ \w ->
+                    pokeU64LE buf (w * 8) (sm64H ((fromIntegral cid `shiftL` 20) `xor` (fromIntegral rid `shiftL` 4) `xor` fromIntegral w))
+                  rc1 <- c_tcpIoAll s buf 128 1
+                  when (rc1 /= 0) $ error "cli send"
+                  rc2 <- c_tcpIoAll s buf 128 0
+                  when (rc2 /= 0) $ error "cli recv"
+                  let mixW !w !ax
+                        | w >= 16 = pure ax
+                        | otherwise = peekU64LE buf (w * 8) >>= \v -> mixW (w + 1) (ax `xor` v)
+                  !a' <- mixW 0 a
+                  loop (rid + 1) a'
+        loop 0 0
+      c_tcpClose s
+      putMVar mv acc
+    pure mv) [0..conns - 1]
+  netXor <- foldl' xor 0 <$> mapM takeMVar cliDones
+  takeMVar srvDone
+  let dir = "keel_bench10_hs"
+  createDirectoryIfMissing True dir
+  forM_ [0..numFiles - 1] $ \f -> do
+    let !page = BSL.toStrict . BSB.toLazyByteString $
+          mconcat [BSB.word64LE (sm64H ((fromIntegral f `shiftL` 16) `xor` fromIntegral w `xor` 0x1234)) | w <- [0..511 :: Int]]
+    BS.writeFile (dir ++ "/f_" ++ show f ++ ".bin") page
+  let readAll !f !fx
+        | f >= numFiles = pure fx
+        | otherwise = do
+            let p = dir ++ "/f_" ++ show f ++ ".bin"
+            !raw <- BS.readFile p
+            let mixW !w !acc
+                  | w >= 512 = acc
+                  | otherwise = mixW (w + 1) (acc `xor` sm64H (bsReadU64LE raw (w * 8)))
+            let !fx' = mixW 0 fx
+            removeFile p
+            readAll (f + 1) fx'
+  !fsXor <- readAll 0 0
+  removeDirectory dir
+  pure (netXor `xor` fsXor `xor` sm64H (fromIntegral conns * 1000003 + fromIntegral reqs * 1009 + fromIntegral numFiles))
+
+run11Once :: Int -> IO Word64
+run11Once !numTasks = do
+  let !sockTasks = max 1 (numTasks `div` 4)
+      !timerTasks = numTasks - sockTasks
+  (!srvSock, !port) <- alloca $ \pp -> do
+    s <- c_tcpListen (fromIntegral (max 64 sockTasks)) pp
+    when (s < 0) $ error "hs_tcp_listen failed"
+    p <- peek pp
+    pure (s, p)
+  q <- newTBQueueIO (fromIntegral (max 16 timerTasks)) :: IO (TBQueue Word64)
+  srvDone <- newEmptyMVar
+  _ <- forkOS $ do
+    hs <- mapM (\_ -> do
+      s <- c_tcpAccept srvSock
+      when (s < 0) $ error "hs_tcp_accept failed"
+      mv <- newEmptyMVar
+      _ <- forkIO $ do
+        allocaBytes 32 $ \buf ->
+          forM_ [0..3 :: Int] $ \_ -> do
+            rc1 <- c_tcpIoAll s buf 32 0
+            when (rc1 /= 0) $ error "srv11 recv"
+            forM_ [0..3] $ \w -> do
+              v <- peekU64LE buf (w * 8)
+              pokeU64LE buf (w * 8) (v `xor` 0xa5a5a5a5a5a5a5a5)
+            rc2 <- c_tcpIoAll s buf 32 1
+            when (rc2 /= 0) $ error "srv11 send"
+        c_tcpClose s
+        putMVar mv ()
+      pure mv) [0..sockTasks - 1]
+    mapM_ takeMVar hs
+    c_tcpClose srvSock
+    putMVar srvDone ()
+  cliDones <- mapM (\cid -> do
+    mv <- newEmptyMVar
+    _ <- forkIO $ do
+      s <- c_tcpConnect port
+      when (s < 0) $ error "hs_tcp_connect failed"
+      !acc <- allocaBytes 32 $ \buf -> do
+        let loop !rid !a
+              | rid >= 4 = pure a
+              | otherwise = do
+                  forM_ [0..3] $ \w ->
+                    pokeU64LE buf (w * 8) (sm64H ((fromIntegral cid `shiftL` 12) `xor` (fromIntegral rid `shiftL` 4) `xor` fromIntegral w `xor` 0x77))
+                  rc1 <- c_tcpIoAll s buf 32 1
+                  when (rc1 /= 0) $ error "cli11 send"
+                  rc2 <- c_tcpIoAll s buf 32 0
+                  when (rc2 /= 0) $ error "cli11 recv"
+                  let mixW !w !ax
+                        | w >= 4 = pure ax
+                        | otherwise = peekU64LE buf (w * 8) >>= \v -> mixW (w + 1) (ax `xor` v)
+                  !a' <- mixW 0 a
+                  loop (rid + 1) a'
+        loop (0 :: Int) 0
+      c_tcpClose s
+      putMVar mv acc
+    pure mv) [0..sockTasks - 1]
+  tDones <- mapM (\tid -> do
+    mv <- newEmptyMVar
+    _ <- forkIO $ do
+      if tid `mod` 16 == 0 then threadDelay 1000 else yield
+      atomically $ writeTBQueue q (sm64H (fromIntegral tid * 131 + 0x55))
+      putMVar mv ()
+    pure mv) [0..timerTasks - 1]
+  sockXor <- foldl' xor 0 <$> mapM takeMVar cliDones
+  mapM_ takeMVar tDones
+  takeMVar srvDone
+  let drain !k !acc
+        | k >= timerTasks = pure acc
+        | otherwise = do
+            v <- atomically $ readTBQueue q
+            drain (k + 1) (acc `xor` v)
+  !timerXor <- drain 0 0
+  pure (sockXor `xor` timerXor `xor` sm64H (fromIntegral numTasks * 7919 + 17))
+
 main :: IO ()
 main = do
   args <- getArgs
@@ -825,4 +1130,12 @@ main = do
       runTimed (argInt rest 0 1) (argInt rest 1 5) (\_ -> run06Once (argInt rest 2 9))
     ("07":rest) ->
       runTimed (argInt rest 0 1) (argInt rest 1 5) (\_ -> run07Once)
-    _ -> error "Usage: Bench <01..07> ..."
+    ("08":rest) ->
+      runTimed (argInt rest 0 1) (argInt rest 1 3) (\_ -> run08Once (argInt rest 2 4096))
+    ("09":rest) ->
+      runTimed (argInt rest 0 1) (argInt rest 1 3) (\_ -> run09Once (argInt rest 2 25000))
+    ("10":rest) ->
+      runTimed (argInt rest 0 1) (argInt rest 1 3) (\_ -> run10Once (argInt rest 2 16) (argInt rest 3 256) (argInt rest 4 128))
+    ("11":rest) ->
+      runTimed (argInt rest 0 1) (argInt rest 1 3) (\_ -> run11Once (argInt rest 2 512))
+    _ -> error "Usage: Bench <01..11> ..."

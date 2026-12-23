@@ -478,6 +478,113 @@ if (bench === "01") {
     last = run03(src, reps);
     console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
   }
+} else if (bench === "04") {
+  const msgsPerProd = BigInt(process.argv[5] ?? "5000");
+  const cancelWaves = parseInt(process.argv[6] ?? "100", 10);
+  const mix64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const run04 = async () => {
+    const cap = 64;
+    const buf = [];
+    let closed = false;
+    const waitersRecv = [];
+    const waitersSend = [];
+    const send = async (v) => {
+      while (buf.length >= cap) {
+        await new Promise((res) => waitersSend.push(res));
+      }
+      if (waitersRecv.length > 0) {
+        waitersRecv.shift()(v);
+      } else {
+        buf.push(v);
+      }
+    };
+    const closeCh = () => {
+      closed = true;
+      while (waitersRecv.length > 0) waitersRecv.shift()(null);
+    };
+    const recv = async () => {
+      if (buf.length > 0) {
+        const v = buf.shift();
+        if (waitersSend.length > 0) waitersSend.shift()();
+        return v;
+      }
+      if (closed) return null;
+      return new Promise((res) => waitersRecv.push(res));
+    };
+    let locked = false;
+    const lockQ = [];
+    const lock = async () => {
+      if (!locked) { locked = true; return; }
+      await new Promise((res) => lockQ.push(res));
+    };
+    const unlock = () => {
+      if (lockQ.length > 0) lockQ.shift()();
+      else locked = false;
+    };
+    let totalCount = 0n;
+    let totalXor = 0n;
+    let doneProds = 0;
+    let cancelled = 0n;
+    const prods = [];
+    const cons = [];
+    for (let pid = 0; pid < 4; pid++) {
+      const base = BigInt(pid) * 1000000n;
+      prods.push((async () => {
+        for (let i = 0n; i < msgsPerProd; i++) {
+          await send(mix64(base + i));
+        }
+        doneProds++;
+        if (doneProds === 4) closeCh();
+      })());
+      cons.push((async () => {
+        let lx = 0n;
+        let lc = 0n;
+        while (true) {
+          const v = await recv();
+          if (v === null) break;
+          lx ^= v;
+          lc++;
+          if ((lc & 15n) === 0n) {
+            await lock();
+            totalCount += 16n;
+            unlock();
+          }
+        }
+        const rem = lc & 15n;
+        if (rem > 0n) {
+          await lock();
+          totalCount += rem;
+          unlock();
+        }
+        totalXor ^= lx;
+      })());
+    }
+    await Promise.all([...prods, ...cons]);
+    for (let w = 0; w < cancelWaves; w++) {
+      const ac = new AbortController();
+      const waiter = (signal) => new Promise((res) => {
+        const onAbort = () => { cancelled++; res(); };
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
+      const p1 = waiter(ac.signal);
+      const p2 = waiter(ac.signal);
+      ac.abort();
+      await Promise.all([p1, p2]);
+    }
+    return (totalXor ^ mix64(totalCount) ^ mix64(cancelled * 997n)) & MASK64;
+  };
+  for (let w = 0; w < warmup; w++) last = await run04();
+  for (let r = 0; r < runs; r++) {
+    const t0 = performance.now();
+    last = await run04();
+    console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
+  }
 } else if (bench === "05") {
   const steps = parseInt(process.argv[5] ?? "100000", 10);
   for (let w = 0; w < warmup; w++) last = run05(steps);

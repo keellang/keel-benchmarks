@@ -77,6 +77,9 @@ func (p *parser) parseStr() string {
 			p.pos++
 		}
 	}
+	if !utf8.Valid(out) {
+		panic("utf8")
+	}
 	return string(out)
 }
 
@@ -294,18 +297,29 @@ func fnv1a(b []byte) uint64 {
 	return h
 }
 
-func mutualIter(n uint64, acc uint64) uint64 {
-	turn := 0
-	for n > 0 {
-		if turn == 0 {
-			acc += n * 7
-		} else {
-			acc ^= n * 13
-		}
-		n--
-		turn ^= 1
+type bounce struct {
+	done bool
+	val  uint64
+	more func() bounce
+}
+
+func mutualA(n, acc uint64) bounce {
+	if n == 0 {
+		return bounce{done: true, val: acc}
 	}
-	return acc
+	return bounce{more: func() bounce { return mutualB(n-1, acc+n*7) }}
+}
+func mutualB(n, acc uint64) bounce {
+	if n == 0 {
+		return bounce{done: true, val: acc}
+	}
+	return bounce{more: func() bounce { return mutualA(n-1, acc^(n*13)) }}
+}
+func trampoline(b bounce) uint64 {
+	for !b.done {
+		b = b.more()
+	}
+	return b.val
 }
 
 func buildFixture(nItems int) []byte {
@@ -351,7 +365,7 @@ func runOnce(src []byte, reps int, trampSteps uint64) uint64 {
 		h := fnv1a(ser)
 		acc = acc*31 + h + rcount + uint64(len(tags))
 	}
-	return acc ^ mutualIter(trampSteps, 17)
+	return acc ^ trampoline(mutualA(trampSteps, 17))
 }
 
 func argInt(idx, def int) int {

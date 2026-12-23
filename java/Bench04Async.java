@@ -1,9 +1,16 @@
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.locks.Condition;
 
 public final class Bench04Async {
-    private static final Long POISON = null;
+    private static final class LongChannel {
+        private final long[] data; private int head, tail, size; private boolean closed;
+        private final ReentrantLock lock = new ReentrantLock(); private final Condition notEmpty = lock.newCondition(), notFull = lock.newCondition();
+        LongChannel(int capacity) { data = new long[capacity]; }
+        void put(long v) throws InterruptedException { lock.lock(); try { while (size == data.length && !closed) notFull.await(); if (closed) throw new IllegalStateException(); data[tail]=v; tail=(tail+1)%data.length; size++; notEmpty.signal(); } finally { lock.unlock(); } }
+        long take() throws InterruptedException { lock.lock(); try { while (size == 0 && !closed) notEmpty.await(); if (size == 0) throw new IllegalStateException(); long v=data[head]; head=(head+1)%data.length; size--; notFull.signal(); return v; } finally { lock.unlock(); } }
+    }
 
     private static long mix64(long x) {
         long z = x + 0x9e3779b97f4a7c15L;
@@ -13,7 +20,7 @@ public final class Bench04Async {
     }
 
     private static long runOnce(long msgsPerProd, int cancelWaves) throws Exception {
-        ArrayBlockingQueue<Long> ch = new ArrayBlockingQueue<>(64);
+        LongChannel ch = new LongChannel(64);
         ReentrantLock lock = new ReentrantLock();
         long[] totalCount = {0L};
         AtomicLong cancelled = new AtomicLong(0L);

@@ -115,6 +115,13 @@ static char *parse_str(Parser *p, size_t *out_len) {
   }
   *out_len = b.len;
   buf_push(&b, 0);
+  for (size_t i = 0; i < b.len; ) {
+    uint8_t c = b.data[i++];
+    size_t need = c < 0x80 ? 0 : (c < 0xE0 ? 1 : (c < 0xF0 ? 2 : 3));
+    if (need == 0 || i + need > b.len) { if (need) abort(); continue; }
+    if ((c == 0xC0 || c == 0xC1 || c > 0xF4)) abort();
+    for (size_t j = 0; j < need; j++) if ((b.data[i++] & 0xC0) != 0x80) abort();
+  }
   return (char *)b.data;
 }
 
@@ -358,15 +365,21 @@ static uint64_t count_runes_and_tags(const Json *j, StrSet *tags) {
   return 0;
 }
 
-static uint64_t mutual_iter(int n, uint64_t acc) {
-  int turn = 0;
-  while (n > 0) {
-    if (turn == 0) acc = acc + (uint64_t)n * 7ULL;
-    else acc = acc ^ ((uint64_t)n * 13ULL);
-    n--;
-    turn ^= 1;
-  }
-  return acc;
+typedef struct Thunk Thunk;
+typedef struct { int done; uint64_t val; Thunk *next; } Bounce;
+struct Thunk { Bounce (*call)(Thunk *); int which; int n; uint64_t acc; };
+static Bounce mutual_step(Thunk *t) {
+  if (t->n == 0) return (Bounce){1, t->acc, NULL};
+  Thunk *next = (Thunk *)malloc(sizeof(*next));
+  next->which = t->which ^ 1; next->n = t->n - 1;
+  next->acc = t->which ? (t->acc ^ ((uint64_t)t->n * 13ULL)) : (t->acc + (uint64_t)t->n * 7ULL);
+  next->call = mutual_step;
+  return (Bounce){0, 0, next};
+}
+static uint64_t trampoline(int n, uint64_t acc) {
+  Thunk *t = (Thunk *)malloc(sizeof(*t));
+  t->call = mutual_step; t->which = 0; t->n = n; t->acc = acc;
+  for (;;) { Bounce b = t->call(t); free(t); if (b.done) return b.val; t = b.next; }
 }
 
 static Buf build_fixture(int n_items) {
@@ -409,7 +422,7 @@ static uint64_t run_once(const Buf *src, int reps, int tramp_steps) {
     json_free(ast2);
     json_free(ast);
   }
-  return acc ^ mutual_iter(tramp_steps, 17);
+  return acc ^ trampoline(tramp_steps, 17);
 }
 
 int main(int argc, char **argv) {

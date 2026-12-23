@@ -111,23 +111,44 @@ typedef struct Holder {
   int64_t rev;
 } Holder;
 
+static volatile uint64_t g_sink;
+
 static uint64_t run_once(int max_depth, int barrier_rounds) {
+#ifdef USE_ARENA
   Arena stretch_arena = {NULL};
   Tree *stretch = make_tree_arena(&stretch_arena, max_depth + 1, 7);
   uint64_t acc = check_tree(stretch);
   arena_free(&stretch_arena);
+#else
+  Tree *stretch = make_tree_heap(max_depth + 1, 7);
+  uint64_t acc = check_tree(stretch);
+  free_tree_heap(stretch);
+#endif
 
+#ifdef USE_ARENA
   Arena long_arena = {NULL};
   Tree *long_lived = make_tree_arena(&long_arena, max_depth, 13);
+#else
+  Tree *long_lived = make_tree_heap(max_depth, 13);
+#endif
 
   for (int depth = 4; depth <= max_depth; depth += 2) {
     int iters = 1 << (max_depth - depth + 4);
     uint64_t chk = 0;
     for (int i = 0; i < iters; i++) {
+ #ifdef USE_ARENA
       Arena a = {NULL};
       Tree *t = make_tree_arena(&a, depth, (uint64_t)i);
+ #else
+      Tree *t = make_tree_heap(depth, (uint64_t)i);
+ #endif
       chk += check_tree(t);
+ #ifndef USE_ARENA
+      free_tree_heap(t);
+ #endif
+ #ifdef USE_ARENA
       arena_free(&a);
+ #endif
     }
     acc = acc * 31ULL + chk;
   }
@@ -144,9 +165,16 @@ static uint64_t run_once(int max_depth, int barrier_rounds) {
   }
 
   for (int p = 0; p < 16; p++) {
+ #ifdef USE_ARENA
     Arena a = {NULL};
-    (void)check_tree(make_tree_arena(&a, 11, (uint64_t)p));
+    uint64_t burst = check_tree(make_tree_arena(&a, 11, (uint64_t)p));
     arena_free(&a);
+ #else
+    Tree *burst_tree = make_tree_heap(11, (uint64_t)p);
+    uint64_t burst = check_tree(burst_tree);
+    free_tree_heap(burst_tree);
+ #endif
+    g_sink ^= burst;
   }
 
   for (int r = 0; r < barrier_rounds; r++) {
@@ -170,7 +198,11 @@ static uint64_t run_once(int max_depth, int barrier_rounds) {
     free(holders[i].label);
   }
   free(holders);
+#ifdef USE_ARENA
   arena_free(&long_arena);
+#else
+  free_tree_heap(long_lived);
+#endif
   return acc ^ h_acc;
 }
 

@@ -212,10 +212,13 @@ static class Bench05
         public double X, Y, Z, Vx, Vy, Vz, Mass;
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     static double SqrtNr(double x)
     {
         double g = x > 1.0 ? x * 0.5 : 1.0;
-        for (int i = 0; i < 12; i++) g = 0.5 * (g + x / g);
+        g = 0.5 * (g + x / g); g = 0.5 * (g + x / g); g = 0.5 * (g + x / g); g = 0.5 * (g + x / g);
+        g = 0.5 * (g + x / g); g = 0.5 * (g + x / g); g = 0.5 * (g + x / g); g = 0.5 * (g + x / g);
+        g = 0.5 * (g + x / g); g = 0.5 * (g + x / g); g = 0.5 * (g + x / g); g = 0.5 * (g + x / g);
         return g;
     }
 
@@ -258,12 +261,14 @@ static class Bench05
         double e = 0.0;
         for (int i = 0; i < 5; i++)
         {
-            e += 0.5 * b[i].Mass * (b[i].Vx * b[i].Vx + b[i].Vy * b[i].Vy + b[i].Vz * b[i].Vz);
+            ref readonly Body bi = ref b[i];
+            e += 0.5 * bi.Mass * (bi.Vx * bi.Vx + bi.Vy * bi.Vy + bi.Vz * bi.Vz);
             for (int j = i + 1; j < 5; j++)
             {
-                double dx = b[i].X - b[j].X, dy = b[i].Y - b[j].Y, dz = b[i].Z - b[j].Z;
+                ref readonly Body bj = ref b[j];
+                double dx = bi.X - bj.X, dy = bi.Y - bj.Y, dz = bi.Z - bj.Z;
                 double dist = SqrtNr(dx * dx + dy * dy + dz * dz);
-                e -= (b[i].Mass * b[j].Mass) / dist;
+                e -= (bi.Mass * bj.Mass) / dist;
             }
         }
         return e;
@@ -273,18 +278,23 @@ static class Bench05
     {
         for (int i = 0; i < 5; i++)
         {
+            ref Body bi = ref b[i];
+            double bix = bi.X, biy = bi.Y, biz = bi.Z, bim = bi.Mass;
+            double bivx = bi.Vx, bivy = bi.Vy, bivz = bi.Vz;
             for (int j = i + 1; j < 5; j++)
             {
-                double dx = b[i].X - b[j].X, dy = b[i].Y - b[j].Y, dz = b[i].Z - b[j].Z;
+                ref Body bj = ref b[j];
+                double dx = bix - bj.X, dy = biy - bj.Y, dz = biz - bj.Z;
                 double dsq = dx * dx + dy * dy + dz * dz;
                 double dist = SqrtNr(dsq);
                 double mag = dt / (dsq * dist);
-                double mj = b[j].Mass * mag, mi = b[i].Mass * mag;
-                b[i].Vx -= dx * mj; b[i].Vy -= dy * mj; b[i].Vz -= dz * mj;
-                b[j].Vx += dx * mi; b[j].Vy += dy * mi; b[j].Vz += dz * mi;
+                double mj = bj.Mass * mag, mi = bim * mag;
+                bivx -= dx * mj; bivy -= dy * mj; bivz -= dz * mj;
+                bj.Vx += dx * mi; bj.Vy += dy * mi; bj.Vz += dz * mi;
             }
+            bi.Vx = bivx; bi.Vy = bivy; bi.Vz = bivz;
         }
-        for (int k = 0; k < 5; k++) { b[k].X += dt * b[k].Vx; b[k].Y += dt * b[k].Vy; b[k].Z += dt * b[k].Vz; }
+        for (int k = 0; k < 5; k++) { ref Body bk = ref b[k]; bk.X += dt * bk.Vx; bk.Y += dt * bk.Vy; bk.Z += dt * bk.Vz; }
     }
 
     static ulong RunOnce(int steps)
@@ -511,6 +521,7 @@ static class Bench07
 
 static class Bench02
 {
+    public static ulong SinkGuard;
     sealed class Tree(Tree? left, Tree? right, ulong val)
     {
         public readonly Tree? Left = left;
@@ -574,7 +585,8 @@ static class Bench02
         ulong hAcc = CheckTree(longLived);
         foreach (var h in holders)
             hAcc = hAcc * 33UL + CheckTree(h.Tree) + (ulong)h.Label.Length + h.Rev;
-        return (acc ^ hAcc) ^ (sink & 0UL);
+        Volatile.Write(ref SinkGuard, sink);
+        return acc ^ hAcc;
     }
 
     public static void Run(string[] args)
@@ -780,16 +792,16 @@ static class Bench03
         return h;
     }
 
-    static ulong MutualIter(ulong n, ulong acc)
+    readonly struct Bounce
     {
-        int turn = 0;
-        while (n > 0)
-        {
-            if (turn == 0) acc += n * 7UL; else acc ^= n * 13UL;
-            n--; turn ^= 1;
-        }
-        return acc;
+        public readonly bool IsDone; public readonly ulong Val; public readonly Func<Bounce>? Next;
+        public Bounce(ulong val) { IsDone = true; Val = val; Next = null; }
+        public Bounce(Func<Bounce> next) { IsDone = false; Val = 0; Next = next; }
     }
+    static Bounce MutualA(ulong n, ulong acc) => n == 0 ? new Bounce(acc) : new Bounce(() => MutualB(n - 1, acc + n * 7UL));
+    static Bounce MutualB(ulong n, ulong acc) => n == 0 ? new Bounce(acc) : new Bounce(() => MutualA(n - 1, acc ^ (n * 13UL)));
+    static ulong Trampoline(Bounce b) { while (!b.IsDone) b = b.Next!(); return b.Val; }
+    static ulong MutualIter(ulong n, ulong acc) => Trampoline(MutualA(n, acc));
 
     static byte[] BuildFixture(int nItems)
     {
@@ -861,7 +873,7 @@ static class Bench04
 
     static async Task<ulong> RunOnceAsync(ulong msgsPerProd, int cancelWaves)
     {
-        var ch = Channel.CreateBounded<ulong>(64);
+        var ch = Channel.CreateBounded<ulong>(new BoundedChannelOptions(64) { AllowSynchronousContinuations = true, SingleReader = false, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
         var mu = new Lock();
         ulong totalCount = 0;
         long cancelled = 0;
@@ -971,7 +983,7 @@ static class Bench08
 
     static ulong RunOnce(int chunks)
     {
-        const int workers = 4;
+        int workers = Math.Max(1, Math.Min(chunks, Environment.ProcessorCount));
         var partials = new ulong[workers];
         Parallel.For(0, workers, w =>
         {
@@ -1016,7 +1028,7 @@ static class Bench09
 
     static async Task<ulong> RunOnceAsync(int msgsPerProd)
     {
-        var ch = Channel.CreateBounded<ulong>(256);
+        var ch = Channel.CreateBounded<ulong>(new BoundedChannelOptions(256) { AllowSynchronousContinuations = true, SingleReader = false, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
         long totalOps = 0;
         ulong accXor = 0;
         ulong accCnt = 0;
@@ -1068,7 +1080,7 @@ static class Bench09
         ulong waveXor = 0;
         for (int w = 0; w < waves; w++)
         {
-            var wch = Channel.CreateBounded<ulong>(4);
+            var wch = Channel.CreateBounded<ulong>(new BoundedChannelOptions(4) { AllowSynchronousContinuations = true, SingleReader = false, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
             var wtasks = new Task[4];
             for (int t = 0; t < 4; t++)
             {
@@ -1197,7 +1209,7 @@ static class Bench10
         ulong netXor = 0;
         foreach (var x in xors) netXor ^= x;
 
-        string dir = $"keel_bench10_{Environment.ProcessId}";
+        string dir = Path.Combine(Path.GetTempPath(), $"keel_bench10_{Environment.ProcessId}");
         Directory.CreateDirectory(dir);
         var page = new byte[4096];
         for (int f = 0; f < numFiles; f++)
@@ -1330,7 +1342,7 @@ static class Bench11
             });
         }
 
-        var ch = Channel.CreateUnbounded<ulong>();
+        var ch = Channel.CreateUnbounded<ulong>(new UnboundedChannelOptions { AllowSynchronousContinuations = true, SingleReader = true, SingleWriter = false });
         var tTasks = new Task[timerTasks];
         for (int tid = 0; tid < timerTasks; tid++)
         {
@@ -1338,7 +1350,7 @@ static class Bench11
             tTasks[tid] = Task.Run(async () =>
             {
                 if (id % 16 == 0) await Task.Delay(1);
-                else await Task.Yield();
+                else await Task.Delay(0);
                 await ch.Writer.WriteAsync(SplitMix64((ulong)id * 131UL + 0x55UL));
             });
         }

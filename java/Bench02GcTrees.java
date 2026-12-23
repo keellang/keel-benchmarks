@@ -1,4 +1,5 @@
 public final class Bench02GcTrees {
+    public static volatile long SINK_GUARD;
     private static final class Tree {
         final Tree left;
         final Tree right;
@@ -58,6 +59,7 @@ public final class Bench02GcTrees {
         for (int p = 0; p < 16; p++) {
             sink ^= checkTree(makeTree(11, p));
         }
+        SINK_GUARD = sink;
 
         for (int r = 0; r < barrierRounds; r++) {
             String prefix = "r" + r + "_k";
@@ -74,7 +76,7 @@ public final class Bench02GcTrees {
         for (Holder h : holders) {
             hAcc = hAcc * 33L + checkTree(h.tree) + h.label.length() + h.rev;
         }
-        return (acc ^ hAcc) ^ (sink & 0L);
+        return acc ^ hAcc;
     }
 
     public static void main(String[] args) {

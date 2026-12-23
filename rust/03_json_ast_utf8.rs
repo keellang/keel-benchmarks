@@ -51,7 +51,7 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
             }
         }
-        String::from_utf8(out).unwrap()
+        String::from_utf8(out).expect("utf8")
     }
 
     fn parse_int(&mut self) -> i64 {
@@ -178,9 +178,14 @@ fn write_json(out: &mut Vec<u8>, j: &Json) {
         Json::Null => out.extend_from_slice(b"null"),
         Json::Bool(b) => out.extend_from_slice(if *b { b"true" } else { b"false" }),
         Json::Int(n) => {
-            let mut tmp = String::new();
-            let _ = write!(&mut tmp, "{}", n);
-            out.extend_from_slice(tmp.as_bytes());
+            let mut buf = [0u8; 24];
+            let mut end = buf.len();
+            let negative = *n < 0;
+            let mut value = n.unsigned_abs();
+            while value >= 10 { end -= 1; buf[end] = b'0' + (value % 10) as u8; value /= 10; }
+            end -= 1; buf[end] = b'0' + value as u8;
+            if negative { end -= 1; buf[end] = b'-'; }
+            out.extend_from_slice(&buf[end..]);
         }
         Json::Str(s) => write_escaped_bytes(out, s),
         Json::Arr(items) => {
@@ -228,18 +233,17 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     h
 }
 
-fn mutual_iter(mut n: u64, mut acc: u64) -> u64 {
-    let mut turn = 0;
-    while n > 0 {
-        if turn == 0 {
-            acc = acc.wrapping_add(n.wrapping_mul(7));
-        } else {
-            acc ^= n.wrapping_mul(13);
-        }
-        n -= 1;
-        turn ^= 1;
-    }
-    acc
+enum Bounce { Done(u64), More(Box<dyn FnOnce() -> Bounce>) }
+fn mutual_a(n: u64, acc: u64) -> Bounce {
+    if n == 0 { Bounce::Done(acc) }
+    else { Bounce::More(Box::new(move || mutual_b(n - 1, acc.wrapping_add(n.wrapping_mul(7))))) }
+}
+fn mutual_b(n: u64, acc: u64) -> Bounce {
+    if n == 0 { Bounce::Done(acc) }
+    else { Bounce::More(Box::new(move || mutual_a(n - 1, acc ^ n.wrapping_mul(13)))) }
+}
+fn trampoline(mut b: Bounce) -> u64 {
+    loop { match b { Bounce::Done(v) => return v, Bounce::More(f) => b = f() } }
 }
 
 fn build_fixture(n_items: i32) -> Vec<u8> {
@@ -278,7 +282,7 @@ fn run_once(src: &[u8], reps: usize, tramp_steps: u64) -> u64 {
         let h = fnv1a(&ser);
         acc = acc.wrapping_mul(31).wrapping_add(h).wrapping_add(rcount).wrapping_add(tags.len() as u64);
     }
-    acc ^ mutual_iter(tramp_steps, 17)
+    acc ^ trampoline(mutual_a(tramp_steps, 17))
 }
 
 fn main() {
