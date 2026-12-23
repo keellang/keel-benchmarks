@@ -938,7 +938,7 @@ def render_html(payload, artifact_mode=False):
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span id="parity-badge" class="badge badge-ok">Parity</span>
-        <span class="badge">keel-benchmarks c94e975</span>
+        <span class="badge">keel-benchmarks v1.0.1</span>
       </div>
     </div>
     <div id="toolchain-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px"></div>
