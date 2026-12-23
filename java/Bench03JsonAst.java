@@ -192,16 +192,16 @@ public final class Bench03JsonAst {
         return h;
     }
 
-    private static long mutualIter(long n, long acc) {
-        int turn = 0;
-        while (n > 0) {
-            if (turn == 0) acc += n * 7L;
-            else acc ^= n * 13L;
-            n--;
-            turn ^= 1;
-        }
-        return acc;
+    private sealed interface Bounce permits Done, More {}
+    private record Done(long v) implements Bounce {}
+    private record More(java.util.function.Supplier<Bounce> next) implements Bounce {}
+    private static Bounce mutualA(long n, long acc) { return n == 0 ? new Done(acc) : new More(() -> mutualB(n - 1, acc + n * 7L)); }
+    private static Bounce mutualB(long n, long acc) { return n == 0 ? new Done(acc) : new More(() -> mutualA(n - 1, acc ^ (n * 13L))); }
+    private static long trampoline(Bounce bounce) {
+        while (bounce instanceof More more) bounce = more.next().get();
+        return ((Done) bounce).v();
     }
+    private static long mutualIter(long n, long acc) { return trampoline(mutualA(n, acc)); }
 
     private static byte[] buildFixture(int nItems) {
         StringBuilder sb = new StringBuilder(nItems * 140);

@@ -1,0 +1,7 @@
+[package]
+name = "bench_10_io_bound_net_fs"
+version = "0.1.0"
+entry = "main"
+src_dir = "src"
+[dependencies]
+std = { builtin = "std" }

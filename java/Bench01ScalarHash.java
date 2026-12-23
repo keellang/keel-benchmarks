@@ -24,12 +24,15 @@ public final class Bench01ScalarHash {
     };
 
     private static final VarHandle LE_LONG = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final class Scratch { final long[] m = new long[16]; final byte[] tail = new byte[128]; }
+    private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 
     private static long blake2bXorFirst(byte[] data, long salt) {
         long h0 = IV[0] ^ 0x01010020L, h1 = IV[1], h2 = IV[2], h3 = IV[3];
         long h4 = IV[4], h5 = IV[5], h6 = IV[6], h7 = IV[7];
-        long[] m = new long[16];
-        byte[] tail = new byte[128];
+        Scratch scratch = SCRATCH.get();
+        long[] m = scratch.m;
+        byte[] tail = scratch.tail;
         int total = data.length;
         int offset = 0;
         while (true) {

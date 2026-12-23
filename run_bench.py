@@ -261,6 +261,7 @@ def discover_tools(keel_bin_arg, keel_repo_arg):
         "opam": find_tool(["opam"]),
         "ocamlopt": find_tool(["ocamlopt", "/opt/homebrew/bin/ocamlopt" if IS_MAC else ""]),
         "ghc": find_tool([
+            f"{home}/scoop/apps/haskell/current/bin/ghc.exe" if IS_WIN else "",
             f"{home}/scoop/apps/haskell/current/lib/bin/ghc.exe" if IS_WIN else "",
             f"{home}/.ghcup/bin/ghc",
             "/opt/homebrew/bin/ghc" if IS_MAC else "",
@@ -338,6 +339,9 @@ def collect_metadata(tools, keel_repo_arg):
         "java25": [tools["java25"], "-version"] if tools.get("java25") else None,
         "javac25": [tools["javac25"], "-version"] if tools.get("javac25") else None,
         "dotnet": [tools["dotnet"], "--version"] if tools.get("dotnet") else None,
+        "graal_java": [tools["graal_java"], "-version"] if tools.get("graal_java") else None,
+        "native_image": [tools["native_image"], "--version"] if tools.get("native_image") else None,
+        "ocaml": ([tools["ocamlopt"], "-version"] if tools.get("ocamlopt") else ([tools["opam"], "exec", "--", "ocamlopt", "-version"] if tools.get("opam") else None)),
         "ghc": [tools["ghc"], "--version"] if tools.get("ghc") else None,
     }
     for k, cmd in ver_cmds.items():
@@ -434,6 +438,10 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         ("05", "08_nbody_f64"),
         ("06", "09_fannkuch_redux"),
         ("07", "10_ds_dijkstra_sort"),
+        ("08", "08_cpu_parallel_simd"),
+        ("09", "09_concurrent_heavy"),
+        ("10", "10_io_bound_net_fs"),
+        ("11", "11_async_heavy"),
     ]
     std_benches = [
         ("01", "01_scalar_hash"),
@@ -443,14 +451,23 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         ("05", "05_nbody_f64"),
         ("06", "06_fannkuch_redux"),
         ("07", "07_ds_dijkstra_sort"),
+        ("08", "08_cpu_parallel_simd"),
+        ("09", "09_concurrent_heavy"),
+        ("10", "10_io_bound_net_fs"),
+        ("11", "11_async_heavy"),
     ]
     c_benches = [
         ("01", "01_scalar_hash"),
         ("02", "02_gc_trees_barriers"),
         ("03", "03_json_ast_utf8"),
+        ("04", "04_async_concurrency"),
         ("05", "05_nbody_f64"),
         ("06", "06_fannkuch_redux"),
         ("07", "07_ds_dijkstra_sort"),
+        ("08", "08_cpu_parallel_simd"),
+        ("09", "09_concurrent_heavy"),
+        ("10", "10_io_bound_net_fs"),
+        ("11", "11_async_heavy"),
     ]
     if tools["keel"]:
         nat_env = _keel_base_env(keel_repo_arg)
@@ -484,6 +501,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                     print(f"  WARN Keel native {bname} build timed out", flush=True)
                     add_build_err(bid, "Keel Native", "keel", "build timeout (>180s)")
 
+            # All 4 Keel targets run across 01..11 (Wave 4 unlocks 10 & 11 on WASM/JVM/CLR).
             if want_backend("keel-wasm") and tools["node"] and tools["wasm_host"]:
                 print(f"[build] Keel WASM {bname} (--opt --emit-wasm)...", flush=True)
                 try:
@@ -514,7 +532,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                     print(f"  WARN Keel JVM {bname} build timed out", flush=True)
                     add_build_err(bid, "Keel JVM", "jvm", "build timeout (>180s)")
 
-            if want_backend("keel-clr") and tools["dotnet"] and tools["clr_runtime_dir"] and tools["ilasm"] and tools["csc"]:
+            if want_backend("keel-clr") and tools["dotnet"] and tools["clr_runtime_dir"]:
                 print(f"[build] Keel CLR {bname} (--opt --emit-clr)...", flush=True)
                 try:
                     rc = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-clr", clr_dll], env=clr_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
@@ -534,7 +552,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
     if keel_only:
         return targets, build_errors
 
-    # --- 2. C (Clang -O3) ---
+    # --- 2. C (Clang -O3, plus dual Per-Node Heap & Arena rows on 02) ---
     if tools["clang"] and want_backend("c"):
         c_dir = BUILD / "c"
         c_dir.mkdir(parents=True, exist_ok=True)
@@ -542,15 +560,23 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             if not want_bid(bid):
                 continue
             src = str(ROOT / "c" / f"{bname}.c")
-            exe = str(c_dir / f"{bname}{exe_ext}")
-            print(f"[build] C (clang -O3) {bname}...", flush=True)
-            r = subprocess.run([tools["clang"], "-O3", "-ffp-contract=off", src, "-o", exe], capture_output=True, text=True)
-            if r.returncode == 0:
-                add(bid, "C (Clang -O3)", [exe], lambda a: a, lambda a: a, bin_path=exe, category="native")
-            else:
-                print(f"  WARN C {bname} failed: {r.stderr[:300]}", flush=True)
+            c_variants = [("C (Clang -O3)", "", [])]
+            if bid == "02":
+                c_variants.append(("C (Clang -O3, Arena)", "_arena", ["-DUSE_ARENA=1"]))
+            for disp_name, suf, extra_flags in c_variants:
+                exe = str(c_dir / f"{bname}{suf}{exe_ext}")
+                print(f"[build] {disp_name} {bname}...", flush=True)
+                c_cmd = [tools["clang"], "-O3", "-ffp-contract=off"] + extra_flags + [src, "-o", exe]
+                if bid in ("04", "08", "09", "10", "11"):
+                    c_cmd += ["-lws2_32"] if (IS_WIN and bid in ("10", "11")) else ([] if IS_WIN else ["-pthread"])
+                r = subprocess.run(c_cmd, capture_output=True, text=True)
+                if r.returncode == 0:
+                    add(bid, disp_name, [exe], lambda a: a, lambda a: a, bin_path=exe, category="native")
+                else:
+                    print(f"  WARN {disp_name} {bname} failed: {r.stderr[:300]}", flush=True)
+                    add_build_err(bid, disp_name, "native", r.stderr)
 
-    # --- 3. Rust (Native + wasm32-wasip1 on Wasmtime) ---
+    # --- 3. Rust (-O3 -C codegen-units=1 -C lto + wasm32-wasip1 on Wasmtime, dual Heap & Arena on 02) ---
     if tools["rustc"] and want_backend("rust"):
         rs_dir = BUILD / "rust"
         rs_dir.mkdir(parents=True, exist_ok=True)
@@ -558,18 +584,34 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             if not want_bid(bid):
                 continue
             src = str(ROOT / "rust" / f"{bname}.rs")
-            exe = str(rs_dir / f"{bname}{exe_ext}")
-            print(f"[build] Rust (-O3) {bname}...", flush=True)
-            r = subprocess.run([tools["rustc"], "--edition", "2021", "-C", "opt-level=3", src, "-o", exe], capture_output=True, text=True)
-            if r.returncode == 0:
-                add(bid, "Rust (-O3)", [exe], lambda a: a, lambda a: a, bin_path=exe, category="native")
-            else:
-                print(f"  WARN Rust {bname} failed: {r.stderr[:300]}", flush=True)
-            if bid in ("01", "02", "03", "05", "06", "07") and tools["wasmtime"]:
-                wasm = str(rs_dir / f"{bname}.wasm")
-                rw = subprocess.run([tools["rustc"], "--edition", "2021", "--target", "wasm32-wasip1", "-C", "opt-level=3", src, "-o", wasm], capture_output=True, text=True)
-                if rw.returncode == 0:
-                    add(bid, "Rust WASM (Wasmtime)", [tools["wasmtime"], wasm], lambda a: a, lambda a: a, bin_path=wasm, category="wasm")
+            rs_variants = [("Rust (-O3)", "Rust WASM (Wasmtime)", "", [])]
+            if bid == "02":
+                rs_variants.append(("Rust (-O3, Arena)", "Rust WASM (Wasmtime, Arena)", "_arena", ["--cfg", "arena"]))
+            for nat_name, wasm_name, suf, extra_flags in rs_variants:
+                exe = str(rs_dir / f"{bname}{suf}{exe_ext}")
+                print(f"[build] {nat_name} {bname}...", flush=True)
+                r = subprocess.run(
+                    [tools["rustc"], "--edition", "2021", "-C", "opt-level=3", "-C", "codegen-units=1", "-C", "lto=thin", "-C", "panic=abort"]
+                    + extra_flags + [src, "-o", exe],
+                    capture_output=True, text=True,
+                )
+                if r.returncode == 0:
+                    add(bid, nat_name, [exe], lambda a: a, lambda a: a, bin_path=exe, category="native")
+                else:
+                    print(f"  WARN {nat_name} {bname} failed: {r.stderr[:300]}", flush=True)
+                    add_build_err(bid, nat_name, "native", r.stderr)
+                if bid in ("01", "02", "03", "05", "06", "07") and tools["wasmtime"]:
+                    wasm = str(rs_dir / f"{bname}{suf}.wasm")
+                    rw = subprocess.run(
+                        [tools["rustc"], "--edition", "2021", "--target", "wasm32-wasip1", "-C", "opt-level=3", "-C", "codegen-units=1", "-C", "lto=fat", "-C", "panic=abort"]
+                        + extra_flags + [src, "-o", wasm],
+                        capture_output=True, text=True,
+                    )
+                    if rw.returncode == 0:
+                        add(bid, wasm_name, [tools["wasmtime"], wasm], lambda a: a, lambda a: a, bin_path=wasm, category="wasm")
+                    else:
+                        print(f"  WARN {wasm_name} {bname} failed: {rw.stderr[:300]}", flush=True)
+                        add_build_err(bid, wasm_name, "wasm", rw.stderr)
 
     # --- 4. Go ---
     if tools["go"] and want_backend("go"):
@@ -581,11 +623,12 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             src = str(ROOT / "go" / bname / "main.go")
             exe = str(go_dir / f"{bname}{exe_ext}")
             print(f"[build] Go {bname}...", flush=True)
-            r = subprocess.run([tools["go"], "build", "-o", exe, src], capture_output=True, text=True)
+            r = subprocess.run([tools["go"], "build", "-trimpath", "-o", exe, src], capture_output=True, text=True)
             if r.returncode == 0:
                 add(bid, "Go", [exe], lambda a: a, lambda a: a, bin_path=exe, category="native")
             else:
                 print(f"  WARN Go {bname} failed: {r.stderr[:300]}", flush=True)
+                add_build_err(bid, "Go", "native", r.stderr)
 
     # --- 5. Java 25 LTS & GraalVM 25 (JIT + Native Image) ---
     java_classes = [
@@ -596,33 +639,39 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         ("05", "Bench05NBody"),
         ("06", "Bench06Fannkuch"),
         ("07", "Bench07DsDijkstra"),
+        ("08", "Bench08CpuParallelSimd"),
+        ("09", "Bench09ConcurrentHeavy"),
+        ("10", "Bench10IoBoundNetFs"),
+        ("11", "Bench11AsyncHeavy"),
     ]
     if tools["javac25"] and tools["java25"] and want_backend("java"):
         j_dir = BUILD / "java"
         j_dir.mkdir(parents=True, exist_ok=True)
         srcs = [str(ROOT / "java" / f"{cls}.java") for _, cls in java_classes]
-        print("[build] Java 25 classes...", flush=True)
-        r = subprocess.run([tools["javac25"], "-d", str(j_dir)] + srcs, capture_output=True, text=True)
+        print("[build] Java 25 classes (--release 25 --add-modules jdk.incubator.vector)...", flush=True)
+        r = subprocess.run([tools["javac25"], "--release", "25", "--add-modules", "jdk.incubator.vector", "-d", str(j_dir)] + srcs, capture_output=True, text=True)
         if r.returncode == 0:
             for bid, cls in java_classes:
                 if not want_bid(bid):
                     continue
-                add(bid, "Java 25 (HotSpot JIT)", [tools["java25"], "-cp", str(j_dir), cls],
+                jvm_mod_args = ["--add-modules", "jdk.incubator.vector"] if bid == "08" else []
+                add(bid, "Java 25 (HotSpot JIT)", [tools["java25"]] + jvm_mod_args + ["-cp", str(j_dir), cls],
                     lambda a: a, lambda a: a, bin_path=str(j_dir / f"{cls}.class"), category="jvm")
                 if tools["graal_java"]:
-                    add(bid, "GraalVM 25 (JIT)", [tools["graal_java"], "-cp", str(j_dir), cls],
+                    add(bid, "GraalVM 25 (JIT)", [tools["graal_java"]] + jvm_mod_args + ["-cp", str(j_dir), cls],
                         lambda a: a, lambda a: a, bin_path=str(j_dir / f"{cls}.class"), category="jvm")
                 if tools["native_image"] and not skip_native_image:
                     ni_dir = BUILD / "graal_ni"
                     ni_dir.mkdir(parents=True, exist_ok=True)
                     out_bin = str(ni_dir / f"{cls}{exe_ext}")
                     print(f"[build] GraalVM 25 Native Image {cls}...", flush=True)
-                    ni_cmd = [tools["native_image"], "-O2", "-cp", str(j_dir), cls, "-o", str(ni_dir / cls)]
-                    # On Windows, native-image needs MSVC vcvars env if not already in PATH
+                    ni_extra = ["--add-modules=jdk.incubator.vector"] if bid == "08" else []
+                    ni_cmd = [tools["native_image"], "--no-fallback", "-O2"] + ni_extra + ["-cp", str(j_dir), cls, "-o", str(ni_dir / cls)]
                     if IS_WIN:
                         vcvars = find_vcvars64()
                         if vcvars:
-                            rni = subprocess.run(f'cmd /c ""{vcvars}" >nul && "{tools["native_image"]}" -O2 -cp "{j_dir}" {cls} -o "{ni_dir / cls}""', shell=True, capture_output=True, text=True)
+                            extra_s = " ".join(ni_extra)
+                            rni = subprocess.run(f'cmd /c ""{vcvars}" >nul && "{tools["native_image"]}" --no-fallback -O2 {extra_s} -cp "{j_dir}" {cls} -o "{ni_dir / cls}""', shell=True, capture_output=True, text=True)
                         else:
                             rni = subprocess.run(ni_cmd, capture_output=True, text=True)
                     else:
@@ -631,8 +680,12 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                         add(bid, "GraalVM 25 Native", [out_bin], lambda a: a, lambda a: a, bin_path=out_bin, category="jvm")
                     else:
                         print(f"  WARN GraalVM Native Image {cls} failed: {(rni.stderr or rni.stdout)[-400:]}", flush=True)
+                        add_build_err(bid, "GraalVM 25 Native", "jvm", rni.stderr or rni.stdout)
         else:
             print(f"  WARN javac25 failed: {r.stderr[:400]}", flush=True)
+            for bid, _ in java_classes:
+                if want_bid(bid):
+                    add_build_err(bid, "Java 25 (HotSpot JIT)", "jvm", r.stderr)
 
     # --- 6. C# (.NET 11 JIT + NativeAOT) ---
     if tools["dotnet"] and want_backend("dotnet"):
@@ -645,55 +698,112 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         if r1.returncode == 0 and pathlib.Path(jit_dll).is_file():
             for bid, _ in keel_benches:
                 if want_bid(bid):
-                    add(bid, ".NET 11 (JIT)", [tools["dotnet"], jit_dll, bid], lambda a: a, lambda a: a, bin_path=jit_dll, category="dotnet")
+                    dn_env = {"DOTNET_gcServer": "1"} if bid in ("08", "09", "10", "11") else {}
+                    add(bid, ".NET 11 (JIT)", [tools["dotnet"], jit_dll, bid], lambda a: a, lambda a: a, bin_path=jit_dll, env=dn_env, category="dotnet")
         else:
             print(f"  WARN .NET JIT build failed: {(r1.stderr or r1.stdout)[-400:]}", flush=True)
+            for bid, _ in keel_benches:
+                if want_bid(bid):
+                    add_build_err(bid, ".NET 11 (JIT)", "dotnet", r1.stderr or r1.stdout)
 
         print("[build] .NET 11 NativeAOT...", flush=True)
-        r2 = subprocess.run([tools["dotnet"], "publish", cs_proj, "-c", "Release", "-p:PublishAot=true", "-o", str(aot_dir), "--nologo"], capture_output=True, text=True)
+        aot_args = [
+            tools["dotnet"], "publish", cs_proj, "-c", "Release",
+            "-p:PublishAot=true", "-p:IlcOptimizationPreference=Speed",
+            "-p:InvariantGlobalization=true", "-p:StripSymbols=true",
+            "-o", str(aot_dir), "--nologo",
+        ]
+        r2 = subprocess.run(aot_args, capture_output=True, text=True)
+        if r2.returncode != 0 and IS_WIN:
+            vcvars = find_vcvars64()
+            if vcvars:
+                r2 = subprocess.run(
+                    f'cmd /c ""{vcvars}" >nul && "{tools["dotnet"]}" publish "{cs_proj}" -c Release -p:PublishAot=true -p:IlcOptimizationPreference=Speed -p:InvariantGlobalization=true -p:StripSymbols=true -o "{aot_dir}" --nologo"',
+                    shell=True, capture_output=True, text=True,
+                )
         aot_exe = str(aot_dir / f"KeelBench{exe_ext}")
         if r2.returncode == 0 and pathlib.Path(aot_exe).is_file():
             for bid, _ in keel_benches:
                 if want_bid(bid):
-                    add(bid, ".NET 11 (NativeAOT)", [aot_exe, bid], lambda a: a, lambda a: a, bin_path=aot_exe, category="dotnet")
+                    dn_env = {"DOTNET_gcServer": "1"} if bid in ("08", "09", "10", "11") else {}
+                    add(bid, ".NET 11 (NativeAOT)", [aot_exe, bid], lambda a: a, lambda a: a, bin_path=aot_exe, env=dn_env, category="dotnet")
         else:
             print(f"  WARN .NET NativeAOT publish failed: {(r2.stderr or r2.stdout)[-400:]}", flush=True)
 
-    # --- 7. OCaml 5.5 (ocamlopt -O2) ---
+    # --- 7. OCaml 5.5 (ocamlopt -O3 Flambda probe + C monotonic/SIMD stub) ---
     if (tools["opam"] or tools["ocamlopt"]) and want_backend("ocaml"):
         ml_dir = BUILD / "ocaml"
         ml_dir.mkdir(parents=True, exist_ok=True)
         ml_exe = str(ml_dir / f"bench{exe_ext}")
-        ml_src = str(ROOT / "ocaml/bench.ml")
-        print("[build] OCaml 5.5 (ocamlopt -O2)...", flush=True)
-        cmd = ([tools["ocamlopt"]] if tools["ocamlopt"] else [tools["opam"], "exec", "--", "ocamlopt"]) + ["-O2", "-I", "+unix", "unix.cmxa", ml_src, "-o", ml_exe]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        shutil.copy2(ROOT / "ocaml/bench.ml", ml_dir / "bench.ml")
+        oc_prefix = [tools["ocamlopt"]] if tools["ocamlopt"] else [tools["opam"], "exec", "--", "ocamlopt"]
+        probe_ml = ml_dir / "_probe_flambda.ml"
+        probe_ml.write_text("let x = 1\n", encoding="utf-8")
+        rp = subprocess.run(oc_prefix + ["-O3", "-c", "_probe_flambda.ml"], cwd=str(ml_dir), capture_output=True, text=True)
+        oc_opt = ["-O3"] if rp.returncode == 0 else []
+        print(f"[build] OCaml 5.5 (ocamlopt {' '.join(oc_opt) or 'default'})...", flush=True)
+        ext_objs = []
+        ext_c = ROOT / "ocaml/ocaml_ext.c"
+        c_ok = True
+        if ext_c.is_file():
+            shutil.copy2(ext_c, ml_dir / "ocaml_ext.c")
+            for stale in ("ocaml_ext.o", "ocaml_ext.obj"):
+                if (ml_dir / stale).is_file():
+                    (ml_dir / stale).unlink()
+            rc_c = subprocess.run(oc_prefix + ["-c", "-ccopt", "-O3", "ocaml_ext.c"], cwd=str(ml_dir), capture_output=True, text=True)
+            if rc_c.returncode != 0:
+                c_ok = False
+                r = rc_c
+            else:
+                ext_objs = ["ocaml_ext.o" if (ml_dir / "ocaml_ext.o").is_file() else "ocaml_ext.obj"]
+        if c_ok:
+            cmd = oc_prefix + oc_opt + ["-I", "+unix", "-I", "+threads", "unix.cmxa", "threads.cmxa"] + ext_objs + ["bench.ml", "-o", ml_exe]
+            r = subprocess.run(cmd, cwd=str(ml_dir), capture_output=True, text=True)
         if r.returncode == 0 and pathlib.Path(ml_exe).is_file():
             for bid, _ in keel_benches:
                 if want_bid(bid):
                     add(bid, "OCaml 5.5", [ml_exe, bid], lambda a: a, lambda a: a, bin_path=ml_exe, category="native")
         else:
-            print(f"  WARN OCaml build failed: {r.stderr[:400]}", flush=True)
+            print(f"  WARN OCaml build failed: {(r.stderr or r.stdout)[:400]}", flush=True)
+            for bid, _ in keel_benches:
+                if want_bid(bid):
+                    add_build_err(bid, "OCaml 5.5", "native", r.stderr or r.stdout)
 
-    # --- 8. Haskell (GHC -O2 -threaded) ---
+    # --- 8. Haskell (GHC -O2 -optc-O3 -threaded + per-workload RTS) ---
     if tools["ghc"] and want_backend("haskell"):
         hs_dir = BUILD / "haskell"
         hs_dir.mkdir(parents=True, exist_ok=True)
         hs_exe = str(hs_dir / f"bench{exe_ext}")
         hs_src = str(ROOT / "haskell/Bench.hs")
-        print("[build] Haskell (GHC -O2 -threaded)...", flush=True)
-        r = subprocess.run([tools["ghc"], "-O2", "-threaded", "-rtsopts", "-with-rtsopts=-N", "-outputdir", str(hs_dir), hs_src, "-o", hs_exe], capture_output=True, text=True)
+        hs_net = str(ROOT / "haskell/hs_net.c")
+        print("[build] Haskell (GHC -O2 -optc-O3 -threaded -rtsopts)...", flush=True)
+        ghc_cmd = [tools["ghc"], "-O2", "-optc-O3", "-threaded", "-rtsopts", "-outputdir", str(hs_dir), hs_src]
+        if pathlib.Path(hs_net).is_file():
+            ghc_cmd.append(hs_net)
+            if IS_WIN:
+                ghc_cmd.append("-lws2_32")
+        ghc_cmd += ["-o", hs_exe]
+        r = subprocess.run(ghc_cmd, capture_output=True, text=True)
         if r.returncode == 0 and pathlib.Path(hs_exe).is_file():
             for bid, _ in keel_benches:
                 if want_bid(bid):
-                    add(bid, "Haskell (GHC -O2)", [hs_exe, bid], lambda a: a, lambda a: a, bin_path=hs_exe, category="native")
+                    if bid == "02":
+                        hs_env = {"GHCRTS": "-N1 -A64m"}
+                    elif bid in ("01", "03", "05", "06", "07"):
+                        hs_env = {"GHCRTS": "-N1 -A32m"}
+                    else:
+                        hs_env = {"GHCRTS": "-N -A32m"}
+                    add(bid, "Haskell (GHC -O2)", [hs_exe, bid], lambda a: a, lambda a: a, bin_path=hs_exe, env=hs_env, category="native")
         else:
             print(f"  WARN Haskell build failed: {(r.stderr or r.stdout)[-400:]}", flush=True)
+            for bid, _ in keel_benches:
+                if want_bid(bid):
+                    add_build_err(bid, "Haskell (GHC -O2)", "native", r.stderr or r.stdout)
 
     # --- 9. Node V8 JS ---
     if tools["node"] and want_backend("js"):
         js_src = str(ROOT / "js/bench.mjs")
-        for bid in ("01", "02", "03", "05", "06", "07"):
+        for bid in ("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"):
             if want_bid(bid):
                 add(bid, "Node V8 (JS)", [tools["node"], js_src, bid], lambda a: a, lambda a: a, bin_path=js_src, category="wasm")
 
@@ -749,14 +859,30 @@ def main():
     # Workload parameters: (id, title, params_native, params_wasm)
     if args.scale == "smoke":
         specs = [
-            ("01", "01_scalar_hash (BLAKE2b + Int64/F64)", ["2"], ["1"]),
-            ("02", "02_gc_trees_barriers (Trees + Write Barriers)", ["12", "40"], ["10", "15"]),
-            ("03", "03_json_ast_utf8 (JSON AST + UTF-8 + Trampoline)", ["5"], ["2"]),
-            ("04", "04_async_concurrency (Channels + Mutex + Cancel)", ["2000", "40"], ["500", "20"]),
+            ("01", "01_scalar_hash (BLAKE2b + Int64/F64)", ["2"], ["2"]),
+            ("02", "02_gc_trees_barriers (Trees + Write Barriers)", ["12", "40"], ["12", "40"]),
+            ("03", "03_json_ast_utf8 (JSON AST + UTF-8 + Trampoline)", ["5"], ["5"]),
+            ("04", "04_async_concurrency (Channels + Mutex + Cancel)", ["2000", "40"], ["2000", "40"]),
             ("05", "05_nbody_f64 (CLBG N-Body Float64)", ["50000"], ["50000"]),
             ("06", "06_fannkuch_redux (CLBG Fannkuch-Redux)", ["8"], ["8"]),
             ("07", "07_ds_dijkstra_sort (Sieve + MergeSort + Min-Heap Dijkstra)", [], []),
+            ("08", "08_cpu_parallel_simd (Multi-Core par.map + 128-bit SIMD)", ["128"], ["128"]),
+            ("09", "09_concurrent_heavy (Contended MPMC Channel + Mutex + Atomic)", ["1000"], ["1000"]),
+            ("10", "10_io_bound_net_fs (Loopback TCP Echo + Batch File I/O)", ["4", "16", "16"], ["4", "16", "16"]),
+            ("11", "11_async_heavy (Multiplexed TCP + Timers + Channel Fan-In)", ["64"], ["64"]),
         ]
+        canonical_checksums = {
+            "02": "8d6eafa99a0abc88",
+            "03": "f3662529538981f3",
+            "04": "0fdd6a2b3437c1cc",
+            "05": "4012fef28f28495d",
+            "06": "0000001600000650",
+            "07": "5a2aa0248781b8d7",
+            "08": "7bedd28812ea0521",
+            "09": "06c217be756cdeca",
+            "10": "dfdca4fde10f76ee",
+            "11": "7cf2ce8f939c8ae8",
+        }
     else:
         specs = [
             ("01", "01_scalar_hash (BLAKE2b 4MiB + 1M scalar)", ["4"], ["4"]),
@@ -766,7 +892,24 @@ def main():
             ("05", "05_nbody_f64 (CLBG N-Body Float64, 100k steps)", ["100000"], ["100000"]),
             ("06", "06_fannkuch_redux (CLBG Fannkuch-Redux, N=9)", ["9"], ["9"]),
             ("07", "07_ds_dijkstra_sort (200k Sieve + 65k MergeSort + 4x2048 Dijkstra)", [], []),
+            ("08", "08_cpu_parallel_simd (Multi-Core par.map + 128-bit SIMD, 4096 chunks)", ["4096"], ["4096"]),
+            ("09", "09_concurrent_heavy (Contended MPMC Channel + Mutex + Atomic, 25k/prod)", ["25000"], ["25000"]),
+            ("10", "10_io_bound_net_fs (16 TCP Conns x 256 Reqs + 128x4KiB FS)", ["16", "256", "128"], ["16", "256", "128"]),
+            ("11", "11_async_heavy (512 Concurrent Tasks: 128 TCP + 384 Timers/Channel)", ["512"], ["512"]),
         ]
+        canonical_checksums = {
+            "01": "5a608c385b7ae798",
+            "02": "83ae29d65168059e",
+            "03": "999fe9e0680cd451",
+            "04": "411c1722ca400de8",
+            "05": "401296e3ff33a77e",
+            "06": "0000001e000021b5",
+            "07": "5a2aa0248781b8d7",
+            "08": "552a587ebbf5e3d0",
+            "09": "c3da99b5a11c3c1b",
+            "10": "38150853ec9246ac",
+            "11": "874099979b69d662",
+        }
     if only_ids:
         specs = [s for s in specs if s[0] in only_ids]
 
@@ -784,7 +927,7 @@ def main():
     for bid, title, params, wasm_params in specs:
         print(f"\n==================== {title} ====================", flush=True)
         bench_rows = list(build_errors.get(bid, []))
-        expected_checksum = None
+        expected_checksum = canonical_checksums.get(bid)
 
         for t in targets.get(bid, []):
             name = t["name"]

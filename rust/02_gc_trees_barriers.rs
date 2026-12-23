@@ -1,3 +1,4 @@
+#![allow(unexpected_cfgs)]
 use std::env;
 use std::time::Instant;
 
@@ -62,23 +63,45 @@ struct Holder {
 }
 
 fn run_once(max_depth: i32, barrier_rounds: usize) -> u64 {
+    #[cfg(arena)]
     let mut stretch_nodes = Vec::with_capacity((1usize << (max_depth + 2)) - 1);
+    #[cfg(arena)]
     let stretch_root = make_arena_tree(&mut stretch_nodes, max_depth + 1, 7);
+    #[cfg(arena)]
     let mut acc = check_arena_tree(&stretch_nodes, stretch_root);
+    #[cfg(arena)]
     drop(stretch_nodes);
+    #[cfg(not(arena))]
+    let mut acc = {
+        let stretch = make_box_tree(max_depth + 1, 7);
+        check_box_tree(&stretch)
+    };
 
+    #[cfg(arena)]
     let mut long_nodes = Vec::with_capacity((1usize << (max_depth + 1)) - 1);
+    #[cfg(arena)]
     let long_root = make_arena_tree(&mut long_nodes, max_depth, 13);
+    #[cfg(not(arena))]
+    let long_lived = make_box_tree(max_depth, 13);
 
     let mut depth = 4;
-    let mut scratch = Vec::new();
+        #[cfg(arena)]
+        let mut scratch = Vec::new();
     while depth <= max_depth {
         let iters = 1usize << (max_depth - depth + 4);
         let mut chk = 0u64;
         for i in 0..iters {
-            scratch.clear();
-            let root = make_arena_tree(&mut scratch, depth, i as u64);
-            chk = chk.wrapping_add(check_arena_tree(&scratch, root));
+            #[cfg(arena)]
+            {
+                scratch.clear();
+                let root = make_arena_tree(&mut scratch, depth, i as u64);
+                chk = chk.wrapping_add(check_arena_tree(&scratch, root));
+            }
+            #[cfg(not(arena))]
+            {
+                let tree = make_box_tree(depth, i as u64);
+                chk = chk.wrapping_add(check_box_tree(&tree));
+            }
         }
         acc = acc.wrapping_mul(31).wrapping_add(chk);
         depth += 2;
@@ -94,9 +117,17 @@ fn run_once(max_depth: i32, barrier_rounds: usize) -> u64 {
         .collect();
 
     for p in 0..16 {
-        scratch.clear();
-        let root = make_arena_tree(&mut scratch, 11, p as u64);
-        std::hint::black_box(check_arena_tree(&scratch, root));
+        #[cfg(arena)]
+        {
+            scratch.clear();
+            let root = make_arena_tree(&mut scratch, 11, p as u64);
+            std::hint::black_box(check_arena_tree(&scratch, root));
+        }
+        #[cfg(not(arena))]
+        {
+            let tree = make_box_tree(11, p as u64);
+            std::hint::black_box(check_box_tree(&tree));
+        }
     }
 
     for r in 0..barrier_rounds {
@@ -109,7 +140,10 @@ fn run_once(max_depth: i32, barrier_rounds: usize) -> u64 {
         }
     }
 
+    #[cfg(arena)]
     let mut h_acc = check_arena_tree(&long_nodes, long_root);
+    #[cfg(not(arena))]
+    let mut h_acc = check_box_tree(&long_lived);
     for h in &holders {
         h_acc = h_acc
             .wrapping_mul(33)

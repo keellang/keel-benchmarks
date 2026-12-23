@@ -1,0 +1,303 @@
+package bench_11_async_heavy version "0.1.0"
+module main
+
+import package std
+import package std module net as snet
+
+fn splitmix64(x: Int) -> Int / {} {
+  let mut z = x.wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+fn read_u64_le(data: Bytes, off: Int) -> Int / {} {
+  data.byte_at(off) |
+    (data.byte_at(off + 1) << 8) |
+    (data.byte_at(off + 2) << 16) |
+    (data.byte_at(off + 3) << 24) |
+    (data.byte_at(off + 4) << 32) |
+    (data.byte_at(off + 5) << 40) |
+    (data.byte_at(off + 6) << 48) |
+    (data.byte_at(off + 7) << 56)
+}
+
+fn push_u64_le(b: scoped mut Bytes, v: Int) -> Unit / {} {
+  b.push_byte(v & 255)
+  b.push_byte((v >>> 8) & 255)
+  b.push_byte((v >>> 16) & 255)
+  b.push_byte((v >>> 24) & 255)
+  b.push_byte((v >>> 32) & 255)
+  b.push_byte((v >>> 40) & 255)
+  b.push_byte((v >>> 48) & 255)
+  b.push_byte((v >>> 56) & 255)
+}
+
+fn read_exact(stream: snet.TcpStream, need: Int) -> Bytes / {IO, Async} {
+  let mut chunks: List[Bytes] = []
+  let mut got = 0
+  while got < need {
+    let chunk = match await stream.read(need - got) {
+      .Ok(b) => b,
+      .Err(e) => panic("tcp read: ${e}")
+    }
+    if chunk.len == 0 {
+      panic("unexpected tcp eof")
+    }
+    got = got + chunk.len
+    if chunks.len == 0 && got == need {
+      return chunk
+    }
+    chunks = List[Bytes].build { b =>
+      let mut i = 0
+      while i < chunks.len {
+        b.push(chunks[i])
+        i = i + 1
+      }
+      b.push(chunk)
+    }
+  }
+  Bytes.build { out =>
+    let mut i = 0
+    while i < chunks.len {
+      let c = chunks[i]
+      let mut j = 0
+      while j < c.len {
+        out.push_byte(c.byte_at(j))
+        j = j + 1
+      }
+      i = i + 1
+    }
+  }
+}
+
+fn build_req32(cid: Int, rid: Int) -> Bytes / {} {
+  Bytes.build { b =>
+    let mut w = 0
+    while w < 4 {
+      let v = splitmix64((cid << 12) ^ (rid << 4) ^ w ^ 0x77)
+      push_u64_le(b, v)
+      w = w + 1
+    }
+  }
+}
+
+fn echo_rep32(frame: Bytes) -> Bytes / {} {
+  Bytes.build { b =>
+    let mut w = 0
+    while w < 4 {
+      let v = read_u64_le(frame, w * 8) ^ -6510615555426900571
+      push_u64_le(b, v)
+      w = w + 1
+    }
+  }
+}
+
+fn xor32(frame: Bytes) -> Int / {} {
+  let mut acc = 0
+  let mut w = 0
+  while w < 4 {
+    acc = acc ^ read_u64_le(frame, w * 8)
+    w = w + 1
+  }
+  acc
+}
+
+fn run_once(num_tasks: Int) -> Int / {IO, Async, Mut} {
+  let raw_sock = num_tasks / 4
+  let sock_tasks = if raw_sock < 1 { 1 } else { raw_sock }
+  let timer_tasks = num_tasks - sock_tasks
+
+  let listener = match await snet.listen("127.0.0.1", 0) {
+    .Ok(l) => l,
+    .Err(e) => panic("listen: ${e}")
+  }
+  let (_, port) = match listener.local_addr() {
+    .Ok(a) => a,
+    .Err(e) => panic("local_addr: ${e}")
+  }
+
+  let ch = Channel[Int].new()
+
+  let (sock_xor, timer_xor) = await async.scope { _ =>
+    // Part A: Server accept & echo tasks
+    let srv = await async.spawn {
+      let mut handlers: List[Task[Unit]] = []
+      let mut i = 0
+      while i < sock_tasks {
+        let (stream, _, _) = match await listener.accept() {
+          .Ok(v) => v,
+          .Err(e) => panic("accept: ${e}")
+        }
+        let h = await async.spawn {
+          ignore(stream.set_nodelay(true))
+          let mut r = 0
+          while r < 4 {
+            let req = await read_exact(stream, 32)
+            let rep = echo_rep32(req)
+            match await stream.write_all(rep) {
+              .Ok(_) => unit,
+              .Err(e) => panic("srv write: ${e}")
+            }
+            r = r + 1
+          }
+          ignore(stream.close())
+        }
+        handlers = List[Task[Unit]].build { b =>
+          let mut k = 0
+          while k < handlers.len {
+            b.push(handlers[k])
+            k = k + 1
+          }
+          b.push(h)
+        }
+        i = i + 1
+      }
+      let mut j = 0
+      while j < handlers.len {
+        match await handlers[j].join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+        j = j + 1
+      }
+    }
+
+    // Part A: Concurrent socket client tasks
+    let mut ctasks: List[Task[Int]] = []
+    let mut cid = 0
+    while cid < sock_tasks {
+      let id = cid
+      let t = await async.spawn {
+        let stream = match await snet.connect("127.0.0.1", port) {
+          .Ok(s) => s,
+          .Err(e) => panic("connect: ${e}")
+        }
+        ignore(stream.set_nodelay(true))
+        let mut acc = 0
+        let mut r = 0
+        while r < 4 {
+          match await stream.write_all(build_req32(id, r)) {
+            .Ok(_) => unit,
+            .Err(e) => panic("cli write: ${e}")
+          }
+          let rep = await read_exact(stream, 32)
+          acc = acc ^ xor32(rep)
+          r = r + 1
+        }
+        ignore(stream.close())
+        acc
+      }
+      ctasks = List[Task[Int]].build { b =>
+        let mut k = 0
+        while k < ctasks.len {
+          b.push(ctasks[k])
+          k = k + 1
+        }
+        b.push(t)
+      }
+      cid = cid + 1
+    }
+
+    // Part B: Concurrent timer + channel fan-in tasks
+    let mut ttasks: List[Task[Unit]] = []
+    let mut tid = 0
+    while tid < timer_tasks {
+      let id = tid
+      let t = await async.spawn {
+        if (id & 15) == 0 {
+          ignore(await snet.sleep_ms(1))
+        } else {
+          ignore(await snet.sleep_ms(0))
+        }
+        await ch.send(splitmix64(id * 131 + 0x55))
+      }
+      ttasks = List[Task[Unit]].build { b =>
+        let mut k = 0
+        while k < ttasks.len {
+          b.push(ttasks[k])
+          k = k + 1
+        }
+        b.push(t)
+      }
+      tid = tid + 1
+    }
+
+    let mut tx = 0
+    let mut got = 0
+    while got < timer_tasks {
+      match await ch.recv() {
+        .Some(v) => tx = tx ^ v,
+        .None => panic("channel closed early")
+      }
+      got = got + 1
+    }
+
+    let mut sx = 0
+    let mut ci = 0
+    while ci < ctasks.len {
+      match await ctasks[ci].join() {
+        .Ok(v) => sx = sx ^ v,
+        .Err(f) => panic(f.primary)
+      }
+      ci = ci + 1
+    }
+    let mut ti = 0
+    while ti < ttasks.len {
+      match await ttasks[ti].join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+      ti = ti + 1
+    }
+    match await srv.join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+    (sx, tx)
+  }
+
+  ignore(listener.close())
+  sock_xor ^ timer_xor ^ splitmix64(num_tasks * 7919 + 17)
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int_arg(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Async, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int_arg(s, 1), .None => 1 }
+  let runs = match args.get(1) { .Some(s) => parse_int_arg(s, 3), .None => 3 }
+  let num_tasks = match args.get(2) { .Some(s) => parse_int_arg(s, 64), .None => 64 }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    last = await run_once(num_tasks)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    last = await run_once(num_tasks)
+    let dt_ns = io.monotonic_ns() - t0
+    let ms = dt_ns.to_float() / 1000000.0
+    std.io.println("RUN_MS=${ms}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}

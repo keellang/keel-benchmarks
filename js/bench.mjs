@@ -1,4 +1,7 @@
 import { performance } from "node:perf_hooks";
+import net from "node:net";
+import fsp from "node:fs/promises";
+import path from "node:path";
 
 const MASK64 = 0xffffffffffffffffn;
 const IV = [
@@ -475,6 +478,113 @@ if (bench === "01") {
     last = run03(src, reps);
     console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
   }
+} else if (bench === "04") {
+  const msgsPerProd = BigInt(process.argv[5] ?? "5000");
+  const cancelWaves = parseInt(process.argv[6] ?? "100", 10);
+  const mix64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const run04 = async () => {
+    const cap = 64;
+    const buf = [];
+    let closed = false;
+    const waitersRecv = [];
+    const waitersSend = [];
+    const send = async (v) => {
+      while (buf.length >= cap) {
+        await new Promise((res) => waitersSend.push(res));
+      }
+      if (waitersRecv.length > 0) {
+        waitersRecv.shift()(v);
+      } else {
+        buf.push(v);
+      }
+    };
+    const closeCh = () => {
+      closed = true;
+      while (waitersRecv.length > 0) waitersRecv.shift()(null);
+    };
+    const recv = async () => {
+      if (buf.length > 0) {
+        const v = buf.shift();
+        if (waitersSend.length > 0) waitersSend.shift()();
+        return v;
+      }
+      if (closed) return null;
+      return new Promise((res) => waitersRecv.push(res));
+    };
+    let locked = false;
+    const lockQ = [];
+    const lock = async () => {
+      if (!locked) { locked = true; return; }
+      await new Promise((res) => lockQ.push(res));
+    };
+    const unlock = () => {
+      if (lockQ.length > 0) lockQ.shift()();
+      else locked = false;
+    };
+    let totalCount = 0n;
+    let totalXor = 0n;
+    let doneProds = 0;
+    let cancelled = 0n;
+    const prods = [];
+    const cons = [];
+    for (let pid = 0; pid < 4; pid++) {
+      const base = BigInt(pid) * 1000000n;
+      prods.push((async () => {
+        for (let i = 0n; i < msgsPerProd; i++) {
+          await send(mix64(base + i));
+        }
+        doneProds++;
+        if (doneProds === 4) closeCh();
+      })());
+      cons.push((async () => {
+        let lx = 0n;
+        let lc = 0n;
+        while (true) {
+          const v = await recv();
+          if (v === null) break;
+          lx ^= v;
+          lc++;
+          if ((lc & 15n) === 0n) {
+            await lock();
+            totalCount += 16n;
+            unlock();
+          }
+        }
+        const rem = lc & 15n;
+        if (rem > 0n) {
+          await lock();
+          totalCount += rem;
+          unlock();
+        }
+        totalXor ^= lx;
+      })());
+    }
+    await Promise.all([...prods, ...cons]);
+    for (let w = 0; w < cancelWaves; w++) {
+      const ac = new AbortController();
+      const waiter = (signal) => new Promise((res) => {
+        const onAbort = () => { cancelled++; res(); };
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
+      const p1 = waiter(ac.signal);
+      const p2 = waiter(ac.signal);
+      ac.abort();
+      await Promise.all([p1, p2]);
+    }
+    return (totalXor ^ mix64(totalCount) ^ mix64(cancelled * 997n)) & MASK64;
+  };
+  for (let w = 0; w < warmup; w++) last = await run04();
+  for (let r = 0; r < runs; r++) {
+    const t0 = performance.now();
+    last = await run04();
+    console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
+  }
 } else if (bench === "05") {
   const steps = parseInt(process.argv[5] ?? "100000", 10);
   for (let w = 0; w < warmup; w++) last = run05(steps);
@@ -496,6 +606,369 @@ if (bench === "01") {
   for (let r = 0; r < runs; r++) {
     const t0 = performance.now();
     last = run07();
+    console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
+  }
+} else if (bench === "08") {
+  const chunks = parseInt(process.argv[5] ?? "128", 10);
+  const f64View = new Float64Array(2);
+  const u64View = new BigUint64Array(f64View.buffer);
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const run08 = () => {
+    let acc = 0n;
+    const s0 = 0x9e3779b97f4a7c15n, s1 = 0x517cc1b727220a95n;
+    const m0 = 1.0001220703125, m1 = 0.9998779296875;
+    const a0 = 0.0078125, a1 = -0.00390625;
+    for (let c = 0; c < chunks; c++) {
+      const cu = BigInt(c);
+      let i0 = sm64(cu * 2n + 1n);
+      let i1 = sm64(cu * 2n + 2n);
+      let f0 = 0.5 + (c % 17) * 0.125;
+      let f1 = 1.0 + (c % 13) * 0.25;
+      for (let r = 0; r < 256; r++) {
+        const ru = BigInt(r);
+        i0 = ((i0 + s0) & MASK64) ^ ru;
+        i1 = ((i1 + s1) & MASK64) ^ (ru * 3n + 1n);
+        f0 = f0 * m0 + a0;
+        f1 = f1 * m1 + a1;
+      }
+      f64View[0] = f0;
+      f64View[1] = f1;
+      acc ^= sm64((i0 ^ i1 ^ u64View[0] ^ u64View[1] ^ cu) & MASK64);
+    }
+    return acc & MASK64;
+  };
+  for (let w = 0; w < warmup; w++) last = run08();
+  for (let r = 0; r < runs; r++) {
+    const t0 = performance.now();
+    last = run08();
+    console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
+  }
+} else if (bench === "09") {
+  const msgsPerProd = parseInt(process.argv[5] ?? "1000", 10);
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const makeChannel = (cap) => {
+    const q = [];
+    const sendW = [];
+    const recvW = [];
+    let closed = false;
+    return {
+      async send(v) {
+        if (recvW.length > 0) {
+          recvW.shift()({ done: false, value: v });
+          return;
+        }
+        while (q.length >= cap) {
+          await new Promise((res) => sendW.push(res));
+        }
+        if (recvW.length > 0) {
+          recvW.shift()({ done: false, value: v });
+        } else {
+          q.push(v);
+        }
+      },
+      async recv() {
+        if (q.length > 0) {
+          const v = q.shift();
+          if (sendW.length > 0) sendW.shift()();
+          return { done: false, value: v };
+        }
+        if (closed) return { done: true, value: 0n };
+        return await new Promise((res) => recvW.push(res));
+      },
+      close() {
+        closed = true;
+        while (recvW.length > 0) recvW.shift()({ done: true, value: 0n });
+      },
+    };
+  };
+  const run09 = async () => {
+    const ch = makeChannel(256);
+    let doneProds = 0;
+    let totalOps = 0n;
+    let accXor = 0n;
+    let accCnt = 0n;
+    const prods = [];
+    for (let pid = 0; pid < 4; pid++) {
+      prods.push((async () => {
+        const base = BigInt(pid) * 1000000n;
+        for (let i = 0; i < msgsPerProd; i++) {
+          await ch.send(sm64(base + BigInt(i)));
+        }
+        if (++doneProds === 4) ch.close();
+      })());
+    }
+    const cons = [];
+    for (let c = 0; c < 4; c++) {
+      cons.push((async () => {
+        let bx = 0n, bc = 0n;
+        while (true) {
+          const item = await ch.recv();
+          if (item.done) break;
+          totalOps++;
+          bx ^= item.value;
+          bc++;
+          if (bc === 4n) {
+            accXor ^= bx;
+            accCnt += 4n;
+            bx = 0n;
+            bc = 0n;
+          }
+        }
+        if (bc > 0n) {
+          accXor ^= bx;
+          accCnt += bc;
+        }
+      })());
+    }
+    await Promise.all([...prods, ...cons]);
+    const waves = Math.max(8, Math.floor(msgsPerProd / 250));
+    let waveAtomic = 0n;
+    let waveXor = 0n;
+    for (let w = 0; w < waves; w++) {
+      const wch = makeChannel(4);
+      const wt = [];
+      for (let t = 0; t < 4; t++) {
+        wt.push((async () => {
+          for (let k = 0; k < 16; k++) waveAtomic++;
+          await wch.send(sm64(BigInt(w) * 17n + BigInt(t)));
+        })());
+      }
+      await Promise.all(wt);
+      wch.close();
+      for (let t = 0; t < 4; t++) {
+        const r = await wch.recv();
+        waveXor ^= r.value;
+      }
+    }
+    return (accXor ^ waveXor ^ sm64(totalOps) ^ sm64(accCnt * 31n + waveAtomic)) & MASK64;
+  };
+  for (let w = 0; w < warmup; w++) last = await run09();
+  for (let r = 0; r < runs; r++) {
+    const t0 = performance.now();
+    last = await run09();
+    console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
+  }
+} else if (bench === "10") {
+  const conns = parseInt(process.argv[5] ?? "4", 10);
+  const reqs = parseInt(process.argv[6] ?? "16", 10);
+  const numFiles = parseInt(process.argv[7] ?? "16", 10);
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const makeReader = (sock) => {
+    let chunks = [];
+    let avail = 0;
+    let waiter = null;
+    sock.on("data", (d) => {
+      chunks.push(d);
+      avail += d.length;
+      if (waiter && avail >= waiter.need) {
+        const w = waiter;
+        waiter = null;
+        w.resolve();
+      }
+    });
+    const take = (need) => {
+      const merged = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, avail);
+      const out = merged.subarray(0, need);
+      const rest = merged.subarray(need);
+      chunks = rest.length > 0 ? [rest] : [];
+      avail = rest.length;
+      return out;
+    };
+    return async (need) => {
+      if (avail >= need) return take(need);
+      await new Promise((resolve) => { waiter = { need, resolve }; });
+      return take(need);
+    };
+  };
+  const run10 = async () => {
+    const serverDone = [];
+    const srv = net.createServer((sock) => {
+      sock.setNoDelay(true);
+      const readExact = makeReader(sock);
+      serverDone.push((async () => {
+        for (let r = 0; r < reqs; r++) {
+          const req = await readExact(128);
+          const rep = Buffer.allocUnsafe(128);
+          for (let w = 0; w < 16; w++) {
+            rep.writeBigUInt64LE((req.readBigUInt64LE(w * 8) ^ 0x5a5a5a5a5a5a5a5an) & MASK64, w * 8);
+          }
+          await new Promise((res, rej) => sock.write(rep, (e) => e ? rej(e) : res()));
+        }
+        sock.end();
+      })());
+    });
+    await new Promise((res) => srv.listen(0, "127.0.0.1", res));
+    const { port } = srv.address();
+    const cliPromises = [];
+    for (let cid = 0; cid < conns; cid++) {
+      cliPromises.push((async () => {
+        const sock = net.connect(port, "127.0.0.1");
+        sock.setNoDelay(true);
+        const readExact = makeReader(sock);
+        await new Promise((res, rej) => { sock.once("connect", res); sock.once("error", rej); });
+        let acc = 0n;
+        const buf = Buffer.allocUnsafe(128);
+        for (let r = 0; r < reqs; r++) {
+          for (let w = 0; w < 16; w++) {
+            buf.writeBigUInt64LE(sm64((BigInt(cid) << 20n) ^ (BigInt(r) << 4n) ^ BigInt(w)), w * 8);
+          }
+          await new Promise((res, rej) => sock.write(buf, (e) => e ? rej(e) : res()));
+          const rep = await readExact(128);
+          for (let w = 0; w < 16; w++) acc ^= rep.readBigUInt64LE(w * 8);
+        }
+        sock.end();
+        return acc;
+      })());
+    }
+    const xors = await Promise.all(cliPromises);
+    await Promise.all(serverDone);
+    await new Promise((res) => srv.close(res));
+    let netXor = 0n;
+    for (const x of xors) netXor ^= x;
+
+    const dir = `keel_bench10_${process.pid}`;
+    await fsp.mkdir(dir, { recursive: true });
+    const page = Buffer.allocUnsafe(4096);
+    for (let f = 0; f < numFiles; f++) {
+      for (let w = 0; w < 512; w++) {
+        page.writeBigUInt64LE(sm64((BigInt(f) << 16n) ^ BigInt(w) ^ 0x1234n), w * 8);
+      }
+      await fsp.writeFile(path.join(dir, `f_${f}.bin`), page);
+    }
+    let fsXor = 0n;
+    for (let f = 0; f < numFiles; f++) {
+      const fp = path.join(dir, `f_${f}.bin`);
+      const raw = await fsp.readFile(fp);
+      for (let w = 0; w < 512; w++) fsXor ^= sm64(raw.readBigUInt64LE(w * 8));
+      await fsp.unlink(fp);
+    }
+    await fsp.rmdir(dir);
+    return (netXor ^ fsXor ^ sm64(BigInt(conns) * 1000003n + BigInt(reqs) * 1009n + BigInt(numFiles))) & MASK64;
+  };
+  for (let w = 0; w < warmup; w++) last = await run10();
+  for (let r = 0; r < runs; r++) {
+    const t0 = performance.now();
+    last = await run10();
+    console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
+  }
+} else if (bench === "11") {
+  const numTasks = parseInt(process.argv[5] ?? "64", 10);
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const makeReader = (sock) => {
+    let chunks = [];
+    let avail = 0;
+    let waiter = null;
+    sock.on("data", (d) => {
+      chunks.push(d);
+      avail += d.length;
+      if (waiter && avail >= waiter.need) {
+        const w = waiter;
+        waiter = null;
+        w.resolve();
+      }
+    });
+    const take = (need) => {
+      const merged = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, avail);
+      const out = merged.subarray(0, need);
+      const rest = merged.subarray(need);
+      chunks = rest.length > 0 ? [rest] : [];
+      avail = rest.length;
+      return out;
+    };
+    return async (need) => {
+      if (avail >= need) return take(need);
+      await new Promise((resolve) => { waiter = { need, resolve }; });
+      return take(need);
+    };
+  };
+  const run11 = async () => {
+    const sockTasks = Math.max(1, Math.floor(numTasks / 4));
+    const timerTasks = numTasks - sockTasks;
+    const serverDone = [];
+    const srv = net.createServer((sock) => {
+      sock.setNoDelay(true);
+      const readExact = makeReader(sock);
+      serverDone.push((async () => {
+        for (let r = 0; r < 4; r++) {
+          const req = await readExact(32);
+          const rep = Buffer.allocUnsafe(32);
+          for (let w = 0; w < 4; w++) {
+            rep.writeBigUInt64LE((req.readBigUInt64LE(w * 8) ^ 0xa5a5a5a5a5a5a5a5n) & MASK64, w * 8);
+          }
+          await new Promise((res, rej) => sock.write(rep, (e) => e ? rej(e) : res()));
+        }
+        sock.end();
+      })());
+    });
+    await new Promise((res) => srv.listen(0, "127.0.0.1", res));
+    const { port } = srv.address();
+
+    const cliPromises = [];
+    for (let cid = 0; cid < sockTasks; cid++) {
+      cliPromises.push((async () => {
+        const sock = net.connect(port, "127.0.0.1");
+        sock.setNoDelay(true);
+        const readExact = makeReader(sock);
+        await new Promise((res, rej) => { sock.once("connect", res); sock.once("error", rej); });
+        let acc = 0n;
+        const buf = Buffer.allocUnsafe(32);
+        for (let r = 0; r < 4; r++) {
+          for (let w = 0; w < 4; w++) {
+            buf.writeBigUInt64LE(sm64((BigInt(cid) << 12n) ^ (BigInt(r) << 4n) ^ BigInt(w) ^ 0x77n), w * 8);
+          }
+          await new Promise((res, rej) => sock.write(buf, (e) => e ? rej(e) : res()));
+          const rep = await readExact(32);
+          for (let w = 0; w < 4; w++) acc ^= rep.readBigUInt64LE(w * 8);
+        }
+        sock.end();
+        return acc;
+      })());
+    }
+
+    const timerPromises = [];
+    for (let tid = 0; tid < timerTasks; tid++) {
+      timerPromises.push((async () => {
+        if (tid % 16 === 0) {
+          await new Promise((res) => setTimeout(res, 1));
+        } else {
+          await new Promise((res) => setImmediate(res));
+        }
+        return sm64(BigInt(tid) * 131n + 0x55n);
+      })());
+    }
+
+    const [sxArr, txArr] = await Promise.all([Promise.all(cliPromises), Promise.all(timerPromises)]);
+    await Promise.all(serverDone);
+    await new Promise((res) => srv.close(res));
+    let sockXor = 0n, timerXor = 0n;
+    for (const v of sxArr) sockXor ^= v;
+    for (const v of txArr) timerXor ^= v;
+    return (sockXor ^ timerXor ^ sm64(BigInt(numTasks) * 7919n + 17n)) & MASK64;
+  };
+  for (let w = 0; w < warmup; w++) last = await run11();
+  for (let r = 0; r < runs; r++) {
+    const t0 = performance.now();
+    last = await run11();
     console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
   }
 }

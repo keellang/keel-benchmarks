@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Keel Wave 4 Benchmarks</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b1019;
+  --surface: #121a27;
+  --surface-2: #182233;
+  --border: #243249;
+  --fg: #e7eef8;
+  --muted: #93a4bd;
+  --accent: #38bdf8;
+  --keel-native: #22d3ee;
+  --keel-jvm: #f59e0b;
+  --keel-clr: #a78bfa;
+  --keel-wasm: #fb7185;
+  --peer-native: #34d399;
+  --peer-jvm: #fbbf24;
+  --peer-dotnet: #c084fc;
+  --peer-wasm: #f472b6;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --err: #fb7185;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.28);
+}
+html.light {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-2: #eef3f9;
+  --border: #d5dfec;
+  --fg: #102033;
+  --muted: #526680;
+  --accent: #0284c7;
+  --keel-native: #0891b2;
+  --keel-jvm: #d97706;
+  --keel-clr: #7c3aed;
+  --keel-wasm: #e11d48;
+  --peer-native: #059669;
+  --peer-jvm: #b45309;
+  --peer-dotnet: #6d28d9;
+  --peer-wasm: #be185d;
+  --ok: #059669;
+  --warn: #b45309;
+  --err: #be123c;
+  --shadow: 0 4px 18px rgba(16, 32, 51, 0.08);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; line-height: 1.45; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 64px; }
+.sticky-nav { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 10px 24px; }
+.nav-inner { max-width: 1440px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.pill { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pill:hover, .pill.active { border-color: var(--accent); color: var(--accent); }
+.btn { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 12px; font-weight: 600; cursor: pointer; }
+.btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+select, input[type=search] { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.bench-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr); gap: 16px; align-items: start; }
+@media (max-width: 1024px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2, .bench-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .grid-4 { grid-template-columns: 1fr; } .wrap { padding: 12px 12px 48px; } .sticky-nav { padding: 8px 12px; } }
+.kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.kpi-val { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--border); background: var(--surface-2); }
+.badge-ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.badge-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.badge-err { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); background: color-mix(in srgb, var(--err) 12%, transparent); }
+.section-title { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+.muted { color: var(--muted); }
+.tbl-wrap { overflow-x: auto; margin-top: 14px; border: 1px solid var(--border); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+th:nth-child(2), td:nth-child(2) { text-align: left; }
+th:nth-child(3), td:nth-child(3) { text-align: left; }
+th:last-child, td:last-child { text-align: left; }
+th { background: var(--surface-2); color: var(--muted); font-weight: 700; font-size: 12px; cursor: pointer; user-select: none; position: sticky; top: 0; }
+th:hover { color: var(--accent); }
+tr.keel-row { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.tooltip { position: fixed; pointer-events: none; z-index: 99; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 12px; box-shadow: var(--shadow); max-width: 340px; display: none; }
+.ev-list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+.ev-list li { margin-bottom: 5px; }
+.ev-list strong { color: var(--fg); }
+.controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.h1 { font-size: 26px; font-weight: 800; margin: 0; letter-spacing: -0.02em; }
+.gap-top { margin-top: 20px; }
+.bench-sec { scroll-margin-top: 72px; margin-top: 24px; }
+.muted-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+</style>
+</head>
+<body >
+<div class="sticky-nav">
+  <div class="nav-inner">
+    <div class="pills" id="nav-pills"></div>
+    <div class="controls-row">
+      <button id="btn-log" class="btn active">Log</button>
+      <button id="btn-lin" class="btn">Linear</button>
+      <button id="btn-hist" class="btn active">Keel History</button>
+      <select id="sel-metric" title="Metric">
+        <option value="warm_median_ms">Warm Median (ms)</option>
+        <option value="warm_min_ms">Warm Min (ms)</option>
+        <option value="cold_wall_ms">Cold Wall (ms)</option>
+        <option value="warm_cpu_ms">Warm CPU (ms)</option>
+        <option value="peak_rss_mb">Peak RAM (MB)</option>
+        <option value="bin_kb">Artifact Size (KB)</option>
+      </select>
+      <select id="sel-cat" title="Category">
+        <option value="all">All Categories</option>
+        <option value="keel">Keel Only</option>
+        <option value="native">Native Peers</option>
+        <option value="jvm">JVM</option>
+        <option value="dotnet">CLR / .NET</option>
+        <option value="wasm">WASM / JS</option>
+      </select>
+      <input id="inp-search" type="search" placeholder="Filter target..."/>
+      <button id="btn-theme" class="btn" title="Toggle theme">Light</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section id="overview" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1 class="h1">Keel Wave 4 — Full Benchmark Report (All Languages × 01..11)</h1>
+        <div id="meta-line" class="muted mono" style="font-size:12px;margin-top:6px"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span id="parity-badge" class="badge badge-ok">Parity</span>
+        <span class="badge">keel-benchmarks c94e975</span>
+      </div>
+    </div>
+    <div id="toolchain-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px"></div>
+    <div class="muted" style="font-size:12px;margin-top:10px">Methodology: quiet-host Ryzen 7 7800X3D · <code>--scale full --keel-vm-reps jit</code> · AOT/Native targets <code>1w/3r</code>, HotSpot/CoreCLR/Keel JVM/Keel CLR/Node JS <code>3w/5r</code>, Keel WASM (V8) <code>0w/1r</code> (matching historical Control/W2/W3; includes Liftoff→TurboFan OSR compile time). Dual Heap + Arena rows shown on <code>02</code> for C, Rust, and Rust WASM. Historical Keel Control/W2/W3 baselines loaded from prior same-host JSON runs.</div>
+  </section>
+
+  <div id="kpi-row" class="grid-4 gap-top"></div>
+
+  <div class="grid-2 gap-top">
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h2 class="section-title" style="margin:0">Cross-Workload Geomean Ranking</h2>
+        <select id="sel-gm">
+          <option value="all">All 11 Tests (01..11)</option>
+          <option value="01-07">Core 7 Tests (01..07)</option>
+          <option value="08-11">Extended 4 Tests (08..11)</option>
+        </select>
+      </div>
+      <div id="geomean-chart" style="overflow-x:auto"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Keel 4-Wave Evolution (01–07 Geomean, ms)</h2>
+      <div id="evolution-chart" style="overflow-x:auto"></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Target</th><th>Ctrl</th><th>W2</th><th>W3</th><th>W4</th><th>W3→W4</th><th>Ctrl→W4</th></tr></thead>
+          <tbody id="evolution-table"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="card gap-top">
+    <h2 class="section-title">Wave 4 Bytecode / CIL / IR / I/O Optimization Evidence</h2>
+    <div id="evidence-grid" class="grid-2" style="margin-top:10px"></div>
+  </section>
+
+  <div id="bench-sections"></div>
+</div>
+
+<div id="tooltip" class="tooltip"></div>
+<script>
+const DATA = {"meta":{"timestamp_utc":"2026-12-23T12:06:59.333385+00:00","keel_repo":"D:\\projects\\keel-lang","keel_commit":"400cb6cffc4dea35ffe6e55bd294da62364199c7","keel_short_sha":"400cb6c","keel_dirty":false,"os_version":"Windows-11-10.0.26300-SP0","cpu":"AMD Ryzen 7 7800X3D 8-Core Processor","cpu_count":16,"tool_versions":{"keel":"keel 1.2.0","clang":"clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)","rustc":"rustc 1.90.0 (1159e78c4 2025-09-14)","go":"go version go1.27.5 windows/amd64","node":"v26.15.1","wasmtime":"wasmtime 52.0.0 (78604e5c0 2026-12-21)","java25":"openjdk version \"25.0.5.1\" 2026-11-17 LTS","javac25":"javac 25.0.5.1","dotnet":"11.0.101","graal_java":"openjdk version \"25.0.2\" 2026-01-20","native_image":"native-image 25.0.2 2026-01-20","ocaml":"5.5.2","ghc":"The Glorious Glasgow Haskell Compilation System, version 9.14.2"},"keel_flags":{"Keel Native":"build --release --opt --no-cache -p <proj> -o <exe>","Keel WASM (V8)":"--project <proj> --opt --emit-wasm <wasm>","Keel JVM":"--project <proj> --opt --emit-jvm <jar> (run: java25 -jar <jar>, default JVM flags / no -Xmx)","Keel CLR":"--project <proj> --opt --emit-clr <dll> (run: dotnet <dll>, default CLR flags)"},"warmup_model":"in_process (discarded warmup iterations execute inside the same process before measured iterations)"},"os":"Windows","arch":"AMD64","scale":"full","hist_shas":{"Control":"4edb2f2","Wave 2":"4d59d0a","Wave 3":"1b6189c","Wave 4":"400cb6c"},"keel_targets":["Keel Native","Keel JVM","Keel CLR","Keel WASM (V8)"],"opt_evidence":[{"target":"JVM (JDK 21 / API 34)","inv":"INV-081 \u00b7 PR #34","headline":"08: 308.2ms \u2192 4.24ms \u00b7 04: 13.10ms \u2192 5.71ms \u00b7 09: 43.03ms \u2192 31.50ms \u00b7 10/11 unlocked","items":[["LoopKernel hoist_mux_lbl","u3l lastore 33 \u2192 17 (0 in 12-round loop; 192 redundant stores/blk removed), newarray 1 \u2192 0, remI64 1 \u2192 0"],["JDK 21 LTS & API 34","classfile major 52 \u2192 65, VarHandle LE views, slice Arrays.equals, Files/FileChannel, sealed KVariant"],["Owned local MutList unwrap","06 fannkuch: mutList 27 \u2192 0, klistI64 0 \u2192 27 (escape/alias proof, 64-bit OOB preserved)"],["I64x2/F64x2 SIMD + ForkJoinPool","08 ck: 392 \u2192 205 bytecode lines, simdOp 15 \u2192 0, newarray/anewarray 32 \u2192 2"],["Kotlin-coroutine f<id> + NIO Selector","Direct canCallDirectFast (219/219/232 sites), zero Ctrl allocs, singleton Cont, net_close waiter wakeup"]]},{"target":"CLR (.NET 11 CoreCLR / RyuJIT)","inv":"INV-082 \u00b7 PR #35","headline":"08: 331.9ms \u2192 1.30ms \u00b7 04: 89.78ms \u2192 6.22ms \u00b7 03: 46.23ms \u2192 10.61ms \u00b7 01: 37.65ms \u2192 9.61ms","items":[["Modern Roslyn toolchain","Dropped legacy .NET Framework 4.0 / C# 5; Roslyn csc.dll + QuickJit=false + CommandLineToArgvW rsp_quote"],["aggressiveinlining & safe ldc.r8","01 IL: aggressiveinlining 0 \u2192 108, ldc.r8=7 (-0.0/NaN/Inf excluded), immutable CTBL2_=3, bounded localloc <= 64"],["Owned FastListI64 & ByteBuf","01 bimodal 60.8ms spikes eliminated; ClassData Unsafe.Add/As; ByteBufPushLit/PushI64 Utf8Formatter"],["Vector128 SIMD + Parallel.For","08 ck: 501 \u2192 295 IL lines, SimdOpBoxed 15 \u2192 0, deterministic lowest-index error reporting"],["Coroutine Step_<id> + ValueTask Net","CanCallFast=219, struct QueueItem + Fiber[], RandomAccess file I/O, ArrayPool + ValueTask sockets"]]},{"target":"WASM (Wasm 1.0 MVP / Node V8)","inv":"INV-084 \u00b7 PR #36","headline":"08: 3291ms \u2192 14.02ms \u00b7 02: 1305ms \u2192 159.4ms \u00b7 03: 550.6ms \u2192 289.9ms \u00b7 10/11 unlocked","items":[["Strict Wasm_abi.version = 3","Exact 7 imports / 4 exports, zero simd128, byte-identical runtime/ & playground/ host, allowNet=false default"],["MVP SIMD + worker_threads","Scalarized I64x2/F64x2 + lazy SharedArrayBuffer pool with persistent error/exit deopt handlers"],["Dominator CFG stackifier","Cooper-Harvey-Kennedy dominators + natural-loop RPO: 0 br_tables in 05/06/07/08"],["Flat E|/C|/SB Layer B + WeakRef","Trusted schema_types fail-closed checks; registerLiveEnumHandle guards nested handles across arena compaction"],["Pooled ByteBuilder & libuv Net","Copy <= 256B / ownership transfer > 256B; zero-copy fstatSync+readSync; async node:net TCP"]]},{"target":"Native (LLVM -O3 / Windows IOCP)","inv":"INV-083 \u00b7 PR #37","headline":"06: 44.90ms \u2192 11.92ms \u00b7 02: 70.82ms \u2192 40.54ms \u00b7 07: 20.42ms \u2192 12.77ms \u00b7 10: 235.9ms \u2192 194.6ms","items":[["Inline ticks_needed fast-check","1-byte KeelRtHdr load (offset 16, _Static_asserted) removes 19 external @keel_rt_tick calls in fannkuch"],["Disjoint TBAA + local MutList","!7..!16 metadata + non-rejoining 64-bit OOB exits let LLVM -O3 hoist i64*/len into registers (3.77\u00d7 on 06)"],["fastcc retry + old-gen slab pool","Caller-side 1-shot keel_fast_minor_gc_retry + per-KeelRt <= 256B slab pool (reserved2=0x51AB0001u)"],["KEEL_GC_STRESS 256 KiB default","Fixes 32 MiB \u00d7 50,760 = 1.62 TB memset poison timeout while keeping explicit override & full poison"],["IOCP skip-on-success + direct FS","FILE_SKIP_COMPLETION_PORT_ON_SUCCESS, KeelIocpOp freelist (inline 4 KiB), FILE_FLAG_SEQUENTIAL_SCAN ReadFile"]]}],"benchmarks":[{"id":"01","title":"01_scalar_hash (BLAKE2b 4MiB + 1M scalar)","expected_checksum":"5a608c385b7ae798","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":23.3168,"warm_min_ms":20.9298,"warm_max_ms":23.6161,"warm_runs_ms":[23.6161,20.9298,23.3168],"cold_wall_ms":36.170599996694364,"warm_cpu_ms":93.75,"warm_cpu_pct":38.32854039268183,"peak_rss_mb":6.8203125,"bin_kb":997.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":83.0952,"Wave 2":23.0757,"Wave 3":15.6913,"Wave 4":23.3168}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":25.3566,"warm_min_ms":25.3566,"warm_max_ms":25.3566,"warm_runs_ms":[25.3566],"cold_wall_ms":99.31150000193156,"warm_cpu_ms":109.375,"warm_cpu_pct":115.38798319001735,"peak_rss_mb":74.94921875,"bin_kb":611.6513671875,"warmup":0,"runs":1,"stderr":"","hist":{"Control":110175.1498,"Wave 2":157.6697,"Wave 3":27.8404,"Wave 4":25.3566}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":27.3353,"warm_min_ms":20.0576,"warm_max_ms":46.9623,"warm_runs_ms":[46.9623,20.0576,27.3353],"cold_wall_ms":210.4710999992676,"warm_cpu_ms":484.375,"warm_cpu_pct":151.34240517840578,"peak_rss_mb":61.70703125,"bin_kb":665.9580078125,"warmup":1,"runs":3,"stderr":"","hist":{"Control":10883.0455,"Wave 2":181.2189,"Wave 3":17.0259,"Wave 4":27.3353}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":14.1558,"warm_min_ms":10.6946,"warm_max_ms":14.3104,"warm_runs_ms":[14.3104,14.1558,10.6946],"cold_wall_ms":203.67160000023432,"warm_cpu_ms":250.0,"warm_cpu_pct":100.85549666570168,"peak_rss_mb":50.8671875,"bin_kb":772.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":14028.7658,"Wave 2":293.7993,"Wave 3":37.6549,"Wave 4":14.1558}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":6.8698,"warm_min_ms":6.381,"warm_max_ms":7.5606,"warm_runs_ms":[7.5606,6.8698,6.381],"cold_wall_ms":12.3710999978357,"warm_cpu_ms":31.25,"warm_cpu_pct":26.238587264313022,"peak_rss_mb":4.421875,"bin_kb":151.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":5.9768,"warm_min_ms":5.5932,"warm_max_ms":6.5103,"warm_runs_ms":[5.5932,6.5103,5.9768],"cold_wall_ms":15.246599999954924,"warm_cpu_ms":31.25,"warm_cpu_pct":27.832428298388194,"peak_rss_mb":4.80859375,"bin_kb":168.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":7.3982,"warm_min_ms":7.15,"warm_max_ms":7.5998,"warm_runs_ms":[7.3982,7.5998,7.15],"cold_wall_ms":39.70150000532158,"warm_cpu_ms":0.0,"warm_cpu_pct":0.0,"peak_rss_mb":8.91015625,"bin_kb":433.09375,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":9.5282,"warm_min_ms":8.8985,"warm_max_ms":10.4227,"warm_runs_ms":[8.8985,10.4227,9.5282],"cold_wall_ms":17.37430000503082,"warm_cpu_ms":46.875,"warm_cpu_pct":99.12872459402628,"peak_rss_mb":6.875,"bin_kb":2467.5,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":15.305,"warm_min_ms":13.2321,"warm_max_ms":18.4199,"warm_runs_ms":[18.4199,15.4554,15.305,14.5394,13.2321],"cold_wall_ms":141.9231000036234,"warm_cpu_ms":515.625,"warm_cpu_pct":168.93225640640327,"peak_rss_mb":51.6796875,"bin_kb":5.935546875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":7.7874,"warm_min_ms":7.5894,"warm_max_ms":22.0206,"warm_runs_ms":[22.0206,12.3633,7.5894,7.6934,7.7874],"cold_wall_ms":171.03180000412976,"warm_cpu_ms":578.125,"warm_cpu_pct":202.06502151214792,"peak_rss_mb":147.55859375,"bin_kb":5.935546875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":7.5079,"warm_min_ms":7.421,"warm_max_ms":7.6978,"warm_runs_ms":[7.5079,7.6978,7.421],"cold_wall_ms":18.847100000130013,"warm_cpu_ms":46.875,"warm_cpu_pct":79.79429668591405,"peak_rss_mb":10.30078125,"bin_kb":13144.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":7.7035,"warm_min_ms":7.3564,"warm_max_ms":8.068,"warm_runs_ms":[7.7035,7.6124,7.9157,8.068,7.3564],"cold_wall_ms":51.940099998319056,"warm_cpu_ms":78.125,"warm_cpu_pct":47.514642111538535,"peak_rss_mb":23.921875,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":7.4264,"warm_min_ms":7.3653,"warm_max_ms":8.4081,"warm_runs_ms":[7.4264,8.4081,7.3653],"cold_wall_ms":18.446400004904717,"warm_cpu_ms":46.875,"warm_cpu_pct":73.23875443395555,"peak_rss_mb":10.1953125,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":88.0792,"warm_min_ms":87.0637,"warm_max_ms":102.1848,"warm_runs_ms":[102.1848,88.0792,87.0637],"cold_wall_ms":111.61410000204341,"warm_cpu_ms":390.625,"warm_cpu_pct":78.61652624487475,"peak_rss_mb":12.88671875,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":34.5718,"warm_min_ms":33.765,"warm_max_ms":45.2354,"warm_runs_ms":[45.2354,34.5718,33.765],"cold_wall_ms":52.540199998475146,"warm_cpu_ms":156.25,"warm_cpu_pct":70.67679647963266,"peak_rss_mb":21.87109375,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"5a608c385b7ae798","warm_median_ms":195.9646,"warm_min_ms":191.9924,"warm_max_ms":214.9816,"warm_runs_ms":[200.1584,195.9646,192.8749,214.9816,191.9924],"cold_wall_ms":274.5154000003822,"warm_cpu_ms":1671.875,"warm_cpu_pct":99.19219360773529,"peak_rss_mb":60.88671875,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""}]},{"id":"02","title":"02_gc_trees_barriers (Depth 14 + 120 barrier rounds)","expected_checksum":"83ae29d65168059e","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":41.3401,"warm_min_ms":33.673,"warm_max_ms":46.5989,"warm_runs_ms":[46.5989,41.3401,33.673],"cold_wall_ms":48.73520000546705,"warm_cpu_ms":156.25,"warm_cpu_pct":40.063075305473426,"peak_rss_mb":102.67578125,"bin_kb":945.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":389.0277,"Wave 2":312.1371,"Wave 3":70.822,"Wave 4":41.3401}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":149.2646,"warm_min_ms":149.2646,"warm_max_ms":149.2646,"warm_runs_ms":[149.2646],"cold_wall_ms":218.07339999941178,"warm_cpu_ms":453.125,"warm_cpu_pct":214.80137302360424,"peak_rss_mb":181.44140625,"bin_kb":514.6689453125,"warmup":0,"runs":1,"stderr":"","hist":{"Control":17635.2121,"Wave 2":5273.5432,"Wave 3":1304.8654,"Wave 4":149.2646}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":44.09,"warm_min_ms":42.7347,"warm_max_ms":53.9567,"warm_runs_ms":[42.7347,53.9567,44.09],"cold_wall_ms":147.7009000009275,"warm_cpu_ms":546.875,"warm_cpu_pct":180.9003619824227,"peak_rss_mb":500.32421875,"bin_kb":613.443359375,"warmup":1,"runs":3,"stderr":"","hist":{"Control":878.2374,"Wave 2":86.3284,"Wave 3":27.9599,"Wave 4":44.09}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":51.3515,"warm_min_ms":44.5812,"warm_max_ms":54.6181,"warm_runs_ms":[44.5812,54.6181,51.3515],"cold_wall_ms":214.16550000139978,"warm_cpu_ms":375.0,"warm_cpu_pct":99.8268337176266,"peak_rss_mb":99.6484375,"bin_kb":691.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":2840.8518,"Wave 2":390.8725,"Wave 3":61.6419,"Wave 4":51.3515}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":124.5743,"warm_min_ms":123.8273,"warm_max_ms":129.9444,"warm_runs_ms":[124.5743,123.8273,129.9444],"cold_wall_ms":135.705799999414,"warm_cpu_ms":515.625,"warm_cpu_pct":82.64031664603125,"peak_rss_mb":6.61328125,"bin_kb":154.0,"warmup":1,"runs":3,"stderr":""},{"name":"C (Clang -O3, Arena)","category":"native","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":32.9037,"warm_min_ms":32.8467,"warm_max_ms":33.6362,"warm_runs_ms":[32.8467,32.9037,33.6362],"cold_wall_ms":45.97289999946952,"warm_cpu_ms":125.0,"warm_cpu_pct":47.37770109747244,"peak_rss_mb":6.93359375,"bin_kb":154.0,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":122.8678,"warm_min_ms":119.7038,"warm_max_ms":125.0952,"warm_runs_ms":[125.0952,122.8678,119.7038],"cold_wall_ms":121.1981999949785,"warm_cpu_ms":484.375,"warm_cpu_pct":81.48785938185584,"peak_rss_mb":7.0,"bin_kb":165.0,"warmup":1,"runs":3,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":71.9714,"warm_min_ms":63.2463,"warm_max_ms":84.6711,"warm_runs_ms":[63.2463,84.6711,71.9714],"cold_wall_ms":99.989899994398,"warm_cpu_ms":15.625,"warm_cpu_pct":4.74014739505446,"peak_rss_mb":8.90625,"bin_kb":444.021484375,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3, Arena)","category":"native","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":31.2978,"warm_min_ms":29.139,"warm_max_ms":37.8109,"warm_runs_ms":[29.139,37.8109,31.2978],"cold_wall_ms":35.71190000366187,"warm_cpu_ms":125.0,"warm_cpu_pct":49.16424713083923,"peak_rss_mb":7.05078125,"bin_kb":166.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust WASM (Wasmtime, Arena)","category":"wasm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":29.3352,"warm_min_ms":25.6083,"warm_max_ms":31.3984,"warm_runs_ms":[31.3984,29.3352,25.6083],"cold_wall_ms":58.257899996533524,"warm_cpu_ms":15.625,"warm_cpu_pct":10.35832856056185,"peak_rss_mb":8.90625,"bin_kb":445.17578125,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":55.4038,"warm_min_ms":53.3311,"warm_max_ms":56.8549,"warm_runs_ms":[53.3311,55.4038,56.8549],"cold_wall_ms":63.53559999843128,"warm_cpu_ms":250.0,"warm_cpu_pct":105.03226381146436,"peak_rss_mb":14.73046875,"bin_kb":2470.0,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":20.783,"warm_min_ms":15.0293,"warm_max_ms":28.7359,"warm_runs_ms":[28.7359,15.0293,17.7156,20.783,26.6748],"cold_wall_ms":93.94919999613194,"warm_cpu_ms":515.625,"warm_cpu_pct":188.3755696450792,"peak_rss_mb":546.71875,"bin_kb":2.98828125,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":24.2854,"warm_min_ms":21.3077,"warm_max_ms":31.2093,"warm_runs_ms":[31.0239,24.2854,21.3077,22.9793,31.2093],"cold_wall_ms":121.99179999879561,"warm_cpu_ms":625.0,"warm_cpu_pct":191.54680944452406,"peak_rss_mb":669.33984375,"bin_kb":2.98828125,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":22.1059,"warm_min_ms":20.2792,"warm_max_ms":22.588,"warm_runs_ms":[22.588,20.2792,22.1059],"cold_wall_ms":39.18919999705395,"warm_cpu_ms":93.75,"warm_cpu_pct":73.22456783912516,"peak_rss_mb":95.20703125,"bin_kb":13128.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":48.0662,"warm_min_ms":44.1374,"warm_max_ms":55.9379,"warm_runs_ms":[46.2314,48.0662,55.9379,49.2977,44.1374],"cold_wall_ms":119.58800000138581,"warm_cpu_ms":421.875,"warm_cpu_pct":92.60677959513247,"peak_rss_mb":81.85546875,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":53.3664,"warm_min_ms":52.2604,"warm_max_ms":55.7762,"warm_runs_ms":[53.3664,55.7762,52.2604],"cold_wall_ms":75.11610000074143,"warm_cpu_ms":234.375,"warm_cpu_pct":98.79252873501432,"peak_rss_mb":66.90234375,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":78.4321,"warm_min_ms":72.0138,"warm_max_ms":86.9631,"warm_runs_ms":[86.9631,78.4321,72.0138],"cold_wall_ms":95.13980000338051,"warm_cpu_ms":343.75,"warm_cpu_pct":101.500374849507,"peak_rss_mb":20.51171875,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":48.8457,"warm_min_ms":16.6186,"warm_max_ms":54.1423,"warm_runs_ms":[54.1423,16.6186,48.8457],"cold_wall_ms":68.04639999609208,"warm_cpu_ms":171.875,"warm_cpu_pct":87.47798735824306,"peak_rss_mb":207.5859375,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"83ae29d65168059e","warm_median_ms":184.8015,"warm_min_ms":176.5875,"warm_max_ms":191.1796,"warm_runs_ms":[183.489,184.8015,185.5397,191.1796,176.5875],"cold_wall_ms":280.5649000001722,"warm_cpu_ms":1968.75,"warm_cpu_pct":121.53345684108703,"peak_rss_mb":185.76171875,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""}]},{"id":"03","title":"03_json_ast_utf8 (250 records x 10 + 10k trampoline)","expected_checksum":"999fe9e0680cd451","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":21.1313,"warm_min_ms":20.68,"warm_max_ms":22.4121,"warm_runs_ms":[21.1313,22.4121,20.68],"cold_wall_ms":33.59179999824846,"warm_cpu_ms":93.75,"warm_cpu_pct":24.934299782324274,"peak_rss_mb":43.28515625,"bin_kb":1011.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":81.9963,"Wave 2":60.9751,"Wave 3":22.3079,"Wave 4":21.1313}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":288.5002,"warm_min_ms":288.5002,"warm_max_ms":288.5002,"warm_runs_ms":[288.5002],"cold_wall_ms":364.3843000027118,"warm_cpu_ms":687.5,"warm_cpu_pct":192.95304603622574,"peak_rss_mb":107.48828125,"bin_kb":573.0791015625,"warmup":0,"runs":1,"stderr":"","hist":{"Control":3774.3926,"Wave 2":1169.02,"Wave 3":550.587,"Wave 4":288.5002}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":17.0131,"warm_min_ms":12.356,"warm_max_ms":19.0724,"warm_runs_ms":[19.0724,17.0131,12.356],"cold_wall_ms":165.24270000081742,"warm_cpu_ms":859.375,"warm_cpu_pct":401.0130610683523,"peak_rss_mb":123.8828125,"bin_kb":666.4189453125,"warmup":1,"runs":3,"stderr":"","hist":{"Control":155.5439,"Wave 2":98.6233,"Wave 3":11.8441,"Wave 4":17.0131}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":11.8418,"warm_min_ms":11.2689,"warm_max_ms":13.5652,"warm_runs_ms":[13.5652,11.2689,11.8418],"cold_wall_ms":225.49540000181878,"warm_cpu_ms":250.0,"warm_cpu_pct":95.9973704378871,"peak_rss_mb":90.5703125,"bin_kb":756.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":479.0793,"Wave 2":338.1905,"Wave 3":46.23,"Wave 4":11.8418}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":8.0481,"warm_min_ms":7.9678,"warm_max_ms":8.151,"warm_runs_ms":[7.9678,8.151,8.0481],"cold_wall_ms":20.40060000581434,"warm_cpu_ms":31.25,"warm_cpu_pct":40.95691070958093,"peak_rss_mb":4.87109375,"bin_kb":160.0,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":5.2169,"warm_min_ms":4.9576,"warm_max_ms":5.9499,"warm_runs_ms":[4.9576,5.2169,5.9499],"cold_wall_ms":12.694500001089182,"warm_cpu_ms":15.625,"warm_cpu_pct":11.445092124465855,"peak_rss_mb":4.7265625,"bin_kb":180.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":2.5573,"warm_min_ms":2.5438,"warm_max_ms":2.7579,"warm_runs_ms":[2.7579,2.5573,2.5438],"cold_wall_ms":33.61229999427451,"warm_cpu_ms":15.625,"warm_cpu_pct":32.3102278137817,"peak_rss_mb":8.9140625,"bin_kb":462.5703125,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":4.1873,"warm_min_ms":4.1308,"warm_max_ms":4.6287,"warm_runs_ms":[4.6287,4.1873,4.1308],"cold_wall_ms":12.948600000527222,"warm_cpu_ms":15.625,"warm_cpu_pct":55.540349846907624,"peak_rss_mb":11.97265625,"bin_kb":2482.0,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":7.1737,"warm_min_ms":3.6604,"warm_max_ms":8.3131,"warm_runs_ms":[7.1737,8.0945,8.3131,6.8442,3.6604],"cold_wall_ms":113.4922000055667,"warm_cpu_ms":609.375,"warm_cpu_pct":379.14492901303277,"peak_rss_mb":111.953125,"bin_kb":9.0458984375,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":5.9103,"warm_min_ms":3.8412,"warm_max_ms":7.5931,"warm_runs_ms":[5.9103,7.5931,3.8412,5.7065,6.2197],"cold_wall_ms":129.21540000388632,"warm_cpu_ms":843.75,"warm_cpu_pct":453.61220471866596,"peak_rss_mb":303.83984375,"bin_kb":9.0458984375,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":7.3554,"warm_min_ms":6.8245,"warm_max_ms":7.4291,"warm_runs_ms":[7.4291,7.3554,6.8245],"cold_wall_ms":18.232399997941684,"warm_cpu_ms":46.875,"warm_cpu_pct":80.59427424042592,"peak_rss_mb":57.57421875,"bin_kb":13152.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":10.2398,"warm_min_ms":8.3847,"warm_max_ms":11.1232,"warm_runs_ms":[11.1232,10.6418,10.2398,10.0757,8.3847],"cold_wall_ms":68.24429999687709,"warm_cpu_ms":140.625,"warm_cpu_pct":98.68982026466131,"peak_rss_mb":70.51953125,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":5.3205,"warm_min_ms":4.4968,"warm_max_ms":5.5043,"warm_runs_ms":[5.5043,4.4968,5.3205],"cold_wall_ms":17.11379999323981,"warm_cpu_ms":31.25,"warm_cpu_pct":92.96998185335302,"peak_rss_mb":39.04296875,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":4.9462,"warm_min_ms":4.8717,"warm_max_ms":5.1524,"warm_runs_ms":[4.9462,5.1524,4.8717],"cold_wall_ms":16.293799999402836,"warm_cpu_ms":31.25,"warm_cpu_pct":95.7021320755078,"peak_rss_mb":12.59765625,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":8.8732,"warm_min_ms":7.1188,"warm_max_ms":15.5707,"warm_runs_ms":[15.5707,8.8732,7.1188],"cold_wall_ms":46.046399998886045,"warm_cpu_ms":78.125,"warm_cpu_pct":95.5023146748283,"peak_rss_mb":95.3515625,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"999fe9e0680cd451","warm_median_ms":15.0714,"warm_min_ms":14.1822,"warm_max_ms":19.9346,"warm_runs_ms":[16.0417,15.0714,14.4769,14.1822,19.9346],"cold_wall_ms":62.472099998558406,"warm_cpu_ms":218.75,"warm_cpu_pct":113.8697226229851,"peak_rss_mb":75.87890625,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""}]},{"id":"04","title":"04_async_concurrency (20k msgs + 100 cancel waves)","expected_checksum":"411c1722ca400de8","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":3.5722,"warm_min_ms":3.4753,"warm_max_ms":3.5765,"warm_runs_ms":[3.5722,3.4753,3.5765],"cold_wall_ms":10.3914999999688,"warm_cpu_ms":15.625,"warm_cpu_pct":7.905456307857869,"peak_rss_mb":10.50390625,"bin_kb":939.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":3.6184,"Wave 2":3.697,"Wave 3":3.5598,"Wave 4":3.5722}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":75.2418,"warm_min_ms":75.2418,"warm_max_ms":75.2418,"warm_runs_ms":[75.2418],"cold_wall_ms":134.36430000001565,"warm_cpu_ms":234.375,"warm_cpu_pct":166.0952399909401,"peak_rss_mb":85.86328125,"bin_kb":521.4990234375,"warmup":0,"runs":1,"stderr":"","hist":{"Control":323.6161,"Wave 2":111.0078,"Wave 3":114.25,"Wave 4":75.2418}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":18.4652,"warm_min_ms":7.9821,"warm_max_ms":21.2991,"warm_runs_ms":[21.2991,18.4652,7.9821],"cold_wall_ms":125.29910000012023,"warm_cpu_ms":375.0,"warm_cpu_pct":211.5938774299344,"peak_rss_mb":105.63671875,"bin_kb":615.8857421875,"warmup":1,"runs":3,"stderr":"","hist":{"Control":18.2158,"Wave 2":22.1599,"Wave 3":13.0981,"Wave 4":18.4652}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":8.9783,"warm_min_ms":7.4067,"warm_max_ms":9.5908,"warm_runs_ms":[7.4067,8.9783,9.5908],"cold_wall_ms":238.58710000058636,"warm_cpu_ms":250.0,"warm_cpu_pct":95.06755310343496,"peak_rss_mb":80.98828125,"bin_kb":698.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":66.8291,"Wave 2":103.5061,"Wave 3":89.7778,"Wave 4":8.9783}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":2.2984,"warm_min_ms":2.2635,"warm_max_ms":2.5018,"warm_runs_ms":[2.5018,2.2635,2.2984],"cold_wall_ms":9.289900001022033,"warm_cpu_ms":15.625,"warm_cpu_pct":40.806892645890784,"peak_rss_mb":4.3203125,"bin_kb":152.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":5.0339,"warm_min_ms":4.8275,"warm_max_ms":5.0901,"warm_runs_ms":[5.0901,4.8275,5.0339],"cold_wall_ms":11.63539999834029,"warm_cpu_ms":125.0,"warm_cpu_pct":263.4285328923593,"peak_rss_mb":4.39453125,"bin_kb":188.5,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":2.591,"warm_min_ms":2.078,"warm_max_ms":2.5929,"warm_runs_ms":[2.591,2.078,2.5929],"cold_wall_ms":9.552700001222547,"warm_cpu_ms":31.25,"warm_cpu_pct":167.11944894501238,"peak_rss_mb":7.04296875,"bin_kb":2645.5,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":5.9223,"warm_min_ms":4.5945,"warm_max_ms":6.7614,"warm_runs_ms":[6.7614,5.9223,6.2759,5.1276,4.5945],"cold_wall_ms":90.09879999939585,"warm_cpu_ms":671.875,"warm_cpu_pct":461.2409965899186,"peak_rss_mb":69.6953125,"bin_kb":4.708984375,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":5.3105,"warm_min_ms":5.0664,"warm_max_ms":8.128,"warm_runs_ms":[8.128,5.6682,5.1245,5.0664,5.3105],"cold_wall_ms":118.09870000433875,"warm_cpu_ms":921.875,"warm_cpu_pct":548.3470329597486,"peak_rss_mb":266.359375,"bin_kb":4.708984375,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":3.4121,"warm_min_ms":3.3756,"warm_max_ms":3.7144,"warm_runs_ms":[3.7144,3.4121,3.3756],"cold_wall_ms":15.946200001053512,"warm_cpu_ms":93.75,"warm_cpu_pct":214.62715543750082,"peak_rss_mb":20.9921875,"bin_kb":13232.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":12.6822,"warm_min_ms":12.2741,"warm_max_ms":13.1195,"warm_runs_ms":[13.1195,12.9942,12.2741,12.4247,12.6822],"cold_wall_ms":77.53120000415947,"warm_cpu_ms":609.375,"warm_cpu_pct":378.05585455041097,"peak_rss_mb":39.7265625,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":4.7612,"warm_min_ms":4.6835,"warm_max_ms":5.3769,"warm_runs_ms":[5.3769,4.6835,4.7612],"cold_wall_ms":16.10590000200318,"warm_cpu_ms":46.875,"warm_cpu_pct":145.06635140675428,"peak_rss_mb":11.28125,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":42.774,"warm_min_ms":42.5294,"warm_max_ms":44.1961,"warm_runs_ms":[44.1961,42.5294,42.774],"cold_wall_ms":56.38439999893308,"warm_cpu_ms":656.25,"warm_cpu_pct":353.8292820164029,"peak_rss_mb":11.7890625,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":141.0116,"warm_min_ms":137.5936,"warm_max_ms":141.7705,"warm_runs_ms":[141.0116,137.5936,141.7705],"cold_wall_ms":163.05370000191033,"warm_cpu_ms":1031.25,"warm_cpu_pct":176.58269464009396,"peak_rss_mb":49.3671875,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"411c1722ca400de8","warm_median_ms":14.0215,"warm_min_ms":9.5285,"warm_max_ms":21.9174,"warm_runs_ms":[14.0215,21.9174,16.2894,10.6163,9.5285],"cold_wall_ms":51.030399998126086,"warm_cpu_ms":171.875,"warm_cpu_pct":110.78296078939194,"peak_rss_mb":62.41015625,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"UNSUPPORTED (WASI Preview 1 lacks threads/sockets)","parity_ok":false,"checksum":null,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"warm_runs_ms":[],"cold_wall_ms":null,"warm_cpu_ms":null,"warm_cpu_pct":null,"peak_rss_mb":null,"bin_kb":null,"warmup":0,"runs":0,"stderr":""}]},{"id":"05","title":"05_nbody_f64 (CLBG N-Body Float64, 100k steps)","expected_checksum":"401296e3ff33a77e","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":35.865,"warm_min_ms":35.1628,"warm_max_ms":36.5064,"warm_runs_ms":[35.865,35.1628,36.5064],"cold_wall_ms":46.528499995474704,"warm_cpu_ms":156.25,"warm_cpu_pct":85.51176258707952,"peak_rss_mb":5.1640625,"bin_kb":935.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":381.6604,"Wave 2":77.4442,"Wave 3":37.1282,"Wave 4":35.865}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":87.9023,"warm_min_ms":87.9023,"warm_max_ms":87.9023,"warm_runs_ms":[87.9023],"cold_wall_ms":142.6662000012584,"warm_cpu_ms":203.125,"warm_cpu_pct":137.1208965822723,"peak_rss_mb":79.16796875,"bin_kb":534.7685546875,"warmup":0,"runs":1,"stderr":"","hist":{"Control":44656.726,"Wave 2":274.7973,"Wave 3":105.742,"Wave 4":87.9023}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":36.281,"warm_min_ms":33.7962,"warm_max_ms":36.5052,"warm_runs_ms":[36.281,36.5052,33.7962],"cold_wall_ms":146.24650000041584,"warm_cpu_ms":265.625,"warm_cpu_pct":106.24804503654639,"peak_rss_mb":55.01171875,"bin_kb":620.7294921875,"warmup":1,"runs":3,"stderr":"","hist":{"Control":1491.0316,"Wave 2":77.8848,"Wave 3":36.3831,"Wave 4":36.281}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":34.3241,"warm_min_ms":33.3471,"warm_max_ms":35.76,"warm_runs_ms":[34.3241,35.76,33.3471],"cold_wall_ms":188.7302000031923,"warm_cpu_ms":281.25,"warm_cpu_pct":96.42895714412965,"peak_rss_mb":47.77734375,"bin_kb":710.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":4926.6867,"Wave 2":96.745,"Wave 3":57.221,"Wave 4":34.3241}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":27.6543,"warm_min_ms":26.845,"warm_max_ms":27.937,"warm_runs_ms":[27.937,27.6543,26.845],"cold_wall_ms":34.21050000179093,"warm_cpu_ms":125.0,"warm_cpu_pct":90.84526797566855,"peak_rss_mb":3.88671875,"bin_kb":151.0,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":28.0494,"warm_min_ms":27.2875,"warm_max_ms":31.6157,"warm_runs_ms":[28.0494,31.6157,27.2875],"cold_wall_ms":37.23360000003595,"warm_cpu_ms":125.0,"warm_cpu_pct":90.373945694302,"peak_rss_mb":4.3046875,"bin_kb":165.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":30.1471,"warm_min_ms":29.7122,"warm_max_ms":30.4895,"warm_runs_ms":[29.7122,30.1471,30.4895],"cold_wall_ms":63.56909999885829,"warm_cpu_ms":15.625,"warm_cpu_pct":9.964504044880329,"peak_rss_mb":8.91015625,"bin_kb":432.0712890625,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":31.8847,"warm_min_ms":29.6995,"warm_max_ms":31.9267,"warm_runs_ms":[29.6995,31.9267,31.8847],"cold_wall_ms":38.1619000036153,"warm_cpu_ms":140.625,"warm_cpu_pct":105.75653998818584,"peak_rss_mb":6.0078125,"bin_kb":2464.5,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":30.0063,"warm_min_ms":29.1946,"warm_max_ms":31.0026,"warm_runs_ms":[30.0063,29.1946,29.7018,30.5635,31.0026],"cold_wall_ms":102.36439999425784,"warm_cpu_ms":343.75,"warm_cpu_pct":110.37336217786824,"peak_rss_mb":46.33984375,"bin_kb":3.05078125,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":30.9056,"warm_min_ms":30.2177,"warm_max_ms":34.1917,"warm_runs_ms":[30.9056,30.2177,30.9529,34.1917,30.5516],"cold_wall_ms":127.67320000421023,"warm_cpu_ms":500.0,"warm_cpu_pct":146.5095420183091,"peak_rss_mb":121.21875,"bin_kb":3.05078125,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":32.118,"warm_min_ms":30.5371,"warm_max_ms":32.4789,"warm_runs_ms":[30.5371,32.4789,32.118],"cold_wall_ms":41.38930000044638,"warm_cpu_ms":140.625,"warm_cpu_pct":91.69134590313055,"peak_rss_mb":9.2734375,"bin_kb":13132.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":28.4808,"warm_min_ms":27.9975,"warm_max_ms":31.3803,"warm_runs_ms":[30.2427,28.4808,27.9975,28.2778,31.3803],"cold_wall_ms":131.1232999942149,"warm_cpu_ms":390.625,"warm_cpu_pct":95.83479002311827,"peak_rss_mb":21.9765625,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":28.2725,"warm_min_ms":28.2151,"warm_max_ms":28.9878,"warm_runs_ms":[28.9878,28.2151,28.2725],"cold_wall_ms":43.137900000147056,"warm_cpu_ms":125.0,"warm_cpu_pct":96.9428114998509,"peak_rss_mb":8.51953125,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":31.6589,"warm_min_ms":31.1974,"warm_max_ms":32.0582,"warm_runs_ms":[32.0582,31.6589,31.1974],"cold_wall_ms":46.19819999788888,"warm_cpu_ms":140.625,"warm_cpu_pct":99.8870610276081,"peak_rss_mb":11.078125,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":61.1129,"warm_min_ms":60.5715,"warm_max_ms":61.3163,"warm_runs_ms":[61.3163,61.1129,60.5715],"cold_wall_ms":74.22660000156611,"warm_cpu_ms":250.0,"warm_cpu_pct":97.20874801102254,"peak_rss_mb":10.55859375,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"401296e3ff33a77e","warm_median_ms":32.5334,"warm_min_ms":31.522,"warm_max_ms":43.7059,"warm_runs_ms":[32.5334,31.6992,31.522,43.7059,34.4309],"cold_wall_ms":69.01609999476932,"warm_cpu_ms":312.5,"warm_cpu_pct":98.62125901934388,"peak_rss_mb":58.28125,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""}]},{"id":"06","title":"06_fannkuch_redux (CLBG Fannkuch-Redux, N=9)","expected_checksum":"0000001e000021b5","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":11.3446,"warm_min_ms":11.2645,"warm_max_ms":11.6891,"warm_runs_ms":[11.6891,11.2645,11.3446],"cold_wall_ms":20.69340000161901,"warm_cpu_ms":46.875,"warm_cpu_pct":24.325868556883332,"peak_rss_mb":5.20703125,"bin_kb":919.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":347.6708,"Wave 2":45.1856,"Wave 3":44.9042,"Wave 4":11.3446}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":44.6781,"warm_min_ms":44.6781,"warm_max_ms":44.6781,"warm_runs_ms":[44.6781],"cold_wall_ms":102.0277999996324,"warm_cpu_ms":109.375,"warm_cpu_pct":105.76850549760954,"peak_rss_mb":72.0625,"bin_kb":512.2734375,"warmup":0,"runs":1,"stderr":"","hist":{"Control":27544.3032,"Wave 2":137.4324,"Wave 3":78.3744,"Wave 4":44.6781}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":20.8258,"warm_min_ms":19.167,"warm_max_ms":26.8279,"warm_runs_ms":[26.8279,20.8258,19.167],"cold_wall_ms":154.35319999960484,"warm_cpu_ms":328.125,"warm_cpu_pct":158.88007042383546,"peak_rss_mb":55.1015625,"bin_kb":610.4677734375,"warmup":1,"runs":3,"stderr":"","hist":{"Control":814.8782,"Wave 2":29.6127,"Wave 3":20.8454,"Wave 4":20.8258}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":21.8127,"warm_min_ms":19.9692,"warm_max_ms":24.286,"warm_runs_ms":[19.9692,24.286,21.8127],"cold_wall_ms":167.03830000187736,"warm_cpu_ms":218.75,"warm_cpu_pct":93.38094516474888,"peak_rss_mb":46.32421875,"bin_kb":685.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":3452.2012,"Wave 2":57.9353,"Wave 3":58.0383,"Wave 4":21.8127}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":9.7869,"warm_min_ms":8.7562,"warm_max_ms":9.9919,"warm_runs_ms":[8.7562,9.9919,9.7869],"cold_wall_ms":14.577299996744841,"warm_cpu_ms":46.875,"warm_cpu_pct":37.13077160535319,"peak_rss_mb":3.8984375,"bin_kb":149.0,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":9.5412,"warm_min_ms":7.9639,"warm_max_ms":9.8994,"warm_runs_ms":[7.9639,9.5412,9.8994],"cold_wall_ms":15.217399995890446,"warm_cpu_ms":31.25,"warm_cpu_pct":23.931011298403554,"peak_rss_mb":4.31640625,"bin_kb":172.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":9.0714,"warm_min_ms":9.0421,"warm_max_ms":10.3932,"warm_runs_ms":[9.0714,9.0421,10.3932],"cold_wall_ms":38.798199995653704,"warm_cpu_ms":15.625,"warm_cpu_pct":21.58044846052298,"peak_rss_mb":8.91015625,"bin_kb":434.630859375,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":10.4106,"warm_min_ms":9.3891,"warm_max_ms":10.4453,"warm_runs_ms":[10.4453,10.4106,9.3891],"cold_wall_ms":16.61640000384068,"warm_cpu_ms":46.875,"warm_cpu_pct":93.04028867063104,"peak_rss_mb":5.94140625,"bin_kb":2461.0,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":13.4415,"warm_min_ms":10.0864,"warm_max_ms":16.4746,"warm_runs_ms":[13.4415,16.4746,15.2381,10.0864,10.5414],"cold_wall_ms":84.1701999961515,"warm_cpu_ms":234.375,"warm_cpu_pct":130.84679299113128,"peak_rss_mb":46.359375,"bin_kb":1.6220703125,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":9.908,"warm_min_ms":8.8509,"warm_max_ms":10.2281,"warm_runs_ms":[8.8509,9.8092,10.2281,10.0827,9.908],"cold_wall_ms":108.23240000172518,"warm_cpu_ms":406.25,"warm_cpu_pct":184.9982262933449,"peak_rss_mb":122.48828125,"bin_kb":1.6220703125,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":8.8046,"warm_min_ms":8.704,"warm_max_ms":8.975,"warm_runs_ms":[8.975,8.704,8.8046],"cold_wall_ms":19.093999995675404,"warm_cpu_ms":46.875,"warm_cpu_pct":73.18261227706321,"peak_rss_mb":9.29296875,"bin_kb":13124.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":9.4048,"warm_min_ms":9.0065,"warm_max_ms":10.3434,"warm_runs_ms":[9.4048,9.7082,10.3434,9.1842,9.0065],"cold_wall_ms":50.519899996288586,"warm_cpu_ms":109.375,"warm_cpu_pct":95.81867033925707,"peak_rss_mb":21.58984375,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":7.9523,"warm_min_ms":7.6154,"warm_max_ms":9.4057,"warm_runs_ms":[7.6154,7.9523,9.4057],"cold_wall_ms":21.84570000099484,"warm_cpu_ms":31.25,"warm_cpu_pct":69.74512342398795,"peak_rss_mb":8.51953125,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":10.3765,"warm_min_ms":10.0412,"warm_max_ms":10.66,"warm_runs_ms":[10.66,10.3765,10.0412],"cold_wall_ms":21.601699998427648,"warm_cpu_ms":46.875,"warm_cpu_pct":82.55213333099154,"peak_rss_mb":9.03125,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":26.1116,"warm_min_ms":24.3797,"warm_max_ms":31.2945,"warm_runs_ms":[24.3797,31.2945,26.1116],"cold_wall_ms":38.44519999984186,"warm_cpu_ms":125.0,"warm_cpu_pct":103.1078351231698,"peak_rss_mb":42.59375,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"0000001e000021b5","warm_median_ms":11.1141,"warm_min_ms":10.5477,"warm_max_ms":19.5665,"warm_runs_ms":[19.5665,17.2664,10.5724,11.1141,10.5477],"cold_wall_ms":48.77839999971911,"warm_cpu_ms":140.625,"warm_cpu_pct":97.43438378765536,"peak_rss_mb":56.8359375,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""}]},{"id":"07","title":"07_ds_dijkstra_sort (200k Sieve + 65k MergeSort + 4x2048 Dijkstra)","expected_checksum":"5a2aa0248781b8d7","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":15.2039,"warm_min_ms":14.8186,"warm_max_ms":15.4585,"warm_runs_ms":[14.8186,15.4585,15.2039],"cold_wall_ms":20.619100003386848,"warm_cpu_ms":62.5,"warm_cpu_pct":27.687258899683272,"peak_rss_mb":37.17578125,"bin_kb":961.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":138.0959,"Wave 2":27.3157,"Wave 3":20.4203,"Wave 4":15.2039}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":22.7863,"warm_min_ms":22.7863,"warm_max_ms":22.7863,"warm_runs_ms":[22.7863],"cold_wall_ms":82.5773999968078,"warm_cpu_ms":140.625,"warm_cpu_pct":172.5170124873672,"peak_rss_mb":72.27734375,"bin_kb":553.0263671875,"warmup":0,"runs":1,"stderr":"","hist":{"Control":11303.3904,"Wave 2":429.1545,"Wave 3":33.5118,"Wave 4":22.7863}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":16.3859,"warm_min_ms":14.104,"warm_max_ms":18.0542,"warm_runs_ms":[18.0542,14.104,16.3859],"cold_wall_ms":171.02739999972982,"warm_cpu_ms":437.5,"warm_cpu_pct":171.06709896777025,"peak_rss_mb":88.953125,"bin_kb":638.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":371.0641,"Wave 2":28.4584,"Wave 3":15.5336,"Wave 4":16.3859}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":12.5174,"warm_min_ms":12.4479,"warm_max_ms":13.7862,"warm_runs_ms":[13.7862,12.4479,12.5174],"cold_wall_ms":169.22360000171466,"warm_cpu_ms":187.5,"warm_cpu_pct":88.51604618933919,"peak_rss_mb":52.6796875,"bin_kb":720.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":1908.7173,"Wave 2":57.2275,"Wave 3":36.5556,"Wave 4":12.5174}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":3.7161,"warm_min_ms":3.6958,"warm_max_ms":4.6444,"warm_runs_ms":[4.6444,3.7161,3.6958],"cold_wall_ms":9.608200001821388,"warm_cpu_ms":15.625,"warm_cpu_pct":12.211782396958869,"peak_rss_mb":4.9140625,"bin_kb":152.0,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":4.7052,"warm_min_ms":4.4492,"warm_max_ms":4.7941,"warm_runs_ms":[4.7052,4.4492,4.7941],"cold_wall_ms":11.262600004556589,"warm_cpu_ms":15.625,"warm_cpu_pct":10.624011966629919,"peak_rss_mb":5.17578125,"bin_kb":168.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":5.0021,"warm_min_ms":4.7097,"warm_max_ms":5.0745,"warm_runs_ms":[5.0021,4.7097,5.0745],"cold_wall_ms":40.034199999354314,"warm_cpu_ms":15.625,"warm_cpu_pct":27.36652579168209,"peak_rss_mb":8.90625,"bin_kb":434.998046875,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":4.6616,"warm_min_ms":4.6134,"warm_max_ms":5.1893,"warm_runs_ms":[4.6616,5.1893,4.6134],"cold_wall_ms":12.809200001356658,"warm_cpu_ms":15.625,"warm_cpu_pct":53.03369718395589,"peak_rss_mb":10.625,"bin_kb":2467.0,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":8.5974,"warm_min_ms":7.9417,"warm_max_ms":10.9952,"warm_runs_ms":[10.9952,10.1037,8.1146,7.9417,8.5974],"cold_wall_ms":85.09100000082981,"warm_cpu_ms":312.5,"warm_cpu_pct":199.35771728241883,"peak_rss_mb":62.96875,"bin_kb":3.208984375,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":7.9483,"warm_min_ms":6.4368,"warm_max_ms":14.262,"warm_runs_ms":[14.262,8.8341,7.9483,6.6662,6.4368],"cold_wall_ms":106.25509999954375,"warm_cpu_ms":375.0,"warm_cpu_pct":213.67825752461357,"peak_rss_mb":132.2421875,"bin_kb":3.208984375,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":5.7322,"warm_min_ms":5.0778,"warm_max_ms":7.3005,"warm_runs_ms":[7.3005,5.7322,5.0778],"cold_wall_ms":15.449200000148267,"warm_cpu_ms":31.25,"warm_cpu_pct":56.69469047110475,"peak_rss_mb":14.89453125,"bin_kb":13132.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":8.634,"warm_min_ms":6.5296,"warm_max_ms":8.8429,"warm_runs_ms":[6.6252,6.5296,8.7054,8.634,8.8429],"cold_wall_ms":58.32689999806462,"warm_cpu_ms":93.75,"warm_cpu_pct":87.72964111158976,"peak_rss_mb":27.0078125,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":5.0056,"warm_min_ms":4.7286,"warm_max_ms":5.3614,"warm_runs_ms":[5.3614,5.0056,4.7286],"cold_wall_ms":18.05189999868162,"warm_cpu_ms":31.25,"warm_cpu_pct":101.4409483729084,"peak_rss_mb":12.25,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":37.0414,"warm_min_ms":36.0324,"warm_max_ms":39.9137,"warm_runs_ms":[39.9137,37.0414,36.0324],"cold_wall_ms":59.723799997300375,"warm_cpu_ms":156.25,"warm_cpu_pct":89.7593873960288,"peak_rss_mb":14.85546875,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":6.882,"warm_min_ms":6.5779,"warm_max_ms":7.028,"warm_runs_ms":[6.5779,6.882,7.028],"cold_wall_ms":18.383700000413228,"warm_cpu_ms":46.875,"warm_cpu_pct":117.61709643999197,"peak_rss_mb":19.1953125,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"5a2aa0248781b8d7","warm_median_ms":27.443,"warm_min_ms":21.4096,"warm_max_ms":28.6222,"warm_runs_ms":[21.4096,28.6222,22.1873,27.443,28.3883],"cold_wall_ms":78.04459999897517,"warm_cpu_ms":359.375,"warm_cpu_pct":128.97526438291226,"peak_rss_mb":68.71875,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""}]},{"id":"08","title":"08_cpu_parallel_simd (Multi-Core par.map + 128-bit SIMD, 4096 chunks)","expected_checksum":"552a587ebbf5e3d0","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.5697,"warm_min_ms":0.4557,"warm_max_ms":0.5812,"warm_runs_ms":[0.5812,0.4557,0.5697],"cold_wall_ms":8.769699998083524,"warm_cpu_ms":0.0,"warm_cpu_pct":0.0,"peak_rss_mb":6.375,"bin_kb":927.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":0.4396,"Wave 4":0.5697}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":12.497,"warm_min_ms":12.497,"warm_max_ms":12.497,"warm_runs_ms":[12.497],"cold_wall_ms":92.304999998305,"warm_cpu_ms":187.5,"warm_cpu_pct":188.46020474876235,"peak_rss_mb":119.0703125,"bin_kb":508.080078125,"warmup":0,"runs":1,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":3290.5182,"Wave 4":12.497}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":4.8289,"warm_min_ms":4.7972,"warm_max_ms":5.3746,"warm_runs_ms":[4.7972,5.3746,4.8289],"cold_wall_ms":114.19119999482064,"warm_cpu_ms":375.0,"warm_cpu_pct":298.280947228978,"peak_rss_mb":66.01171875,"bin_kb":605.9462890625,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":308.1882,"Wave 4":4.8289}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":1.2254,"warm_min_ms":1.1668,"warm_max_ms":5.1284,"warm_runs_ms":[5.1284,1.2254,1.1668],"cold_wall_ms":175.7066999998642,"warm_cpu_ms":171.875,"warm_cpu_pct":93.85778286431841,"peak_rss_mb":50.74609375,"bin_kb":684.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":331.8649,"Wave 4":1.2254}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.2362,"warm_min_ms":0.2271,"warm_max_ms":0.2428,"warm_runs_ms":[0.2271,0.2428,0.2362],"cold_wall_ms":7.359700000961311,"warm_cpu_ms":0.0,"warm_cpu_pct":0.0,"peak_rss_mb":4.29296875,"bin_kb":152.0,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.2644,"warm_min_ms":0.2595,"warm_max_ms":0.277,"warm_runs_ms":[0.277,0.2644,0.2595],"cold_wall_ms":6.939599996258039,"warm_cpu_ms":15.625,"warm_cpu_pct":62.33667790845926,"peak_rss_mb":4.88671875,"bin_kb":183.5,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.5115,"warm_min_ms":0.0,"warm_max_ms":0.519,"warm_runs_ms":[0.0,0.5115,0.519],"cold_wall_ms":7.870499997807201,"warm_cpu_ms":15.625,"warm_cpu_pct":136.9412795894042,"peak_rss_mb":6.75390625,"bin_kb":2472.0,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.3121,"warm_min_ms":0.2726,"warm_max_ms":0.352,"warm_runs_ms":[0.2726,0.3491,0.352,0.3121,0.3051],"cold_wall_ms":87.68140000029234,"warm_cpu_ms":187.5,"warm_cpu_pct":218.09629270703135,"peak_rss_mb":48.671875,"bin_kb":3.13671875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.3772,"warm_min_ms":0.3044,"warm_max_ms":0.4187,"warm_runs_ms":[0.3044,0.4187,0.3293,0.3772,0.3822],"cold_wall_ms":97.30030000355328,"warm_cpu_ms":171.875,"warm_cpu_pct":176.10017141447244,"peak_rss_mb":123.76171875,"bin_kb":3.13671875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.2103,"warm_min_ms":0.2045,"warm_max_ms":0.2328,"warm_runs_ms":[0.2328,0.2103,0.2045],"cold_wall_ms":13.0700000008801,"warm_cpu_ms":15.625,"warm_cpu_pct":50.89775495925104,"peak_rss_mb":9.83984375,"bin_kb":13136.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.9444,"warm_min_ms":0.7321,"warm_max_ms":1.013,"warm_runs_ms":[0.9444,0.8815,0.7321,1.013,1.004],"cold_wall_ms":50.367000003461726,"warm_cpu_ms":62.5,"warm_cpu_pct":102.18579503126544,"peak_rss_mb":24.21484375,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.2481,"warm_min_ms":0.2335,"warm_max_ms":0.2763,"warm_runs_ms":[0.2763,0.2481,0.2335],"cold_wall_ms":10.554400003456976,"warm_cpu_ms":15.625,"warm_cpu_pct":125.8284545100157,"peak_rss_mb":9.125,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.8457,"warm_min_ms":0.8448,"warm_max_ms":0.8775,"warm_runs_ms":[0.8775,0.8448,0.8457],"cold_wall_ms":12.759000004734844,"warm_cpu_ms":0.0,"warm_cpu_pct":0.0,"peak_rss_mb":9.39453125,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":0.4642,"warm_min_ms":0.4622,"warm_max_ms":0.5142,"warm_runs_ms":[0.4622,0.4642,0.5142],"cold_wall_ms":18.50659999763593,"warm_cpu_ms":31.25,"warm_cpu_pct":149.9218008390032,"peak_rss_mb":18.58203125,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"552a587ebbf5e3d0","warm_median_ms":79.5268,"warm_min_ms":73.9719,"warm_max_ms":120.0633,"warm_runs_ms":[75.7,120.0633,112.2631,79.5268,73.9719],"cold_wall_ms":112.74499999854015,"warm_cpu_ms":734.375,"warm_cpu_pct":96.5239546989643,"peak_rss_mb":59.09375,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"UNSUPPORTED (WASI Preview 1 lacks threads/sockets)","parity_ok":false,"checksum":null,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"warm_runs_ms":[],"cold_wall_ms":null,"warm_cpu_ms":null,"warm_cpu_pct":null,"peak_rss_mb":null,"bin_kb":null,"warmup":0,"runs":0,"stderr":""}]},{"id":"09","title":"09_concurrent_heavy (Contended MPMC Channel + Mutex + Atomic, 25k/prod)","expected_checksum":"c3da99b5a11c3c1b","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":22.6455,"warm_min_ms":22.327,"warm_max_ms":23.6526,"warm_runs_ms":[22.6455,23.6526,22.327],"cold_wall_ms":37.188499998592306,"warm_cpu_ms":93.75,"warm_cpu_pct":32.123348174038455,"peak_rss_mb":37.14453125,"bin_kb":944.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":23.4606,"Wave 4":22.6455}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":206.5214,"warm_min_ms":206.5214,"warm_max_ms":206.5214,"warm_runs_ms":[206.5214],"cold_wall_ms":274.2484999980661,"warm_cpu_ms":375.0,"warm_cpu_pct":138.95656588323232,"peak_rss_mb":84.453125,"bin_kb":530.0068359375,"warmup":0,"runs":1,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":434.9314,"Wave 4":206.5214}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":28.2624,"warm_min_ms":25.5335,"warm_max_ms":57.9573,"warm_runs_ms":[57.9573,28.2624,25.5335],"cold_wall_ms":155.07369999977527,"warm_cpu_ms":750.0,"warm_cpu_pct":272.0302816813533,"peak_rss_mb":158.23046875,"bin_kb":619.8984375,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":43.0296,"Wave 4":28.2624}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":27.5533,"warm_min_ms":26.3035,"warm_max_ms":28.7835,"warm_runs_ms":[28.7835,26.3035,27.5533],"cold_wall_ms":277.757500000007,"warm_cpu_ms":343.75,"warm_cpu_pct":95.82375676407034,"peak_rss_mb":89.7421875,"bin_kb":705.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":126.9966,"Wave 4":27.5533}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":9.1982,"warm_min_ms":9.1791,"warm_max_ms":9.7587,"warm_runs_ms":[9.1982,9.1791,9.7587],"cold_wall_ms":15.773799997987226,"warm_cpu_ms":265.625,"warm_cpu_pct":397.05910931351065,"peak_rss_mb":4.30078125,"bin_kb":153.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":22.2159,"warm_min_ms":21.6364,"warm_max_ms":22.6418,"warm_runs_ms":[22.2159,21.6364,22.6418],"cold_wall_ms":32.01880000415258,"warm_cpu_ms":750.0,"warm_cpu_pct":635.1981055805059,"peak_rss_mb":4.92578125,"bin_kb":190.0,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":9.0818,"warm_min_ms":8.8326,"warm_max_ms":9.8666,"warm_runs_ms":[9.8666,8.8326,9.0818],"cold_wall_ms":17.048400004568975,"warm_cpu_ms":93.75,"warm_cpu_pct":196.27424378859547,"peak_rss_mb":7.453125,"bin_kb":2476.5,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":5.3643,"warm_min_ms":5.0539,"warm_max_ms":10.1466,"warm_runs_ms":[10.1466,5.3643,5.0539,5.1851,5.5238],"cold_wall_ms":102.30469999805791,"warm_cpu_ms":1046.875,"warm_cpu_pct":663.0974210800355,"peak_rss_mb":70.2265625,"bin_kb":4.1123046875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":6.8942,"warm_min_ms":5.5376,"warm_max_ms":8.0304,"warm_runs_ms":[8.0304,6.8942,5.5376,6.8865,7.5941],"cold_wall_ms":131.38050000270596,"warm_cpu_ms":1203.125,"warm_cpu_pct":641.892612868161,"peak_rss_mb":264.171875,"bin_kb":4.1123046875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":9.5389,"warm_min_ms":9.1772,"warm_max_ms":9.8523,"warm_runs_ms":[9.8523,9.1772,9.5389],"cold_wall_ms":23.42779999889899,"warm_cpu_ms":203.125,"warm_cpu_pct":287.1442768323816,"peak_rss_mb":45.19140625,"bin_kb":13232.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":55.8806,"warm_min_ms":44.0106,"warm_max_ms":63.5036,"warm_runs_ms":[63.5036,45.6947,55.8806,44.0106,62.9119],"cold_wall_ms":130.01770000118995,"warm_cpu_ms":2578.125,"warm_cpu_pct":513.2357847754707,"peak_rss_mb":28.85546875,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":22.4887,"warm_min_ms":20.4718,"warm_max_ms":31.8482,"warm_runs_ms":[22.4887,20.4718,31.8482],"cold_wall_ms":51.76690000371309,"warm_cpu_ms":250.0,"warm_cpu_pct":215.14981741625058,"peak_rss_mb":27.80078125,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":110.4745,"warm_min_ms":108.6444,"warm_max_ms":111.6046,"warm_runs_ms":[110.4745,111.6046,108.6444],"cold_wall_ms":126.4281999974628,"warm_cpu_ms":2125.0,"warm_cpu_pct":467.63719540049,"peak_rss_mb":18.27734375,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":89.4996,"warm_min_ms":83.5299,"warm_max_ms":112.3157,"warm_runs_ms":[89.4996,112.3157,83.5299],"cold_wall_ms":120.93179999646964,"warm_cpu_ms":2765.625,"warm_cpu_pct":685.1886766412333,"peak_rss_mb":496.12109375,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"c3da99b5a11c3c1b","warm_median_ms":34.5822,"warm_min_ms":33.6371,"warm_max_ms":42.6146,"warm_runs_ms":[40.9749,34.5411,33.6371,34.5822,42.6146],"cold_wall_ms":81.89410000341013,"warm_cpu_ms":390.625,"warm_cpu_pct":104.69864747450508,"peak_rss_mb":60.7421875,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"UNSUPPORTED (WASI Preview 1 lacks threads/sockets)","parity_ok":false,"checksum":null,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"warm_runs_ms":[],"cold_wall_ms":null,"warm_cpu_ms":null,"warm_cpu_pct":null,"peak_rss_mb":null,"bin_kb":null,"warmup":0,"runs":0,"stderr":""}]},{"id":"10","title":"10_io_bound_net_fs (16 TCP Conns x 256 Reqs + 128x4KiB FS)","expected_checksum":"38150853ec9246ac","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":180.9968,"warm_min_ms":179.2051,"warm_max_ms":184.6472,"warm_runs_ms":[180.9968,184.6472,179.2051],"cold_wall_ms":177.10490000172285,"warm_cpu_ms":515.625,"warm_cpu_pct":45.289620370197326,"peak_rss_mb":37.78515625,"bin_kb":971.0,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":235.9379,"Wave 4":180.9968}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":495.6544,"warm_min_ms":495.6544,"warm_max_ms":495.6544,"warm_runs_ms":[495.6544],"cold_wall_ms":563.6214000041946,"warm_cpu_ms":828.125,"warm_cpu_pct":146.17813353472914,"peak_rss_mb":116.9453125,"bin_kb":562.9697265625,"warmup":0,"runs":1,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":null,"Wave 4":495.6544}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":266.3615,"warm_min_ms":256.1126,"warm_max_ms":274.4586,"warm_runs_ms":[274.4586,256.1126,266.3615],"cold_wall_ms":545.8501000030083,"warm_cpu_ms":2390.625,"warm_cpu_pct":132.61751541412303,"peak_rss_mb":165.78515625,"bin_kb":639.8505859375,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":null,"Wave 4":266.3615}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":231.839,"warm_min_ms":218.8532,"warm_max_ms":233.8161,"warm_runs_ms":[233.8161,231.839,218.8532],"cold_wall_ms":586.9412000029115,"warm_cpu_ms":2453.125,"warm_cpu_pct":186.06983642373226,"peak_rss_mb":96.21875,"bin_kb":734.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":null,"Wave 4":231.839}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":107.2758,"warm_min_ms":95.9251,"warm_max_ms":143.2648,"warm_runs_ms":[107.2758,95.9251,143.2648],"cold_wall_ms":153.95790000184206,"warm_cpu_ms":1046.875,"warm_cpu_pct":124.08897210416137,"peak_rss_mb":5.72265625,"bin_kb":170.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":149.7398,"warm_min_ms":146.2772,"warm_max_ms":186.102,"warm_runs_ms":[149.7398,146.2772,186.102],"cold_wall_ms":141.9893000056618,"warm_cpu_ms":703.125,"warm_cpu_pct":110.54103597639782,"peak_rss_mb":5.875,"bin_kb":211.5,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":138.1398,"warm_min_ms":136.2255,"warm_max_ms":151.2964,"warm_runs_ms":[151.2964,136.2255,138.1398],"cold_wall_ms":143.72870000079274,"warm_cpu_ms":656.25,"warm_cpu_pct":112.33497029920933,"peak_rss_mb":16.96484375,"bin_kb":3401.0,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":140.5335,"warm_min_ms":139.6476,"warm_max_ms":160.8587,"warm_runs_ms":[140.8047,160.8587,139.6476,140.5335,140.1585],"cold_wall_ms":587.6254999966477,"warm_cpu_ms":4781.25,"warm_cpu_pct":294.9162817102518,"peak_rss_mb":132.91796875,"bin_kb":7.462890625,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":147.7092,"warm_min_ms":136.8915,"warm_max_ms":158.9686,"warm_runs_ms":[147.7092,155.2182,136.8915,158.9686,137.2123],"cold_wall_ms":616.5696000025491,"warm_cpu_ms":5531.25,"warm_cpu_pct":331.09851438628084,"peak_rss_mb":297.6171875,"bin_kb":7.462890625,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":88.7462,"warm_min_ms":80.1414,"warm_max_ms":89.8957,"warm_runs_ms":[89.8957,80.1414,88.7462],"cold_wall_ms":96.57549999974435,"warm_cpu_ms":1578.125,"warm_cpu_pct":426.48315470875076,"peak_rss_mb":60.90625,"bin_kb":13836.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":72.0046,"warm_min_ms":70.7209,"warm_max_ms":76.0985,"warm_runs_ms":[76.0985,72.0046,71.5131,74.7334,70.7209],"cold_wall_ms":146.90629999677185,"warm_cpu_ms":2218.75,"warm_cpu_pct":336.2430703614783,"peak_rss_mb":30.9453125,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":67.2958,"warm_min_ms":66.7946,"warm_max_ms":73.3272,"warm_runs_ms":[67.2958,73.3272,66.7946],"cold_wall_ms":87.8796999968472,"warm_cpu_ms":1109.375,"warm_cpu_pct":375.77411584830287,"peak_rss_mb":18.171875,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":153.1687,"warm_min_ms":145.8423,"warm_max_ms":159.4396,"warm_runs_ms":[145.8423,159.4396,153.1687],"cold_wall_ms":162.24160000274424,"warm_cpu_ms":1093.75,"warm_cpu_pct":184.46895372864884,"peak_rss_mb":15.17578125,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":130.6862,"warm_min_ms":125.1985,"warm_max_ms":301.5461,"warm_runs_ms":[301.5461,130.6862,125.1985],"cold_wall_ms":147.11639999586623,"warm_cpu_ms":968.75,"warm_cpu_pct":134.82515247853496,"peak_rss_mb":86.1171875,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"38150853ec9246ac","warm_median_ms":211.7644,"warm_min_ms":207.8286,"warm_max_ms":233.5275,"warm_runs_ms":[211.7644,233.5275,207.8286,208.8517,215.9708],"cold_wall_ms":308.03390000073705,"warm_cpu_ms":1750.0,"warm_cpu_pct":86.43063267555175,"peak_rss_mb":79.8125,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"UNSUPPORTED (WASI Preview 1 lacks threads/sockets)","parity_ok":false,"checksum":null,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"warm_runs_ms":[],"cold_wall_ms":null,"warm_cpu_ms":null,"warm_cpu_pct":null,"peak_rss_mb":null,"bin_kb":null,"warmup":0,"runs":0,"stderr":""}]},{"id":"11","title":"11_async_heavy (512 Concurrent Tasks: 128 TCP + 384 Timers/Channel)","expected_checksum":"874099979b69d662","rows":[{"name":"Keel Native","category":"keel","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":31.6203,"warm_min_ms":31.1855,"warm_max_ms":43.7465,"warm_runs_ms":[31.1855,31.6203,43.7465],"cold_wall_ms":50.21520000445889,"warm_cpu_ms":140.625,"warm_cpu_pct":72.08126615060476,"peak_rss_mb":27.23828125,"bin_kb":968.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":30.8655,"Wave 4":31.6203}},{"name":"Keel WASM (V8)","category":"wasm","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":173.4305,"warm_min_ms":173.4305,"warm_max_ms":173.4305,"warm_runs_ms":[173.4305],"cold_wall_ms":240.66310000489466,"warm_cpu_ms":406.25,"warm_cpu_pct":170.24127956087722,"peak_rss_mb":109.75,"bin_kb":560.78125,"warmup":0,"runs":1,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":null,"Wave 4":173.4305}},{"name":"Keel JVM","category":"jvm","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":57.651,"warm_min_ms":52.5317,"warm_max_ms":61.9038,"warm_runs_ms":[61.9038,57.651,52.5317],"cold_wall_ms":247.51590000232682,"warm_cpu_ms":1156.25,"warm_cpu_pct":277.6911848263506,"peak_rss_mb":98.58984375,"bin_kb":638.8935546875,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":null,"Wave 4":57.651}},{"name":"Keel CLR","category":"dotnet","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":61.9453,"warm_min_ms":61.5091,"warm_max_ms":67.3837,"warm_runs_ms":[61.5091,67.3837,61.9453],"cold_wall_ms":415.822200004186,"warm_cpu_ms":781.25,"warm_cpu_pct":126.13485038485412,"peak_rss_mb":74.96484375,"bin_kb":732.5,"warmup":1,"runs":3,"stderr":"","hist":{"Control":null,"Wave 2":null,"Wave 3":null,"Wave 4":61.9453}},{"name":"C (Clang -O3)","category":"native","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":24.203,"warm_min_ms":23.1869,"warm_max_ms":27.5191,"warm_runs_ms":[27.5191,24.203,23.1869],"cold_wall_ms":30.905100000381935,"warm_cpu_ms":109.375,"warm_cpu_pct":83.07982119353603,"peak_rss_mb":5.4375,"bin_kb":153.5,"warmup":1,"runs":3,"stderr":""},{"name":"Rust (-O3)","category":"native","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":22.3472,"warm_min_ms":20.3509,"warm_max_ms":24.6647,"warm_runs_ms":[24.6647,20.3509,22.3472],"cold_wall_ms":28.475500002969056,"warm_cpu_ms":93.75,"warm_cpu_pct":73.57661621458396,"peak_rss_mb":5.484375,"bin_kb":186.5,"warmup":1,"runs":3,"stderr":""},{"name":"Go","category":"native","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":8.4678,"warm_min_ms":8.4572,"warm_max_ms":9.1152,"warm_runs_ms":[8.4572,9.1152,8.4678],"cold_wall_ms":20.928099998855032,"warm_cpu_ms":265.625,"warm_cpu_pct":548.6464826532463,"peak_rss_mb":20.12109375,"bin_kb":3390.0,"warmup":1,"runs":3,"stderr":""},{"name":"Java 25 (HotSpot JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":9.6476,"warm_min_ms":7.6714,"warm_max_ms":10.4342,"warm_runs_ms":[10.1015,10.4342,9.6476,7.6714,8.4977],"cold_wall_ms":402.41499999683583,"warm_cpu_ms":1625.0,"warm_cpu_pct":338.72429551292413,"peak_rss_mb":86.45703125,"bin_kb":6.326171875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 (JIT)","category":"jvm","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":11.8814,"warm_min_ms":11.7514,"warm_max_ms":13.0673,"warm_runs_ms":[11.7514,11.8009,13.0673,11.8814,11.924],"cold_wall_ms":426.89119999704417,"warm_cpu_ms":1828.125,"warm_cpu_pct":353.87363509809154,"peak_rss_mb":284.3203125,"bin_kb":6.326171875,"warmup":3,"runs":5,"stderr":""},{"name":"GraalVM 25 Native","category":"jvm","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":15.6821,"warm_min_ms":14.5553,"warm_max_ms":15.921,"warm_runs_ms":[15.6821,14.5553,15.921],"cold_wall_ms":32.29510000528535,"warm_cpu_ms":234.375,"warm_cpu_pct":275.19687951883526,"peak_rss_mb":22.16015625,"bin_kb":13696.0,"warmup":1,"runs":3,"stderr":""},{"name":".NET 11 (JIT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":15.384,"warm_min_ms":14.0862,"warm_max_ms":15.4643,"warm_runs_ms":[15.384,14.0862,15.4496,15.2684,15.4643],"cold_wall_ms":70.3907999995863,"warm_cpu_ms":437.5,"warm_cpu_pct":254.49851576277166,"peak_rss_mb":31.578125,"bin_kb":64.0,"warmup":3,"runs":5,"stderr":""},{"name":".NET 11 (NativeAOT)","category":"dotnet","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":15.4898,"warm_min_ms":13.7359,"warm_max_ms":18.9669,"warm_runs_ms":[13.7359,15.4898,18.9669],"cold_wall_ms":26.28030000050785,"warm_cpu_ms":187.5,"warm_cpu_pct":269.07219601229906,"peak_rss_mb":13.46875,"bin_kb":2457.5,"warmup":1,"runs":3,"stderr":""},{"name":"OCaml 5.5","category":"native","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":57.2535,"warm_min_ms":55.9481,"warm_max_ms":58.2767,"warm_runs_ms":[57.2535,58.2767,55.9481],"cold_wall_ms":73.27929999883054,"warm_cpu_ms":609.375,"warm_cpu_pct":250.81650419067375,"peak_rss_mb":29.75390625,"bin_kb":5336.6396484375,"warmup":1,"runs":3,"stderr":""},{"name":"Haskell (GHC -O2)","category":"native","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":15.5295,"warm_min_ms":15.3186,"warm_max_ms":16.0358,"warm_runs_ms":[16.0358,15.5295,15.3186],"cold_wall_ms":32.34289999818429,"warm_cpu_ms":203.125,"warm_cpu_pct":222.37049964199508,"peak_rss_mb":27.015625,"bin_kb":4007.5,"warmup":1,"runs":3,"stderr":""},{"name":"Node V8 (JS)","category":"wasm","status":"OK","parity_ok":true,"checksum":"874099979b69d662","warm_median_ms":41.5977,"warm_min_ms":39.1946,"warm_max_ms":48.3457,"warm_runs_ms":[43.3652,41.5977,39.1946,48.3457,39.4471],"cold_wall_ms":115.54330000217305,"warm_cpu_ms":437.5,"warm_cpu_pct":102.53975143788256,"peak_rss_mb":76.4453125,"bin_kb":34.7421875,"warmup":3,"runs":5,"stderr":""},{"name":"Rust WASM (Wasmtime)","category":"wasm","status":"UNSUPPORTED (WASI Preview 1 lacks threads/sockets)","parity_ok":false,"checksum":null,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"warm_runs_ms":[],"cold_wall_ms":null,"warm_cpu_ms":null,"warm_cpu_pct":null,"peak_rss_mb":null,"bin_kb":null,"warmup":0,"runs":0,"stderr":""}]}]};
+const IS_ARTIFACT = false;
+
+const state = {
+  scale: "log",
+  metric: "warm_median_ms",
+  cat: "all",
+  showHist: true,
+  geomeanSuite: "all",
+  search: "",
+  sortBy: {},
+};
+
+const METRIC_LABELS = {
+  warm_median_ms: "Warm Median (ms)",
+  warm_min_ms: "Warm Min (ms)",
+  cold_wall_ms: "Cold Wall (ms)",
+  warm_cpu_ms: "Warm CPU (ms)",
+  peak_rss_mb: "Peak RAM (MB)",
+  bin_kb: "Artifact Size (KB)",
+};
+
+const COLOR_MAP_STANDALONE = {
+  "Keel Native": "var(--keel-native)",
+  "Keel JVM": "var(--keel-jvm)",
+  "Keel CLR": "var(--keel-clr)",
+  "Keel WASM (V8)": "var(--keel-wasm)",
+};
+const CAT_COLOR_STANDALONE = {
+  keel: "var(--keel-native)",
+  native: "var(--peer-native)",
+  jvm: "var(--peer-jvm)",
+  dotnet: "var(--peer-dotnet)",
+  wasm: "var(--peer-wasm)",
+};
+const COLOR_MAP_ARTIFACT = {
+  "Keel Native": "var(--chart-1)",
+  "Keel JVM": "var(--chart-2)",
+  "Keel CLR": "var(--chart-3)",
+  "Keel WASM (V8)": "var(--chart-4)",
+};
+const CAT_COLOR_ARTIFACT = {
+  keel: "var(--chart-1)",
+  native: "var(--chart-5)",
+  jvm: "var(--chart-2)",
+  dotnet: "var(--chart-3)",
+  wasm: "var(--chart-6)",
+};
+
+function targetColor(name, cat) {
+  const cm = IS_ARTIFACT ? COLOR_MAP_ARTIFACT : COLOR_MAP_STANDALONE;
+  const cc = IS_ARTIFACT ? CAT_COLOR_ARTIFACT : CAT_COLOR_STANDALONE;
+  return cm[name] || cc[cat] || (IS_ARTIFACT ? "var(--chart-5)" : "var(--accent)");
+}
+function textColor() { return IS_ARTIFACT ? "var(--foreground)" : "var(--fg)"; }
+function mutedColor() { return IS_ARTIFACT ? "var(--muted-foreground)" : "var(--muted)"; }
+function borderColor() { return "var(--border)"; }
+function fmt(v, d = 2) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  if (v >= 1000) return v.toFixed(1);
+  if (v >= 10) return v.toFixed(2);
+  return v.toFixed(Math.max(d, 2));
+}
+function fmtX(ratio) {
+  if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return "—";
+  return ratio.toFixed(ratio >= 10 ? 1 : 2) + "×";
+}
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function geomean(nums) {
+  const pos = nums.filter(x => typeof x === "number" && Number.isFinite(x) && x > 0);
+  if (!pos.length) return null;
+  const s = pos.reduce((a, b) => a + Math.log(b), 0);
+  return Math.exp(s / pos.length);
+}
+
+const tipEl = document.getElementById("tooltip");
+function showTip(ev, html) {
+  tipEl.innerHTML = html;
+  tipEl.style.display = "block";
+  const x = Math.min(window.innerWidth - 360, ev.clientX + 14);
+  const y = Math.min(window.innerHeight - 200, ev.clientY + 14);
+  tipEl.style.left = Math.max(8, x) + "px";
+  tipEl.style.top = Math.max(8, y) + "px";
+}
+function hideTip() { tipEl.style.display = "none"; }
+
+function metricVal(row, key) {
+  const v = row[key];
+  return (typeof v === "number" && Number.isFinite(v) && v >= 0) ? v : null;
+}
+
+function rowVisible(row) {
+  if (state.cat !== "all") {
+    if (state.cat === "keel" && !DATA.keel_targets.includes(row.name)) return false;
+    if (state.cat !== "keel" && row.category !== state.cat) return false;
+  }
+  if (state.search && !row.name.toLowerCase().includes(state.search)) return false;
+  return true;
+}
+
+function svgBarScale(val, maxVal, width) {
+  if (val === null || maxVal <= 0) return 0;
+  if (state.scale === "log") {
+    const lo = Math.max(0.1, Math.min(val, 0.25));
+    const lv = Math.log10(Math.max(val, lo) + 0.05) - Math.log10(0.05);
+    const lm = Math.log10(maxVal + 0.05) - Math.log10(0.05);
+    return lm > 0 ? Math.max(2, (lv / lm) * width) : 2;
+  }
+  return Math.max(2, (val / maxVal) * width);
+}
+
+function svgTicks(maxVal) {
+  if (maxVal <= 0) return [0];
+  if (state.scale === "log") {
+    const cands = [0.2, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 150000];
+    return cands.filter(c => c <= maxVal * 1.05);
+  }
+  const step = maxVal / 4;
+  return [0, step, step * 2, step * 3, maxVal];
+}
+
+function renderKPIs() {
+  const host = document.getElementById("kpi-row");
+  let totalOk = 0, totalExpected = 0, totalMismatch = 0;
+  for (const b of DATA.benchmarks) {
+    for (const r of b.rows) {
+      if (r.status === "OK") { totalOk++; totalExpected++; if (!r.parity_ok) totalMismatch++; }
+      else if (!r.status.startsWith("UNSUPPORTED")) totalExpected++;
+    }
+  }
+  const cards = DATA.keel_targets.map(kt => {
+    const sC = [], s3 = [];
+    let fastestW = 0;
+    for (const b of DATA.benchmarks) {
+      const okRows = b.rows.filter(r => r.status === "OK" && r.warm_median_ms > 0);
+      const minMs = okRows.length ? Math.min(...okRows.map(r => r.warm_median_ms)) : null;
+      const r = b.rows.find(x => x.name === kt && x.status === "OK" && x.warm_median_ms > 0);
+      if (!r) continue;
+      if (minMs !== null && r.warm_median_ms <= minMs * 1.001) fastestW++;
+      if (r.hist?.Control > 0) sC.push(r.hist.Control / r.warm_median_ms);
+      if (r.hist?.["Wave 3"] > 0) s3.push(r.hist["Wave 3"] / r.warm_median_ms);
+    }
+    const gC = geomean(sC), g3 = geomean(s3);
+    const col = targetColor(kt, "keel");
+    return `<div class="card">
+      <div class="kpi-label"><span class="swatch" style="background:${col}"></span>${esc(kt)}</div>
+      <div class="kpi-val">${gC ? fmtX(gC) : "—"} <span class="muted" style="font-size:13px;font-weight:600">vs Ctrl</span></div>
+      <div class="kpi-sub">W3→W4 geomean: <strong style="color:${col}">${g3 ? fmtX(g3) : "—"}</strong> · ${s3.length} tests · #1 wins: ${fastestW}</div>
+    </div>`;
+  });
+  host.innerHTML = cards.join("");
+  document.getElementById("parity-badge").textContent = `${totalOk}/${totalExpected} OK · ${totalMismatch} mismatches`;
+  document.getElementById("parity-badge").className = "badge " + (totalMismatch === 0 ? "badge-ok" : "badge-err");
+}
+
+function renderGeomean() {
+  const scope = state.geomeanSuite;
+  const allowIds = scope === "01-07" ? new Set(["01","02","03","04","05","06","07"])
+                 : scope === "08-11" ? new Set(["08","09","10","11"])
+                 : null;
+  const rel = {};
+  const counts = {};
+  for (const b of DATA.benchmarks) {
+    if (allowIds && !allowIds.has(b.id)) continue;
+    const ok = b.rows.filter(r => r.status === "OK" && r.warm_median_ms > 0);
+    if (!ok.length) continue;
+    const best = Math.min(...ok.map(r => r.warm_median_ms));
+    for (const r of ok) {
+      rel[r.name] = rel[r.name] || { ratios: [], cat: r.category };
+      rel[r.name].ratios.push(r.warm_median_ms / best);
+      counts[r.name] = (counts[r.name] || 0) + 1;
+    }
+  }
+  const items = Object.entries(rel)
+    .map(([name, obj]) => ({ name, cat: obj.cat, gm: geomean(obj.ratios), n: counts[name] }))
+    .filter(x => x.gm !== null)
+    .sort((a, b) => a.gm - b.gm);
+  const maxVal = Math.max(...items.map(x => x.gm), 1);
+  const labelW = 195, barW = 460, padR = 88, rowH = 26, topP = 20;
+  const H = topP + items.length * rowH + 24;
+  const W = labelW + barW + padR;
+  let bars = "";
+  items.forEach((it, idx) => {
+    const y = topP + idx * rowH;
+    const w = svgBarScale(it.gm, maxVal, barW);
+    const col = targetColor(it.name, it.cat);
+    const bold = DATA.keel_targets.includes(it.name) ? 'font-weight="700"' : '';
+    bars += `<g class="bar-g" data-name="${esc(it.name)}" data-gm="${it.gm.toFixed(3)}" data-n="${it.n}">
+      <text x="${labelW - 8}" y="${y + 16}" text-anchor="end" font-size="12" fill="${textColor()}" ${bold}>${esc(it.name)}</text>
+      <rect x="${labelW}" y="${y + 4}" width="${w.toFixed(1)}" height="16" rx="4" fill="${col}" opacity="${DATA.keel_targets.includes(it.name) ? 1 : 0.85}"></rect>
+      <text x="${labelW + w + 6}" y="${y + 16}" font-size="12" fill="${textColor()}" ${bold}>${fmtX(it.gm)} <tspan fill="${mutedColor()}">(${it.n})</tspan></text>
+    </g>`;
+  });
+  const el = document.getElementById("geomean-chart");
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">
+    <text x="${labelW}" y="12" font-size="12" fill="${mutedColor()}">Geomean × Fastest (lower is better · n = workloads completed)</text>
+    ${bars}
+  </svg>`;
+  el.querySelectorAll(".bar-g").forEach(g => {
+    g.addEventListener("mousemove", ev => showTip(ev, `<strong>${esc(g.dataset.name)}</strong><br/>Geomean vs Fastest: <span class="mono">${Number(g.dataset.gm).toFixed(2)}×</span><br/>Workloads: ${g.dataset.n}`));
+    g.addEventListener("mouseleave", hideTip);
+  });
+}
+
+function renderWaveEvolution() {
+  const waves = ["Control", "Wave 2", "Wave 3", "Wave 4"];
+  const common01_07 = ["01","02","03","04","05","06","07"];
+  const series = DATA.keel_targets.map(kt => {
+    const pts = waves.map(wk => {
+      const vals = [];
+      for (const bid of common01_07) {
+        const b = DATA.benchmarks.find(x => x.id === bid);
+        const r = b?.rows.find(x => x.name === kt);
+        const v = r?.hist?.[wk];
+        if (typeof v === "number" && v > 0) vals.push(v);
+      }
+      return { wk, gm: geomean(vals), n: vals.length };
+    });
+    return { kt, pts };
+  });
+  const allVals = series.flatMap(s => s.pts.map(p => p.gm).filter(Boolean));
+  const maxV = Math.max(...allVals, 1);
+  const minV = Math.min(...allVals, 1);
+  const W = 620, H = 290, L = 58, R = 24, T = 26, B = 42;
+  const pw = W - L - R, ph = H - T - B;
+  const logY = v => T + ph - ((Math.log10(v) - Math.log10(minV * 0.7)) / (Math.log10(maxV * 1.25) - Math.log10(minV * 0.7))) * ph;
+  const xAt = i => L + (i / (waves.length - 1)) * pw;
+  let grid = "";
+  [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 10000].filter(v => v >= minV * 0.7 && v <= maxV * 1.25).forEach(v => {
+    const y = logY(v);
+    grid += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${W - R}" y2="${y.toFixed(1)}" stroke="${borderColor()}" stroke-dasharray="3,3"/>
+             <text x="${L - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="${mutedColor()}">${v >= 1000 ? (v/1000)+'s' : v+'ms'}</text>`;
+  });
+  let paths = "";
+  series.forEach(s => {
+    const col = targetColor(s.kt, "keel");
+    const valid = s.pts.map((p, i) => ({ ...p, i })).filter(p => p.gm !== null);
+    if (!valid.length) return;
+    const d = valid.map((p, k) => `${k === 0 ? "M" : "L"}${xAt(p.i).toFixed(1)},${logY(p.gm).toFixed(1)}`).join(" ");
+    paths += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    valid.forEach(p => {
+      const cx = xAt(p.i), cy = logY(p.gm);
+      paths += `<circle class="evo-pt" data-t="${esc(s.kt)}" data-w="${esc(p.wk)}" data-v="${p.gm.toFixed(2)}" data-n="${p.n}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${col}" stroke="${IS_ARTIFACT ? "var(--card)" : "var(--surface)"}" stroke-width="1.5"/>`;
+      if (p.i === 0 || p.i === waves.length - 1) {
+        paths += `<text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="${p.i===0?'start':'end'}" font-size="12" font-weight="600" fill="${col}">${fmt(p.gm, 1)}</text>`;
+      }
+    });
+  });
+  const xLabels = waves.map((w, i) => `<text x="${xAt(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${esc(w)} (${esc(DATA.hist_shas[w] || "")})</text>`).join("");
+  const legend = series.map(s => `<span style="margin-right:12px;font-size:12px"><span class="swatch" style="background:${targetColor(s.kt, "keel")}"></span>${esc(s.kt)}</span>`).join("");
+  const el = document.getElementById("evolution-chart");
+  el.innerHTML = `<div style="margin-bottom:6px">${legend}</div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">
+      ${grid}${paths}${xLabels}
+    </svg>`;
+  el.querySelectorAll(".evo-pt").forEach(c => {
+    c.addEventListener("mousemove", ev => showTip(ev, `<strong>${esc(c.dataset.t)} · ${esc(c.dataset.w)}</strong><br/>01–07 geomean: <span class="mono">${c.dataset.v} ms</span> (${c.dataset.n} tests)`));
+    c.addEventListener("mouseleave", hideTip);
+  });
+  // Wave summary table
+  const tb = document.getElementById("evolution-table");
+  tb.innerHTML = series.map(s => {
+    const [pC, p2, p3, p4] = s.pts.map(p => p.gm);
+    return `<tr class="keel-row">
+      <td><span class="swatch" style="background:${targetColor(s.kt, "keel")}"></span><strong>${esc(s.kt)}</strong></td>
+      <td class="mono">${fmt(pC, 1)}</td>
+      <td class="mono">${fmt(p2, 1)}</td>
+      <td class="mono">${fmt(p3, 1)}</td>
+      <td class="mono"><strong>${fmt(p4, 1)}</strong></td>
+      <td class="mono" style="color:${targetColor(s.kt, "keel")}"><strong>${p3 && p4 ? fmtX(p3/p4) : "—"}</strong></td>
+      <td class="mono" style="color:${targetColor(s.kt, "keel")}"><strong>${pC && p4 ? fmtX(pC/p4) : "—"}</strong></td>
+    </tr>`;
+  }).join("");
+}
+
+function renderEvidence() {
+  document.getElementById("evidence-grid").innerHTML = DATA.opt_evidence.map(ev => `
+    <div class="muted-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong style="font-size:13.5px">${esc(ev.target)}</strong>
+        <span class="badge">${esc(ev.inv)}</span>
+      </div>
+      <div class="mono" style="font-size:12px;margin-top:4px;color:${IS_ARTIFACT ? "var(--primary)" : "var(--accent)"}">${esc(ev.headline)}</div>
+      <ul class="ev-list">${ev.items.map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(v)}</li>`).join("")}</ul>
+    </div>`).join("");
+}
+
+function renderBenchSection(b) {
+  const sec = document.getElementById(`bench-${b.id}`);
+  const mKey = state.metric;
+  const sortCfg = state.sortBy[b.id] || { col: mKey, dir: 1 };
+  const okWarm = b.rows.filter(r => r.status === "OK" && r.warm_median_ms > 0);
+  const fastestWarm = okWarm.length ? Math.min(...okWarm.map(r => r.warm_median_ms)) : null;
+  const rankMap = new Map();
+  [...okWarm].sort((a, z) => a.warm_median_ms - z.warm_median_ms).forEach((r, idx) => rankMap.set(r.name, idx + 1));
+
+  const visible = b.rows.filter(rowVisible);
+  const sorted = [...visible].sort((a, z) => {
+    const get = r => {
+      if (sortCfg.col === "rank") return rankMap.has(r.name) ? rankMap.get(r.name) : Infinity;
+      if (sortCfg.col === "name") return r.name;
+      if (sortCfg.col === "category") return r.category;
+      if (sortCfg.col === "ratio") return (fastestWarm && r.warm_median_ms) ? r.warm_median_ms / fastestWarm : Infinity;
+      if (sortCfg.col === "w3_gain") return (r.hist?.["Wave 3"] && r.warm_median_ms) ? r.hist["Wave 3"] / r.warm_median_ms : -1;
+      if (sortCfg.col === "ctrl_gain") return (r.hist?.Control && r.warm_median_ms) ? r.hist.Control / r.warm_median_ms : -1;
+      const v = metricVal(r, sortCfg.col);
+      return v === null ? Infinity : v;
+    };
+    const av = get(a), zv = get(z);
+    if (typeof av === "string") return sortCfg.dir * av.localeCompare(zv);
+    if (av === zv) return 0;
+    return sortCfg.dir * (av < zv ? -1 : 1);
+  });
+
+  // Main bar chart
+  const chartRows = sorted.filter(r => metricVal(r, mKey) !== null);
+  let maxV = Math.max(...chartRows.map(r => metricVal(r, mKey)), 0.1);
+  if (state.showHist && mKey === "warm_median_ms") {
+    for (const r of chartRows) {
+      if (r.hist) {
+        ["Control", "Wave 2", "Wave 3"].forEach(wk => {
+          if (typeof r.hist[wk] === "number" && r.hist[wk] > maxV) maxV = r.hist[wk];
+        });
+      }
+    }
+  }
+  const labelW = 195, barW = 420, padR = 96, rowH = 33, topP = 28;
+  const H = Math.max(90, topP + chartRows.length * rowH + 26);
+  const W = labelW + barW + padR;
+  let ticks = "";
+  svgTicks(maxV).forEach(t => {
+    const x = labelW + svgBarScale(t, maxV, barW);
+    ticks += `<line x1="${x.toFixed(1)}" y1="${topP - 4}" x2="${x.toFixed(1)}" y2="${H - 22}" stroke="${borderColor()}" stroke-dasharray="2,3"/>
+              <text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${t >= 1000 ? (t/1000)+'k' : Number(t.toFixed(1))}</text>`;
+  });
+  let bars = "";
+  chartRows.forEach((r, i) => {
+    const val = metricVal(r, mKey);
+    const y = topP + i * rowH;
+    const w = svgBarScale(val, maxV, barW);
+    const col = targetColor(r.name, r.category);
+    const isK = DATA.keel_targets.includes(r.name);
+    let histMarks = "";
+    if (state.showHist && mKey === "warm_median_ms" && r.hist) {
+      [["Control", "C"], ["Wave 2", "2"], ["Wave 3", "3"]].forEach(([wk, tag]) => {
+        const hv = r.hist[wk];
+        if (typeof hv === "number" && hv > 0) {
+          const hx = labelW + svgBarScale(hv, maxV, barW);
+          histMarks += `<line x1="${hx.toFixed(1)}" y1="${y + 6}" x2="${hx.toFixed(1)}" y2="${y + 24}" stroke="${mutedColor()}" stroke-width="1.5" stroke-dasharray="2,2"/>
+                        <text x="${hx.toFixed(1)}" y="${y + 4}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${tag}</text>`;
+        }
+      });
+    }
+    const unit = mKey === "peak_rss_mb" ? "MB" : mKey === "bin_kb" ? "KB" : "ms";
+    bars += `<g class="b-bar" data-name="${esc(r.name)}" data-val="${fmt(val)} ${unit}"
+      data-ratio="${fastestWarm && r.warm_median_ms ? fmtX(r.warm_median_ms / fastestWarm) : '—'}"
+      data-minmax="${r.warm_min_ms !== null ? fmt(r.warm_min_ms) + '–' + fmt(r.warm_max_ms) + ' ms' : '—'}"
+      data-cpu="${r.warm_cpu_ms !== null ? fmt(r.warm_cpu_ms,1)+' ms ('+Math.round(r.warm_cpu_pct||0)+'%)' : '—'}"
+      data-ram="${r.peak_rss_mb !== null ? fmt(r.peak_rss_mb,1)+' MB' : '—'}"
+      data-bin="${r.bin_kb !== null ? fmt(r.bin_kb,1)+' KB' : '—'}"
+      data-reps="${r.warmup ?? 0}w/${r.runs ?? 0}r"
+      data-ck="${esc(r.checksum || '—')}">
+      <text x="${labelW - 8}" y="${y + 20}" text-anchor="end" font-size="12" fill="${textColor()}" ${isK ? 'font-weight="700"' : ''}>${esc(r.name)}</text>
+      <rect x="${labelW}" y="${y + 8}" width="${w.toFixed(1)}" height="16" rx="4" fill="${col}" opacity="${isK ? 1 : 0.82}"></rect>
+      ${histMarks}
+      <text x="${labelW + w + 6}" y="${y + 20}" font-size="12" fill="${textColor()}" ${isK ? 'font-weight="700"' : ''}>${fmt(val)} ${unit}</text>
+    </g>`;
+  });
+
+  // Mini Keel 4-wave chart for this benchmark
+  const waves = ["Control", "Wave 2", "Wave 3", "Wave 4"];
+  const mW = 380, mH = 210, mL = 50, mR = 16, mT = 24, mB = 34;
+  const kRows = b.rows.filter(r => DATA.keel_targets.includes(r.name) && r.hist);
+  const kVals = kRows.flatMap(r => waves.map(w => r.hist[w]).filter(v => typeof v === "number" && v > 0));
+  let miniSvg = `<div class="muted" style="font-size:12px;padding:12px">No Keel history rows.</div>`;
+  if (kVals.length) {
+    const kMin = Math.min(...kVals) * 0.7, kMax = Math.max(...kVals) * 1.2;
+    const xAt = i => mL + (i / (waves.length - 1)) * (mW - mL - mR);
+    const yAt = v => mT + (mH - mT - mB) - ((Math.log10(v) - Math.log10(kMin)) / Math.max(0.01, Math.log10(kMax) - Math.log10(kMin))) * (mH - mT - mB);
+    let mGrid = "";
+    [0.2, 0.5, 1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 20000, 100000].filter(v => v >= kMin && v <= kMax).slice(0, 6).forEach(v => {
+      const y = yAt(v);
+      mGrid += `<line x1="${mL}" y1="${y.toFixed(1)}" x2="${mW - mR}" y2="${y.toFixed(1)}" stroke="${borderColor()}" stroke-dasharray="2,3"/>
+                <text x="${mL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="${mutedColor()}">${v >= 1000 ? (v/1000)+'s' : v}</text>`;
+    });
+    let mPaths = "";
+    kRows.forEach(r => {
+      const col = targetColor(r.name, "keel");
+      const pts = waves.map((w, i) => ({ w, i, v: r.hist[w] })).filter(p => typeof p.v === "number" && p.v > 0);
+      if (!pts.length) return;
+      const d = pts.map((p, k) => `${k===0?"M":"L"}${xAt(p.i).toFixed(1)},${yAt(p.v).toFixed(1)}`).join(" ");
+      mPaths += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+      pts.forEach(p => {
+        mPaths += `<circle class="mini-pt" data-t="${esc(r.name)}" data-w="${esc(p.w)}" data-v="${fmt(p.v)} ms" cx="${xAt(p.i).toFixed(1)}" cy="${yAt(p.v).toFixed(1)}" r="3.8" fill="${col}"/>`;
+      });
+    });
+    const mX = waves.map((w, i) => `<text x="${xAt(i).toFixed(1)}" y="${mH - 10}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${w === "Control" ? "Ctrl" : w.replace("Wave ","W")}</text>`).join("");
+    miniSvg = `<svg viewBox="0 0 ${mW} ${mH}" width="100%" style="max-width:${mW}px;display:block">
+      <text x="${mL}" y="14" font-size="12" fill="${mutedColor()}">Keel Wave Trajectory (ms, log)</text>
+      ${mGrid}${mPaths}${mX}
+    </svg>`;
+  }
+
+  // Keel wave table mini-summary
+  const kMiniTbl = kRows.map(r => {
+    const c = r.hist?.Control, w3 = r.hist?.["Wave 3"], w4 = r.warm_median_ms;
+    return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid ${borderColor()}">
+      <span><span class="swatch" style="background:${targetColor(r.name, "keel")}"></span>${esc(r.name.replace("Keel ",""))}</span>
+      <span class="mono">${w4 ? fmt(w4)+'ms' : '—'} · <strong style="color:${targetColor(r.name,"keel")}">${w3 && w4 ? fmtX(w3/w4) : 'NEW'}</strong> vs W3 · ${c && w4 ? fmtX(c/w4) : '—'} vs C</span>
+    </div>`;
+  }).join("");
+
+  // Sortable table rows
+  const cols = [
+    ["rank", "#"],
+    ["name", "Target / Language"],
+    ["category", "Cat"],
+    ["warm_median_ms", "Warm Med (ms)"],
+    ["warm_min_ms", "Warm Min (ms)"],
+    ["warm_max_ms", "Warm Max (ms)"],
+    ["ratio", "× Fastest"],
+    ["w3_gain", "W3→W4"],
+    ["ctrl_gain", "Ctrl→W4"],
+    ["cold_wall_ms", "Cold (ms)"],
+    ["warm_cpu_ms", "CPU (ms / %)"],
+    ["peak_rss_mb", "RAM (MB)"],
+    ["bin_kb", "Size (KB)"],
+    ["status", "Parity"],
+  ];
+  const thead = cols.map(([k, lbl]) => {
+    const arr = sortCfg.col === k ? (sortCfg.dir === 1 ? " ▲" : " ▼") : "";
+    return `<th data-bid="${b.id}" data-col="${k}">${esc(lbl)}${arr}</th>`;
+  }).join("");
+
+  const tbody = sorted.map((r, i) => {
+    const isK = DATA.keel_targets.includes(r.name);
+    const ratio = (fastestWarm && r.warm_median_ms) ? r.warm_median_ms / fastestWarm : null;
+    const w3g = (r.hist?.["Wave 3"] && r.warm_median_ms) ? r.hist["Wave 3"] / r.warm_median_ms : null;
+    const cg = (r.hist?.Control && r.warm_median_ms) ? r.hist.Control / r.warm_median_ms : null;
+    const badge = r.status === "OK" && r.parity_ok
+      ? `<span class="badge badge-ok">OK</span>`
+      : r.status.startsWith("UNSUPPORTED")
+        ? `<span class="badge badge-warn">UNSUP</span>`
+        : `<span class="badge badge-err">${esc(r.status.slice(0, 22))}</span>`;
+    return `<tr class="${isK ? 'keel-row' : ''}">
+      <td class="mono">${rankMap.has(r.name) ? rankMap.get(r.name) : '—'}</td>
+      <td><span class="swatch" style="background:${targetColor(r.name, r.category)}"></span>${isK ? `<strong>${esc(r.name)}</strong>` : esc(r.name)}</td>
+      <td class="muted">${esc(r.category)}</td>
+      <td class="mono"><strong>${fmt(r.warm_median_ms)}</strong></td>
+      <td class="mono">${fmt(r.warm_min_ms)}</td>
+      <td class="mono">${fmt(r.warm_max_ms)}</td>
+      <td class="mono">${fmtX(ratio)}</td>
+      <td class="mono">${w3g ? fmtX(w3g) : '—'}</td>
+      <td class="mono">${cg ? fmtX(cg) : '—'}</td>
+      <td class="mono">${fmt(r.cold_wall_ms, 1)}</td>
+      <td class="mono">${r.warm_cpu_ms !== null ? `${fmt(r.warm_cpu_ms, 0)} (${Math.round(r.warm_cpu_pct||0)}%)` : '—'}</td>
+      <td class="mono">${fmt(r.peak_rss_mb, 1)}</td>
+      <td class="mono">${fmt(r.bin_kb, 1)}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join("");
+
+  sec.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+      <div>
+        <h2 class="section-title"><span class="badge" style="margin-right:8px">${esc(b.id)}</span>${esc(b.title)}</h2>
+        <div class="muted" style="font-size:12px">Expected checksum: <span class="mono">${esc(b.expected_checksum || "—")}</span> · ${okWarm.length} OK targets · Metric: ${esc(METRIC_LABELS[mKey])} (${state.scale.toUpperCase()} scale)</div>
+      </div>
+      ${fastestWarm !== null ? `<div class="badge badge-ok">Fastest: ${esc(okWarm.find(r => r.warm_median_ms === fastestWarm)?.name || "")} · ${fmt(fastestWarm)} ms</div>` : ""}
+    </div>
+    <div class="bench-grid">
+      <div class="muted-box" style="overflow-x:auto">
+        <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">
+          <text x="${labelW}" y="15" font-size="12" fill="${mutedColor()}">${esc(METRIC_LABELS[mKey])} · ${state.scale.toUpperCase()}${state.showHist && mKey === "warm_median_ms" ? " (C/2/3 = Keel Control/W2/W3)" : ""}</text>
+          ${ticks}${bars}
+        </svg>
+      </div>
+      <div class="muted-box">
+        ${miniSvg}
+        <div style="margin-top:8px">${kMiniTbl}</div>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>
+    </div>`;
+
+  sec.querySelectorAll(".b-bar").forEach(g => {
+    g.addEventListener("mousemove", ev => showTip(ev, `<strong>${esc(g.dataset.name)}</strong><br/>${esc(METRIC_LABELS[mKey])}: <span class="mono">${esc(g.dataset.val)}</span><br/>Ratio vs Fastest: <span class="mono">${esc(g.dataset.ratio)}</span><br/>Min–Max: <span class="mono">${esc(g.dataset.minmax)}</span> · Reps: <span class="mono">${esc(g.dataset.reps)}</span><br/>CPU: <span class="mono">${esc(g.dataset.cpu)}</span> · RAM: <span class="mono">${esc(g.dataset.ram)}</span><br/>Artifact: <span class="mono">${esc(g.dataset.bin)}</span> · cksum: <span class="mono">${esc(g.dataset.ck)}</span>`));
+    g.addEventListener("mouseleave", hideTip);
+  });
+  sec.querySelectorAll(".mini-pt").forEach(c => {
+    c.addEventListener("mousemove", ev => showTip(ev, `<strong>${esc(c.dataset.t)} · ${esc(c.dataset.w)}</strong><br/><span class="mono">${esc(c.dataset.v)}</span>`));
+    c.addEventListener("mouseleave", hideTip);
+  });
+  sec.querySelectorAll("th[data-col]").forEach(th => {
+    th.addEventListener("click", () => {
+      const bid = th.dataset.bid, col = th.dataset.col;
+      const prev = state.sortBy[bid] || { col: state.metric, dir: 1 };
+      state.sortBy[bid] = { col, dir: prev.col === col ? -prev.dir : (col === "w3_gain" || col === "ctrl_gain" ? -1 : 1) };
+      renderBenchSection(b);
+    });
+  });
+}
+
+function renderAll() {
+  renderKPIs();
+  renderGeomean();
+  renderWaveEvolution();
+  renderEvidence();
+  DATA.benchmarks.forEach(renderBenchSection);
+}
+
+function init() {
+  // Nav pills
+  const pills = document.getElementById("nav-pills");
+  pills.innerHTML = `<a class="pill" href="#overview">Overview</a>` +
+    DATA.benchmarks.map(b => `<a class="pill" href="#bench-${b.id}">${b.id}</a>`).join("");
+
+  // Bench containers
+  const host = document.getElementById("bench-sections");
+  host.innerHTML = DATA.benchmarks.map(b => `<section id="bench-${b.id}" class="card bench-sec"></section>`).join("");
+
+  // Meta provenance
+  const m = DATA.meta || {};
+  const tv = m.tool_versions || {};
+  document.getElementById("meta-line").textContent =
+    `${DATA.os} ${DATA.arch} · ${m.cpu || ""} (${m.cpu_count || ""} threads) · Keel ${m.keel_short_sha || "wave4"} · scale=${DATA.scale} · ${m.timestamp_utc || ""}`;
+  document.getElementById("toolchain-pills").innerHTML = Object.entries(tv)
+    .map(([k, v]) => `<span class="badge mono">${esc(k)}: ${esc(String(v).slice(0, 42))}</span>`).join(" ");
+
+  // Controls
+  document.getElementById("btn-log").addEventListener("click", () => { state.scale = "log"; syncBtns(); renderAll(); });
+  document.getElementById("btn-lin").addEventListener("click", () => { state.scale = "linear"; syncBtns(); renderAll(); });
+  document.getElementById("btn-hist").addEventListener("click", () => { state.showHist = !state.showHist; syncBtns(); renderAll(); });
+  document.getElementById("sel-metric").addEventListener("change", e => { state.metric = e.target.value; renderAll(); });
+  document.getElementById("sel-cat").addEventListener("change", e => { state.cat = e.target.value; renderAll(); });
+  document.getElementById("sel-gm").addEventListener("change", e => { state.geomeanSuite = e.target.value; renderGeomean(); });
+  document.getElementById("inp-search").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); DATA.benchmarks.forEach(renderBenchSection); });
+
+  const themeBtn = document.getElementById("btn-theme");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      document.documentElement.classList.toggle("light");
+      themeBtn.textContent = document.documentElement.classList.contains("light") ? "Dark" : "Light";
+    });
+  }
+  window.addEventListener("themechange", renderAll);
+
+  function syncBtns() {
+    document.getElementById("btn-log").classList.toggle("active", state.scale === "log");
+    document.getElementById("btn-lin").classList.toggle("active", state.scale === "linear");
+    document.getElementById("btn-hist").classList.toggle("active", state.showHist);
+  }
+  syncBtns();
+  renderAll();
+}
+
+init();
+</script>
+</body>
+</html>
