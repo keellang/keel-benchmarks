@@ -1,12 +1,12 @@
-# Keel v1.2.0 Illustrated Benchmark Report (`keel-benchmarks v1.0.1`)
+# `keel 1.2.1` Wave 5 Illustrated Benchmark Report
 
-Comprehensive 11-workload cross-language performance and footprint report for **Keel v1.2.0** (`keellang/keel @ 400cb6c`, Native ABI v2 + 128-bit portable SIMD + Wave 1–4 4-target optimizations), derived directly from [`wave4_full_benchmark_report.html`](./wave4_full_benchmark_report.html) and [`wave4_full_all_langs.json`](./wave4_full_all_langs.json).
+11-workload cross-language performance and footprint report for **`keel 1.2.1`** (`keellang/keel @ 1d2b1d51ebe36e996457254a0fb7a2f9fa04d516`, `keel_dirty: false`), derived directly from [`wave5_full_all_langs.json`](./wave5_full_all_langs.json) and historical same-host baselines.
 
 - **Verification Status**: **174/174 target rows `OK`**, **0 checksum mismatches** across 11 workloads (`01`–`11`).
-- **Reference Host**: `AMD Ryzen 7 7800X3D 8-Core Processor` (16 logical threads, `Windows-11-10.0.26300-SP0`, quiet-host `--scale full`).
-- **Interactive Views**: [`wave4_illustrated_report.html`](./wave4_illustrated_report.html) (standalone illustrated editorial HTML) · [`wave4_full_benchmark_report.html`](./wave4_full_benchmark_report.html) (sortable/filterable interactive dashboard) · [`dashboard.html`](./dashboard.html) (historical 3-OS archive).
+- **Reference Host**: `AMD Ryzen 7 7800X3D 8-Core Processor` (16 logical threads, `Windows-11-10.0.26300-SP0`, `--scale full`).
+- **Interactive Views**: [`wave5_illustrated_report.html`](./wave5_illustrated_report.html) (standalone illustrated editorial HTML) · [`wave5_full_benchmark_report.html`](./wave5_full_benchmark_report.html) (sortable/filterable interactive dashboard) · **Historical Wave 4 Archive**: [`wave4_illustrated_report.html`](./wave4_illustrated_report.html) · [`wave4_full_benchmark_report.html`](./wave4_full_benchmark_report.html) · [`wave4_full_all_langs.json`](./wave4_full_all_langs.json) · [`dashboard.html`](./dashboard.html) (historical 3-OS archive).
 
-![Keel v1.2.0 4-Target Pipeline](./figures/00_architecture_pipeline.svg)
+![keel 1.2.1 4-Target Pipeline](./figures/00_architecture_pipeline.svg)
 
 ---
 
@@ -14,79 +14,111 @@ Comprehensive 11-workload cross-language performance and footprint report for **
 
 ![Cross-Language Geomean Ranking](./figures/00_geomean_ranking.svg)
 
-Each workload is normalized to the fastest toolchain on that workload (`1.00×` = fastest), then aggregated via geometric mean so short sub-millisecond kernels (`08`) and multi-hundred-millisecond I/O workloads (`10`) carry equal proportional weight.
+Each workload is normalized to the fastest toolchain on that workload (`1.00×` = fastest), then aggregated via geometric mean so sub-millisecond parallel kernels (`08`) and multi-hundred-millisecond I/O workloads (`10`) carry equal proportional weight.
 
 | Rank | Toolchain / Target | Category | All 11 (`× Fastest`) | Core `01–07` | Extended `08–11` | Geomean RAM (MB) | Geomean Artifact (KB) | Completed |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | Rust WASM (Wasmtime) | `wasm` | **1.39×** | 1.39× | — | 8.9 | 440.1 | 6/11 |
-| 2 | GraalVM 25 Native | `jvm` | **1.42×** | 1.41× | 1.44× | 22.9 | 13265.5 | 11/11 |
-| 3 | Go | `native` | **1.55×** | 1.47× | 1.71× | 9.5 | 2633.6 | 11/11 |
-| 4 | .NET 11 (NativeAOT) | `dotnet` | **1.60×** | 1.52× | 1.73× | 15.9 | 2457.5 | 11/11 |
-| 5 | GraalVM 25 (JIT) | `jvm` | **1.60×** | 1.58× | 1.63× | 214.1 | 4.2 | 11/11 |
-| 6 | C (Clang -O3) | `native` | **1.64×** | 1.60× | 1.72× | 4.7 | 154.4 | 11/11 |
-| 7 | Java 25 (HotSpot JIT) | `jvm` | **1.67×** | 1.87× | 1.37× | 82.3 | 4.2 | 11/11 |
-| 8 | Rust (-O3) | `native` | **1.91×** | 1.70× | 2.35× | 5.0 | 179.6 | 11/11 |
-| 9 | .NET 11 (JIT) | `dotnet` | **2.42×** | 2.11× | 3.09× | 32.8 | 64.0 | 11/11 |
-| 10 | **Keel Native** | `keel` | **2.81×** | 2.58× | 3.27× | 18.3 | 956.0 | 11/11 |
-| 11 | **Keel CLR** | `dotnet` | **3.48×** | 2.76× | 5.24× | 67.9 | 716.7 | 11/11 |
-| 12 | Haskell (GHC -O2) | `native` | **4.07×** | 4.53× | 3.38× | 49.1 | 4007.5 | 11/11 |
-| 13 | **Keel JVM** | `jvm` | **4.72×** | 3.60× | 7.56× | 105.8 | 630.2 | 11/11 |
-| 14 | OCaml 5.5 | `native` | **4.89×** | 4.36× | 5.97× | 14.1 | 5336.6 | 11/11 |
-| 15 | Node V8 (JS) | `wasm` | **7.59×** | 5.36× | 13.9× | 71.9 | 34.7 | 11/11 |
-| 16 | **Keel WASM (V8)** | `wasm` | **14.1×** | 10.3× | 24.2× | 96.4 | 543.1 | 11/11 |
+| 1 | Go | `native` | **1.40×** | 1.39× | 1.42× | 10.5 | 2633.6 | 11/11 |
+| 2 | GraalVM 25 Native | `jvm` | **1.44×** | 1.53× | 1.31× | 23.6 | 13265.5 | 11/11 |
+| 3 | Rust WASM (Wasmtime) | `wasm` | **1.45×** | 1.45× | — | 10.3 | 440.1 | 6/11 |
+| 4 | Java 25 (HotSpot JIT) | `jvm` | **1.47×** | 1.48× | 1.44× | 83.5 | 4.2 | 11/11 |
+| 5 | GraalVM 25 (JIT) | `jvm` | **1.49×** | 1.46× | 1.55× | 219.8 | 4.2 | 11/11 |
+| 6 | .NET 11 (NativeAOT) | `dotnet` | **1.51×** | 1.52× | 1.50× | 16.4 | 2457.5 | 11/11 |
+| 7 | C (Clang -O3) | `native` | **1.54×** | 1.55× | 1.52× | 5.1 | 154.4 | 11/11 |
+| 8 | Rust (-O3) | `native` | **1.72×** | 1.63× | 1.89× | 5.4 | 179.6 | 11/11 |
+| 9 | **Keel Native** | `keel` | **1.95×** | 1.79× | 2.28× | 18.1 | 938.9 | 11/11 |
+| 10 | .NET 11 (JIT) | `dotnet` | **2.17×** | 1.98× | 2.53× | 33.3 | 64.0 | 11/11 |
+| 11 | **Keel CLR** | `dotnet` | **2.83×** | 2.20× | 4.39× | 67.3 | 708.1 | 11/11 |
+| 12 | Haskell (GHC -O2) | `native` | **3.70×** | 4.31× | 2.83× | 49.8 | 4007.5 | 11/11 |
+| 13 | **Keel JVM** | `jvm` | **3.97×** | 3.25× | 5.65× | 103.0 | 628.1 | 11/11 |
+| 14 | OCaml 5.5 | `native` | **4.74×** | 4.37× | 5.46× | 14.5 | 5336.6 | 11/11 |
+| 15 | Node V8 (JS) | `wasm` | **6.66×** | 4.69× | 12.3× | 135.7 | 34.7 | 11/11 |
+| 16 | **Keel WASM (V8)** | `wasm` | **10.9×** | 7.78× | 19.9× | 159.2 | 530.2 | 11/11 |
 
-### Key Cross-Language Findings
+### Key Cross-Language Comparisons
 
-- **Keel Native (`2.81×` geomean across all 11 workloads; `2.58×` on `01–07`)** outperforms **Haskell GHC 9.14** (`4.07×`), **OCaml 5.5** (`4.89×`), and **Node V8 JS** (`7.59×`), while maintaining a 100% safe generational GC (`0` major GCs across all 11 tests) and a ~956 KB self-contained binary.
-- **Keel CLR (`3.48×` overall; `2.76×` on `01–07`)** and **Keel JVM (`4.72×` overall; `3.60×` on `01–07`)** compile the exact same verified Keel SSA IR to `.NET 11` CIL and `JDK 21` classfiles (major 65), surpassing native-compiled **Haskell GHC** (`4.53×`) and **OCaml 5.5** (`4.36×`) on the `01–07` core suite.
-- **Full 11/11 Workload Coverage on All 4 Keel Targets**: Unlike `Rust WASM (Wasmtime)` (limited to `6/11` workloads because WASI Preview 1 lacks multi-core shared-memory threads and async TCP sockets), `Keel WASM (V8)` completes all `11/11` workloads using `Wasm_abi` v3 + `worker_threads` + `node:net` (note: Keel WASM runs `0w/1r` including V8 Liftoff→TurboFan OSR compile time).
+- **Keel Native**: `1.265×` `C (Clang -O3)` across all 11 workloads (`1.95×` vs fastest overall; `1.79×` on `01–07`), ahead of **`.NET 11 (JIT)`** (`2.17×`), **Haskell GHC** (`3.70×`), **OCaml 5.5** (`4.74×`), and **Node V8** (`6.66×`). Geomean binary size: `938.9 KB` (`10/11` zero-GC-pause workloads, `0` major GCs).
+- **Keel CLR**: `1.306×` `.NET 11 (JIT)` (`2.83×` vs fastest overall; `2.20×` on `01–07`), ahead of **Haskell GHC** (`3.70×`) and **OCaml 5.5** (`4.74×`).
+- **Keel JVM**: `2.703×` `Java 25 (HotSpot JIT)` (`3.97×` vs fastest overall; `3.25×` on `01–07`), ahead of **OCaml 5.5** (`4.74×`) and **Node V8** (`6.66×`).
+- **Keel WASM (V8)**: `1.642×` `Node V8 (JS)` (`10.9×` vs fastest overall), completing `11/11` workloads (whereas `Rust WASM (Wasmtime)` completes `6/11` because WASI Preview 1 lacks shared-memory threads and async TCP sockets). Note: Keel WASM runs `0w/1r` including V8 Liftoff→TurboFan OSR compile time.
 
 ---
 
-## 2. Four-Wave Optimization Trajectory (`Control` → `Wave 4`)
+## 2. 5-Wave Optimization Trajectory (`Control` → `Wave 5`)
 
-![Keel 4-Wave Evolution](./figures/00_wave_evolution.svg)
+![Keel 5-Wave Evolution](./figures/00_wave_evolution.svg)
 
-| Keel Target | Control (`4edb2f2`) | Wave 2 (`4d59d0a`) | Wave 3 (`1b6189c`) | Wave 4 (`400cb6c`) | Wave 3 → Wave 4 (All) | Control → Wave 4 (`01–07`) | Workloads `OK` |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Keel Native** | 108.39 ms | 39.69 ms | 22.59 ms | **17.23 ms** | **1.19×** (11 tests) | **6.29×** | 11/11 |
-| **Keel JVM** | 532.93 ms | 58.13 ms | 18.93 ms | **24.07 ms** | **1.38×** (9 tests) | **22.1×** | 11/11 |
-| **Keel CLR** | 1,702.3 ms | 144.09 ms | 52.97 ms | **18.44 ms** | **5.02×** (9 tests) | **92.3×** | 11/11 |
-| **Keel WASM (V8)** | 11,859.5 ms | 403.74 ms | 130.21 ms | **68.87 ms** | **3.31×** (9 tests) | **172.2×** | 11/11 |
+| Keel Target | Control (`4edb2f2`) | Wave 2 (`4d59d0a`) | Wave 3 (`1b6189c`) | Wave 4 (`400cb6c`) | Wave 5 (`1d2b1d5`) | W4 → W5 (All 11) | vs Ref Peer | Ctrl → W5 (`01–07`) | Workloads `OK` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Keel Native** | 108.39 ms | 39.69 ms | 22.59 ms | 17.23 ms | **13.55 ms** | **1.212×** (11 tests) | `1.265×` C (Clang -O3) | **8.00×** | 11/11 |
+| **Keel JVM** | 532.93 ms | 58.13 ms | 18.93 ms | 24.07 ms | **24.64 ms** | **0.999×** (11 tests) | `2.703×` Java 25 (HotSpot JIT) | **21.6×** | 11/11 |
+| **Keel CLR** | 1,702.3 ms | 144.09 ms | 52.97 ms | 18.44 ms | **16.72 ms** | **1.036×** (11 tests) | `1.306×` .NET 11 (JIT) | **101.8×** | 11/11 |
+| **Keel WASM (V8)** | 11,859.5 ms | 403.74 ms | 130.21 ms | 68.87 ms | **59.06 ms** | **1.081×** (11 tests) | `1.642×` Node V8 (JS) | **200.8×** | 11/11 |
 
-### Wave 4 Architectural Evidence (`INV-081` .. `INV-084`)
+### Per-Workload `W4` → `W5` Delta Matrix (Wins & Regressions)
 
-#### JVM (JDK 21 / API 34) — `INV-081 · PR #34`
-- **Headline shifts**: `08: 308.2ms → 4.24ms · 04: 13.10ms → 5.71ms · 09: 43.03ms → 31.50ms · 10/11 unlocked`
-- **LoopKernel hoist_mux_lbl**: u3l lastore 33 → 17 (0 in 12-round loop; 192 redundant stores/blk removed), newarray 1 → 0, remI64 1 → 0
-- **JDK 21 LTS & API 34**: classfile major 52 → 65, VarHandle LE views, slice Arrays.equals, Files/FileChannel, sealed KVariant
-- **Owned local MutList unwrap**: 06 fannkuch: mutList 27 → 0, klistI64 0 → 27 (escape/alias proof, 64-bit OOB preserved)
-- **I64x2/F64x2 SIMD + ForkJoinPool**: 08 ck: 392 → 205 bytecode lines, simdOp 15 → 0, newarray/anewarray 32 → 2
-- **Kotlin-coroutine f<id> + NIO Selector**: Direct canCallDirectFast (219/219/232 sites), zero Ctrl allocs, singleton Cont, net_close waiter wakeup
+Values show `W4 → W5 ms (W4/W5)`. Ratios `> 1.000×` are faster in Wave 5; ratios `< 1.000×` are slower (regressions reported directly alongside wins).
 
-#### CLR (.NET 11 CoreCLR / RyuJIT) — `INV-082 · PR #35`
-- **Headline shifts**: `08: 331.9ms → 1.30ms · 04: 89.78ms → 6.22ms · 03: 46.23ms → 10.61ms · 01: 37.65ms → 9.61ms`
-- **Modern Roslyn toolchain**: Dropped legacy .NET Framework 4.0 / C# 5; Roslyn csc.dll + QuickJit=false + CommandLineToArgvW rsp_quote
-- **aggressiveinlining & safe ldc.r8**: 01 IL: aggressiveinlining 0 → 108, ldc.r8=7 (-0.0/NaN/Inf excluded), immutable CTBL2_=3, bounded localloc <= 64
-- **Owned FastListI64 & ByteBuf**: 01 bimodal 60.8ms spikes eliminated; ClassData Unsafe.Add/As; ByteBufPushLit/PushI64 Utf8Formatter
-- **Vector128 SIMD + Parallel.For**: 08 ck: 501 → 295 IL lines, SimdOpBoxed 15 → 0, deterministic lowest-index error reporting
-- **Coroutine Step_<id> + ValueTask Net**: CanCallFast=219, struct QueueItem + Fiber[], RandomAccess file I/O, ArrayPool + ValueTask sockets
+| Workload | Keel Native | Keel JVM | Keel CLR | Keel WASM (V8) |
+| :---: | ---: | ---: | ---: | ---: |
+| `01` | `23.32 → 7.79` (**2.992×**) | `27.34 → 20.64` (**1.324×**) | `14.16 → 9.55` (**1.482×**) | `25.36 → 25.62` (**0.990×**) |
+| `02` | `41.34 → 39.28` (**1.053×**) | `44.09 → 41.71` (**1.057×**) | `51.35 → 56.73` (**0.905×**) | `149.26 → 130.93` (**1.140×**) |
+| `03` | `21.13 → 20.58` (**1.027×**) | `17.01 → 19.18` (**0.887×**) | `11.84 → 11.51` (**1.029×**) | `288.50 → 301.82` (**0.956×**) |
+| `04` | `3.57 → 2.83` (**1.262×**) | `18.47 → 21.04` (**0.877×**) | `8.98 → 7.34` (**1.223×**) | `75.24 → 73.72` (**1.021×**) |
+| `05` | `35.87 → 35.06` (**1.023×**) | `36.28 → 39.82` (**0.911×**) | `34.32 → 35.71` (**0.961×**) | `87.90 → 35.84` (**2.453×**) |
+| `06` | `11.34 → 10.92` (**1.039×**) | `20.83 → 17.74` (**1.174×**) | `21.81 → 21.37` (**1.021×**) | `44.68 → 35.94` (**1.243×**) |
+| `07` | `15.20 → 12.27` (**1.239×**) | `16.39 → 22.44` (**0.730×**) | `12.52 → 10.46` (**1.197×**) | `22.79 → 26.08` (**0.874×**) |
+| `08` | `0.57 → 0.31` (**1.824×**) | `4.83 → 4.00` (**1.208×**) | `1.23 → 1.35` (**0.909×**) | `12.50 → 13.23` (**0.944×**) |
+| `09` | `22.65 → 24.32` (**0.931×**) | `28.26 → 25.30` (**1.117×**) | `27.55 → 31.29` (**0.881×**) | `206.52 → 232.08` (**0.890×**) |
+| `10` | `181.00 → 175.06` (**1.034×**) | `266.36 → 297.00` (**0.897×**) | `231.84 → 233.12` (**0.994×**) | `495.65 → 486.90` (**1.018×**) |
+| `11` | `31.62 → 35.91` (**0.881×**) | `57.65 → 59.89` (**0.963×**) | `61.95 → 66.58` (**0.930×**) | `173.43 → 184.03` (**0.942×**) |
 
-#### WASM (Wasm 1.0 MVP / Node V8) — `INV-084 · PR #36`
-- **Headline shifts**: `08: 3291ms → 14.02ms · 02: 1305ms → 159.4ms · 03: 550.6ms → 289.9ms · 10/11 unlocked`
-- **Strict Wasm_abi.version = 3**: Exact 7 imports / 4 exports, zero simd128, byte-identical runtime/ & playground/ host, allowNet=false default
-- **MVP SIMD + worker_threads**: Scalarized I64x2/F64x2 + lazy SharedArrayBuffer pool with persistent error/exit deopt handlers
-- **Dominator CFG stackifier**: Cooper-Harvey-Kennedy dominators + natural-loop RPO: 0 br_tables in 05/06/07/08
-- **Flat E|/C|/SB Layer B + WeakRef**: Trusted schema_types fail-closed checks; registerLiveEnumHandle guards nested handles across arena compaction
-- **Pooled ByteBuilder & libuv Net**: Copy <= 256B / ownership transfer > 256B; zero-copy fstatSync+readSync; async node:net TCP
+### Reference Peer Baseline Drift (`W4` vs `W5` Session)
 
-#### Native (LLVM -O3 / Windows IOCP) — `INV-083 · PR #37`
-- **Headline shifts**: `06: 44.90ms → 11.92ms · 02: 70.82ms → 40.54ms · 07: 20.42ms → 12.77ms · 10: 235.9ms → 194.6ms`
-- **Inline ticks_needed fast-check**: 1-byte KeelRtHdr load (offset 16, _Static_asserted) removes 19 external @keel_rt_tick calls in fannkuch
-- **Disjoint TBAA + local MutList**: !7..!16 metadata + non-rejoining 64-bit OOB exits let LLVM -O3 hoist i64*/len into registers (3.77× on 06)
-- **fastcc retry + old-gen slab pool**: Caller-side 1-shot keel_fast_minor_gc_retry + per-KeelRt <= 256B slab pool (reserved2=0x51AB0001u)
-- **KEEL_GC_STRESS 256 KiB default**: Fixes 32 MiB × 50,760 = 1.62 TB memset poison timeout while keeping explicit override & full poison
-- **IOCP skip-on-success + direct FS**: FILE_SKIP_COMPLETION_PORT_ON_SUCCESS, KeelIocpOp freelist (inline 4 KiB), FILE_FLAG_SEQUENTIAL_SCAN ReadFile
+Unchanged peer toolchains also shifted between the Wave 4 and Wave 5 measurement runs (especially on contended concurrency `09` and I/O `10`/`11`). Include this drift when interpreting small regressions:
+
+| Peer Toolchain | `W4/W5` Geomean (All 11) | `09` | `10` | `11` |
+| :--- | ---: | ---: | ---: | ---: |
+| C (Clang -O3) | `0.896×` | `0.969×` | `0.731×` | `0.926×` |
+| Go | `0.933×` | `0.956×` | `0.963×` | `0.807×` |
+| Java 25 (HotSpot JIT) | `0.955×` | `0.710×` | `0.762×` | `0.584×` |
+| .NET 11 (JIT) | `0.941×` | `0.992×` | `0.787×` | `0.992×` |
+| Node V8 (JS) | `0.958×` | `0.806×` | `0.910×` | `0.861×` |
+
+### Wave 5 Optimization Evidence (`INV-087`, `keellang/keel 8652a39..f5f64c2` + `1d2b1d5`)
+
+#### Shared SSA IR (All 4 Backends) — `INV-087 · PR #46 / #49 / #50`
+- **Headline**: `Single-IR Wave 5 passes feeding Native, CLR, WASM, and JVM (keellang/keel 8652a39..f5f64c2 + 1d2b1d5)`
+- **/ Mut local opt (ir_opt_mut.keel)**: Local optimization over mutable bindings and cell updates before backend lowering
+- **Safe dominator LICM (ir_licm.keel)**: Hoists loop-invariant pure computations guarded by dominator safety proofs
+- **Canonical IV & ranges (ir_ranges.keel)**: Canonical induction-variable wrapping_add lowering and InBoundsHint propagation
+- **Inductive SMT (ir_smt_induct.keel)**: Inductive solver proofs eliminate provably redundant loop bounds and overflow checks
+- **Scoped inlining & SROA (ir_inline.keel, ir_sroa.keel)**: Scoped closure/helper inlining + scalar cell promotion with cross-target guard (1d2b1d5, PR #50); Tuple/Option/List get/pop SROA
+
+#### Native (LLVM -O3 / keel-obj-v15) — `INV-087 · PR #48 / #50`
+- **Headline**: `01: 23.32→7.79 ms (2.99×) · 08: 0.57→0.31 ms (1.82×) · 04: 3.57→2.83 ms · 07: 15.20→12.27 ms`
+- **Const tables & switch-to-select**: llvm_const_tbl.keel const tables, dense switch-to-select, and immortal string constants
+- **Fastcc & cold attributes**: Preflight / Mut fastcc, cold panic/deopt attrs, push_int_str, and alwaysinline_ir_limit = 90
+- **Runtime freelists & QPC timer**: Wait-token/node freelists and QPC/hires timer path (note: 09 and 11 regressed vs W4; see delta table)
+- **par_map guards & scalar worker**: Empty-nursery par_map guard and par_map scalar worker under keel-obj-v15
+
+#### CLR (.NET 11 CoreCLR / RyuJIT) — `INV-087 · PR #47`
+- **Headline**: `01: 14.16→9.55 ms (1.48×) · 04: 8.98→7.34 ms (1.22×) · 07: 12.52→10.46 ms (1.20×)`
+- **Cross-call FastListI64**: clr_w5_opt.keel preserves FastListI64 across helper boundaries without re-boxing
+- **Dominator BCE & overflow proofs**: Removes proven-safe array bounds and checked-arithmetic guards inside hot loops
+- **Enum tag switch & async I/O**: Direct enum tag switch lowering and zero-ContinueWith async I/O in KeelClrRt.cs (02/08/09/11 slower vs W4)
+
+#### WASM (Wasm 1.0 MVP / Node V8) — `INV-087 · PR #45`
+- **Headline**: `05: 87.90→35.84 ms (2.45×) · 06: 44.68→35.94 ms (1.24×) · 02: 149.26→130.93 ms (1.14×)`
+- **Loop outlining & diamond select**: wasm_w5_opt.keel outlines hot loops for V8 TurboFan and emits branchless pure diamond selects
+- **UTF-8/String Layer B**: Tighter Layer B UTF-8/String handling across runtime and keel_wasm_host.mjs
+- **Specialized array loops**: Removes generic dispatch inside typed array loops (03/07/08/09/11 regressed vs W4)
+
+#### JVM (JDK 21 / HotSpot 25) — `INV-087 · PR #44`
+- **Headline**: `01: 27.34→20.64 ms (1.32×) · 06: 20.83→17.74 ms (1.17×) · 08: 4.83→4.00 ms · 09: 28.26→25.30 ms`
+- **Const table flattening & inline mux**: jvm_w5_opt.keel flattens constant lookup tables and inlines loop mux patterns
+- **Hoisted primitive lists**: Keeps primitive list backing storage hoisted out of tight loops
+- **parMapI64/F64 & timer heap**: Specialized primitive parallel maps and timer heap in KeelRt.java (07: 16.39→22.44 ms, 10: 266.36→297.00 ms)
 
 ---
 
@@ -98,17 +130,17 @@ Each workload is normalized to the fastest toolchain on that workload (`1.00×` 
 
 | Workload | Warm Med (ms) | Cold Wall (ms) | Peak RSS (MB) | Binary (KB) | Minor GCs | Major GCs | Young Allocs | Young (MB) | Promoted Objs | Peak Old (MB) | Write Barriers | GC Pause (ms) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `01_scalar_hash` | **23.32** | 36.17 | 6.8 | 997.5 | 0 | 0 | 87 | 2.00 | 0 | 0.00 | 10 | **0.00** |
-| `02_gc_trees_barriers` | **41.34** | 48.74 | 102.7 | 945.5 | 9 | 0 | 3,953,362 | 296.57 | 314,785 | 23.85 | 4,098 | **13.20** |
-| `03_json_ast_utf8` | **21.13** | 33.59 | 43.3 | 1011.0 | 1 | 0 | 555,833 | 36.63 | 15,007 | 1.26 | 11 | **0.70** |
-| `04_async_concurrency` | **3.57** | 10.39 | 10.5 | 939.0 | 0 | 0 | 22,984 | 1.39 | 0 | 0.04 | 210 | **0.00** |
-| `05_nbody_f64` | **35.87** | 46.53 | 5.2 | 935.5 | 0 | 0 | 47 | 0.00 | 0 | 0.00 | 4 | **0.00** |
-| `06_fannkuch_redux` | **11.34** | 20.69 | 5.2 | 919.5 | 0 | 0 | 49 | 0.00 | 0 | 0.00 | 1 | **0.00** |
-| `07_ds_dijkstra_sort` | **15.20** | 20.62 | 37.2 | 961.0 | 0 | 0 | 38,924 | 8.97 | 0 | 0.00 | 3 | **0.00** |
-| `08_cpu_parallel_simd` | **0.57** | 8.77 | 6.4 | 927.5 | 7 | 0 | 5,271,605 | 241.50 | 94 | 0.10 | 2 | **0.05** |
-| `09_concurrent_heavy` | **22.65** | 37.19 | 37.1 | 944.5 | 0 | 0 | 153,120 | 8.64 | 0 | 0.07 | 510 | **0.00** |
-| `10_io_bound_net_fs` | **181.00** | 177.10 | 37.8 | 971.0 | 0 | 0 | 135,409 | 10.14 | 0 | 0.01 | 34 | **0.00** |
-| `11_async_heavy` | **31.62** | 50.22 | 27.2 | 968.5 | 0 | 0 | 22,506 | 5.07 | 0 | 0.10 | 643 | **0.00** |
+| `01_scalar_hash` | **7.79** | 17.68 | 6.8 | 1008.0 | 0 | 0 | 80 | 2.00 | 0 | 0.00 | 10 | **0.00** |
+| `02_gc_trees_barriers` | **39.28** | 58.32 | 103.8 | 924.5 | 9 | 0 | 3,885,770 | 293.60 | 316,687 | 23.99 | 4,038 | **16.31** |
+| `03_json_ast_utf8` | **20.58** | 34.39 | 40.7 | 984.5 | 0 | 0 | 451,554 | 30.75 | 0 | 0.00 | 1 | **0.00** |
+| `04_async_concurrency` | **2.83** | 11.64 | 10.5 | 921.0 | 0 | 0 | 22,856 | 1.39 | 0 | 0.04 | 210 | **0.00** |
+| `05_nbody_f64` | **35.06** | 46.30 | 5.3 | 918.5 | 0 | 0 | 40 | 0.00 | 0 | 0.00 | 4 | **0.00** |
+| `06_fannkuch_redux` | **10.92** | 21.42 | 5.3 | 901.5 | 0 | 0 | 42 | 0.00 | 0 | 0.00 | 1 | **0.00** |
+| `07_ds_dijkstra_sort` | **12.27** | 21.22 | 37.1 | 942.0 | 0 | 0 | 25,992 | 8.18 | 0 | 0.00 | 3 | **0.00** |
+| `08_cpu_parallel_simd` | **0.31** | 9.72 | 5.7 | 905.5 | 0 | 0 | 46 | 0.13 | 0 | 0.00 | 1 | **0.00** |
+| `09_concurrent_heavy` | **24.32** | 28.89 | 37.2 | 927.5 | 0 | 0 | 153,113 | 8.64 | 0 | 0.07 | 510 | **0.00** |
+| `10_io_bound_net_fs` | **175.06** | 204.56 | 37.8 | 951.0 | 0 | 0 | 134,613 | 10.11 | 0 | 0.01 | 34 | **0.00** |
+| `11_async_heavy` | **35.91** | 46.09 | 27.2 | 949.0 | 0 | 0 | 22,370 | 5.07 | 0 | 0.10 | 643 | **0.00** |
 
 ---
 
@@ -119,106 +151,106 @@ Each workload is normalized to the fastest toolchain on that workload (`1.00×` 
 ![01_scalar_hash](./figures/01_scalar_hash.svg)
 
 - **Workload Profile**: Measures 64-bit bitwise rotation (`rotr64`), unaligned little-endian loads, and unboxed array indexing over a 4 MiB buffer plus a 1M-iteration scalar mixing loop. Expected output checksum: `5a608c385b7ae798`.
-- **Wave 4 Analysis**: Keel CLR reaches top-tier managed speed via `aggressiveinlining` + owned `FastListI64` (`INV-082`), while Keel Native, WASM (Layer B native i64), and JVM cluster tightly at 23–27 ms ahead of Haskell GHC (34.57 ms) and OCaml 5.5 (88.08 ms) with zero GC collections.
+- **Wave 5 Analysis**: Biggest Wave 5 speedup: Keel Native drops 23.32→7.79 ms (2.99×) (rank #2, behind C at 7.36 ms and ahead of Rust at 8.03 ms). Keel CLR improves 14.16→9.55 ms (1.48×) (ahead of .NET 11 NativeAOT at 9.78 ms), and Keel JVM improves 27.34→20.64 ms (1.32×). Keel WASM is flat at 25.36→25.62 ms (0.99×).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | Rust (-O3) | `native` | **5.98** | 5.59–6.51 | 1.00× | — | — | 15.25 | 31 (28%) | 4.8 | 168.5 | `OK` |
-| 2 | C (Clang -O3) | `native` | **6.87** | 6.38–7.56 | 1.15× | — | — | 12.37 | 31 (26%) | 4.4 | 151.5 | `OK` |
-| 3 | Rust WASM (Wasmtime) | `wasm` | **7.40** | 7.15–7.60 | 1.24× | — | — | 39.70 | 0 (0%) | 8.9 | 433.1 | `OK` |
-| 4 | .NET 11 (NativeAOT) | `dotnet` | **7.43** | 7.37–8.41 | 1.24× | — | — | 18.45 | 47 (73%) | 10.2 | 2457.5 | `OK` |
-| 5 | GraalVM 25 Native | `jvm` | **7.51** | 7.42–7.70 | 1.26× | — | — | 18.85 | 47 (80%) | 10.3 | 13144.0 | `OK` |
-| 6 | .NET 11 (JIT) | `dotnet` | **7.70** | 7.36–8.07 | 1.29× | — | — | 51.94 | 78 (48%) | 23.9 | 64.0 | `OK` |
-| 7 | GraalVM 25 (JIT) | `jvm` | **7.79** | 7.59–22.02 | 1.30× | — | — | 171.03 | 578 (202%) | 147.6 | 5.9 | `OK` |
-| 8 | Go | `native` | **9.53** | 8.90–10.42 | 1.59× | — | — | 17.37 | 47 (99%) | 6.9 | 2467.5 | `OK` |
-| 9 | **Keel CLR** | `dotnet` | **14.16** | 10.69–14.31 | 2.37× | 2.66× | 991.0× | 203.67 | 250 (101%) | 50.9 | 772.5 | `OK` |
-| 10 | Java 25 (HotSpot JIT) | `jvm` | **15.30** | 13.23–18.42 | 2.56× | — | — | 141.92 | 516 (169%) | 51.7 | 5.9 | `OK` |
-| 11 | **Keel Native** | `keel` | **23.32** | 20.93–23.62 | 3.90× | 0.67× | 3.56× | 36.17 | 94 (38%) | 6.8 | 997.5 | `OK` |
-| 12 | **Keel WASM (V8)** | `wasm` | **25.36** | 25.36–25.36 | 4.24× | 1.10× | 4345.0× | 99.31 | 109 (115%) | 74.9 | 611.7 | `OK` |
-| 13 | **Keel JVM** | `jvm` | **27.34** | 20.06–46.96 | 4.57× | 0.62× | 398.1× | 210.47 | 484 (151%) | 61.7 | 666.0 | `OK` |
-| 14 | Haskell (GHC -O2) | `native` | **34.57** | 33.77–45.24 | 5.78× | — | — | 52.54 | 156 (71%) | 21.9 | 4007.5 | `OK` |
-| 15 | OCaml 5.5 | `native` | **88.08** | 87.06–102.18 | 14.7× | — | — | 111.61 | 391 (79%) | 12.9 | 5336.6 | `OK` |
-| 16 | Node V8 (JS) | `wasm` | **195.96** | 191.99–214.98 | 32.8× | — | — | 274.52 | 1672 (99%) | 60.9 | 34.7 | `OK` |
+| 1 | C (Clang -O3) | `native` | **7.36** | 7.03–7.72 | 1.00× | — | — | 16.21 | 31 (24%) | 5.0 | 151.5 | `OK` |
+| 2 | **Keel Native** | `keel` | **7.79** | 7.45–7.84 | 1.06× | 2.99× | 10.7× | 17.68 | 31 (15%) | 6.8 | 1008.0 | `OK` |
+| 3 | Rust (-O3) | `native` | **8.03** | 7.47–8.65 | 1.09× | — | — | 16.16 | 47 (35%) | 5.4 | 168.5 | `OK` |
+| 4 | **Keel CLR** | `dotnet` | **9.55** | 9.37–12.02 | 1.30× | 1.48× | 1469.2× | 235.31 | 250 (100%) | 49.6 | 764.0 | `OK` |
+| 5 | .NET 11 (NativeAOT) | `dotnet` | **9.78** | 9.60–11.15 | 1.33× | — | — | 25.64 | 47 (59%) | 10.1 | 2457.5 | `OK` |
+| 6 | .NET 11 (JIT) | `dotnet` | **10.32** | 9.54–11.25 | 1.40× | — | — | 70.03 | 125 (61%) | 24.2 | 64.0 | `OK` |
+| 7 | GraalVM 25 Native | `jvm` | **10.34** | 10.10–10.64 | 1.40× | — | — | 27.04 | 62 (81%) | 10.9 | 13144.0 | `OK` |
+| 8 | GraalVM 25 (JIT) | `jvm` | **10.36** | 9.07–10.78 | 1.41× | — | — | 176.78 | 469 (173%) | 146.9 | 5.9 | `OK` |
+| 9 | Rust WASM (Wasmtime) | `wasm` | **10.53** | 10.11–10.56 | 1.43× | — | — | 50.74 | 31 (35%) | 10.3 | 433.1 | `OK` |
+| 10 | Go | `native` | **11.01** | 10.54–12.01 | 1.50× | — | — | 21.27 | 78 (94%) | 7.5 | 2467.5 | `OK` |
+| 11 | Java 25 (HotSpot JIT) | `jvm` | **11.25** | 9.18–19.86 | 1.53× | — | — | 151.54 | 484 (166%) | 52.1 | 5.9 | `OK` |
+| 12 | **Keel JVM** | `jvm` | **20.64** | 17.73–22.33 | 2.80× | 1.32× | 527.2× | 210.14 | 422 (168%) | 63.2 | 662.4 | `OK` |
+| 13 | **Keel WASM (V8)** | `wasm` | **25.62** | 25.62–25.62 | 3.48× | 0.99× | 4300.5× | 102.11 | 203 (190%) | 135.5 | 600.2 | `OK` |
+| 14 | Haskell (GHC -O2) | `native` | **40.09** | 32.97–40.95 | 5.44× | — | — | 53.95 | 156 (69%) | 22.4 | 4007.5 | `OK` |
+| 15 | OCaml 5.5 | `native` | **121.88** | 118.63–126.13 | 16.6× | — | — | 116.50 | 484 (75%) | 13.4 | 5336.6 | `OK` |
+| 16 | Node V8 (JS) | `wasm` | **202.19** | 197.03–211.04 | 27.5× | — | — | 276.84 | 1703 (99%) | 122.8 | 34.7 | `OK` |
 
 ### `02` — GC Trees & Write Barriers — Depth 14 + 120 Mutation Rounds
 
 ![02_gc_trees_barriers](./figures/02_gc_trees_barriers.svg)
 
 - **Workload Profile**: Stresses generational nursery allocation, survival promotion into old-gen, and remembered-set card/write-barrier overhead across depth-14 binary trees and 120 in-place mutation rounds. C, Rust, and Rust WASM are reported in both idiomatic per-node heap (`malloc`/`Box`) and manual bump-arena modes. Expected output checksum: `83ae29d65168059e`.
-- **Wave 4 Analysis**: Keel Native's ABI v2 inline bump-pointer nursery + `<= 256B` old-gen slab pool (`INV-066`/`INV-083`) finishes in 41.34 ms — 3.0× faster than per-node heap Rust (122.87 ms) and C (124.57 ms), and within 1.32× of manual unsafe bump-arena Rust (31.30 ms). Wave 4 flat `E|/C|` handles cut Keel WASM time by 8.74× vs Wave 3.
+- **Wave 5 Analysis**: Keel Native improves 41.34→39.28 ms (1.05×) (3.38× faster than heap C at 132.76 ms, 3.17× faster than heap Rust at 124.40 ms, and 1.30× of manual bump-arena Rust at 30.27 ms). Keel WASM improves 149.26→130.93 ms (1.14×) and Keel JVM improves 44.09→41.71 ms (1.06×); Keel CLR regresses 51.35→56.73 ms (0.91×).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | Java 25 (HotSpot JIT) | `jvm` | **20.78** | 15.03–28.74 | 1.00× | — | — | 93.95 | 516 (188%) | 546.7 | 3.0 | `OK` |
-| 2 | GraalVM 25 Native | `jvm` | **22.11** | 20.28–22.59 | 1.06× | — | — | 39.19 | 94 (73%) | 95.2 | 13128.0 | `OK` |
-| 3 | GraalVM 25 (JIT) | `jvm` | **24.29** | 21.31–31.21 | 1.17× | — | — | 121.99 | 625 (192%) | 669.3 | 3.0 | `OK` |
-| 4 | Rust WASM (Wasmtime, Arena) | `wasm` | **29.34** | 25.61–31.40 | 1.41× | — | — | 58.26 | 16 (10%) | 8.9 | 445.2 | `OK` |
-| 5 | Rust (-O3, Arena) | `native` | **31.30** | 29.14–37.81 | 1.51× | — | — | 35.71 | 125 (49%) | 7.1 | 166.5 | `OK` |
-| 6 | C (Clang -O3, Arena) | `native` | **32.90** | 32.85–33.64 | 1.58× | — | — | 45.97 | 125 (47%) | 6.9 | 154.0 | `OK` |
-| 7 | **Keel Native** | `keel` | **41.34** | 33.67–46.60 | 1.99× | 1.71× | 9.41× | 48.74 | 156 (40%) | 102.7 | 945.5 | `OK` |
-| 8 | **Keel JVM** | `jvm` | **44.09** | 42.73–53.96 | 2.12× | 0.63× | 19.9× | 147.70 | 547 (181%) | 500.3 | 613.4 | `OK` |
-| 9 | .NET 11 (JIT) | `dotnet` | **48.07** | 44.14–55.94 | 2.31× | — | — | 119.59 | 422 (93%) | 81.9 | 64.0 | `OK` |
-| 10 | Haskell (GHC -O2) | `native` | **48.85** | 16.62–54.14 | 2.35× | — | — | 68.05 | 172 (87%) | 207.6 | 4007.5 | `OK` |
-| 11 | **Keel CLR** | `dotnet` | **51.35** | 44.58–54.62 | 2.47× | 1.20× | 55.3× | 214.17 | 375 (100%) | 99.6 | 691.0 | `OK` |
-| 12 | .NET 11 (NativeAOT) | `dotnet` | **53.37** | 52.26–55.78 | 2.57× | — | — | 75.12 | 234 (99%) | 66.9 | 2457.5 | `OK` |
-| 13 | Go | `native` | **55.40** | 53.33–56.85 | 2.67× | — | — | 63.54 | 250 (105%) | 14.7 | 2470.0 | `OK` |
-| 14 | Rust WASM (Wasmtime) | `wasm` | **71.97** | 63.25–84.67 | 3.46× | — | — | 99.99 | 16 (5%) | 8.9 | 444.0 | `OK` |
-| 15 | OCaml 5.5 | `native` | **78.43** | 72.01–86.96 | 3.77× | — | — | 95.14 | 344 (102%) | 20.5 | 5336.6 | `OK` |
-| 16 | Rust (-O3) | `native` | **122.87** | 119.70–125.10 | 5.91× | — | — | 121.20 | 484 (81%) | 7.0 | 165.0 | `OK` |
-| 17 | C (Clang -O3) | `native` | **124.57** | 123.83–129.94 | 5.99× | — | — | 135.71 | 516 (83%) | 6.6 | 154.0 | `OK` |
-| 18 | **Keel WASM (V8)** | `wasm` | **149.26** | 149.26–149.26 | 7.18× | 8.74× | 118.1× | 218.07 | 453 (215%) | 181.4 | 514.7 | `OK` |
-| 19 | Node V8 (JS) | `wasm` | **184.80** | 176.59–191.18 | 8.89× | — | — | 280.56 | 1969 (122%) | 185.8 | 34.7 | `OK` |
+| 1 | GraalVM 25 (JIT) | `jvm` | **21.33** | 19.46–38.16 | 1.00× | — | — | 141.78 | 719 (209%) | 669.4 | 3.0 | `OK` |
+| 2 | Java 25 (HotSpot JIT) | `jvm` | **22.05** | 18.15–28.57 | 1.03× | — | — | 109.09 | 469 (160%) | 547.1 | 3.0 | `OK` |
+| 3 | GraalVM 25 Native | `jvm` | **27.98** | 27.62–31.59 | 1.31× | — | — | 50.36 | 156 (96%) | 95.7 | 13128.0 | `OK` |
+| 4 | Rust WASM (Wasmtime, Arena) | `wasm` | **28.68** | 28.37–30.36 | 1.34× | — | — | 65.64 | 16 (10%) | 10.3 | 445.2 | `OK` |
+| 5 | Rust (-O3, Arena) | `native` | **30.27** | 29.98–36.12 | 1.42× | — | — | 38.72 | 125 (48%) | 7.6 | 166.5 | `OK` |
+| 6 | C (Clang -O3, Arena) | `native` | **37.79** | 33.21–41.04 | 1.77× | — | — | 41.33 | 141 (49%) | 7.5 | 154.0 | `OK` |
+| 7 | .NET 11 (JIT) | `dotnet` | **38.07** | 36.04–42.89 | 1.78× | — | — | 119.05 | 438 (99%) | 82.8 | 64.0 | `OK` |
+| 8 | **Keel Native** | `keel` | **39.28** | 30.13–40.82 | 1.84× | 1.05× | 9.90× | 58.32 | 172 (42%) | 103.8 | 924.5 | `OK` |
+| 9 | **Keel JVM** | `jvm` | **41.71** | 37.90–45.39 | 1.96× | 1.06× | 21.1× | 161.63 | 422 (143%) | 495.9 | 611.1 | `OK` |
+| 10 | .NET 11 (NativeAOT) | `dotnet` | **48.02** | 47.12–48.78 | 2.25× | — | — | 64.00 | 203 (94%) | 67.2 | 2457.5 | `OK` |
+| 11 | Haskell (GHC -O2) | `native` | **48.87** | 15.90–49.33 | 2.29× | — | — | 82.23 | 172 (88%) | 208.1 | 4007.5 | `OK` |
+| 12 | **Keel CLR** | `dotnet` | **56.73** | 51.04–57.55 | 2.66× | 0.91× | 50.1× | 257.53 | 406 (99%) | 101.2 | 683.0 | `OK` |
+| 13 | Go | `native` | **59.10** | 56.69–70.28 | 2.77× | — | — | 69.18 | 578 (201%) | 24.8 | 2470.0 | `OK` |
+| 14 | OCaml 5.5 | `native` | **68.11** | 63.62–69.99 | 3.19× | — | — | 79.02 | 297 (102%) | 21.1 | 5336.6 | `OK` |
+| 15 | Rust WASM (Wasmtime) | `wasm` | **74.81** | 71.97–84.08 | 3.51× | — | — | 107.22 | 0 (0%) | 10.3 | 444.0 | `OK` |
+| 16 | Rust (-O3) | `native` | **124.40** | 123.45–131.71 | 5.83× | — | — | 137.07 | 516 (83%) | 7.6 | 165.0 | `OK` |
+| 17 | **Keel WASM (V8)** | `wasm` | **130.93** | 130.93–130.93 | 6.14× | 1.14× | 134.7× | 206.51 | 391 (190%) | 245.4 | 502.5 | `OK` |
+| 18 | C (Clang -O3) | `native` | **132.76** | 116.91–133.74 | 6.22× | — | — | 135.44 | 500 (81%) | 7.1 | 154.0 | `OK` |
+| 19 | Node V8 (JS) | `wasm` | **184.69** | 174.60–189.53 | 8.66× | — | — | 289.26 | 1594 (102%) | 244.4 | 34.7 | `OK` |
 
 ### `03` — JSON AST + Strict UTF-8 + 10k Closure Trampoline
 
 ![03_json_ast_utf8](./figures/03_json_ast_utf8.svg)
 
 - **Workload Profile**: Combines recursive algebraic AST allocation, strict byte-level UTF-8 state-machine validation over 2,500 records, and 10,000 constant-stack `Bounce` closure trampoline steps. Expected output checksum: `999fe9e0680cd451`.
-- **Wave 4 Analysis**: Keel CLR drops 3.90× in Wave 4 (`46.23 ms -> 11.84 ms`) via `ClassData Unsafe.Add/As` and `Utf8Formatter` byte builders, outperforming Node V8 (15.07 ms). Keel JVM (17.01 ms) and Keel Native (21.13 ms, 3.88× faster than Control) eliminate intermediate string/slice boxes.
+- **Wave 5 Analysis**: Keel CLR edges faster at 11.84→11.51 ms (1.03×) (ahead of .NET 11 JIT at 13.53 ms and Node V8 at 16.46 ms). Keel Native is 20.58 ms (21.13→20.58 ms (1.03×), 0.00 ms GC pause vs 0.70 ms in Wave 4). Regressions vs Wave 4: Keel JVM 17.01→19.18 ms (0.89×) and Keel WASM 288.50→301.82 ms (0.96×).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | Rust WASM (Wasmtime) | `wasm` | **2.56** | 2.54–2.76 | 1.00× | — | — | 33.61 | 16 (32%) | 8.9 | 462.6 | `OK` |
-| 2 | Go | `native` | **4.19** | 4.13–4.63 | 1.64× | — | — | 12.95 | 16 (56%) | 12.0 | 2482.0 | `OK` |
-| 3 | OCaml 5.5 | `native` | **4.95** | 4.87–5.15 | 1.93× | — | — | 16.29 | 31 (96%) | 12.6 | 5336.6 | `OK` |
-| 4 | Rust (-O3) | `native` | **5.22** | 4.96–5.95 | 2.04× | — | — | 12.69 | 16 (11%) | 4.7 | 180.5 | `OK` |
-| 5 | .NET 11 (NativeAOT) | `dotnet` | **5.32** | 4.50–5.50 | 2.08× | — | — | 17.11 | 31 (93%) | 39.0 | 2457.5 | `OK` |
-| 6 | GraalVM 25 (JIT) | `jvm` | **5.91** | 3.84–7.59 | 2.31× | — | — | 129.22 | 844 (454%) | 303.8 | 9.0 | `OK` |
-| 7 | Java 25 (HotSpot JIT) | `jvm` | **7.17** | 3.66–8.31 | 2.81× | — | — | 113.49 | 609 (379%) | 112.0 | 9.0 | `OK` |
-| 8 | GraalVM 25 Native | `jvm` | **7.36** | 6.82–7.43 | 2.88× | — | — | 18.23 | 47 (81%) | 57.6 | 13152.0 | `OK` |
-| 9 | C (Clang -O3) | `native` | **8.05** | 7.97–8.15 | 3.15× | — | — | 20.40 | 31 (41%) | 4.9 | 160.0 | `OK` |
-| 10 | Haskell (GHC -O2) | `native` | **8.87** | 7.12–15.57 | 3.47× | — | — | 46.05 | 78 (96%) | 95.4 | 4007.5 | `OK` |
-| 11 | .NET 11 (JIT) | `dotnet` | **10.24** | 8.38–11.12 | 4.00× | — | — | 68.24 | 141 (99%) | 70.5 | 64.0 | `OK` |
-| 12 | **Keel CLR** | `dotnet` | **11.84** | 11.27–13.57 | 4.63× | 3.90× | 40.5× | 225.50 | 250 (96%) | 90.6 | 756.0 | `OK` |
-| 13 | Node V8 (JS) | `wasm` | **15.07** | 14.18–19.93 | 5.89× | — | — | 62.47 | 219 (114%) | 75.9 | 34.7 | `OK` |
-| 14 | **Keel JVM** | `jvm` | **17.01** | 12.36–19.07 | 6.65× | 0.70× | 9.14× | 165.24 | 859 (401%) | 123.9 | 666.4 | `OK` |
-| 15 | **Keel Native** | `keel` | **21.13** | 20.68–22.41 | 8.26× | 1.06× | 3.88× | 33.59 | 94 (25%) | 43.3 | 1011.0 | `OK` |
-| 16 | **Keel WASM (V8)** | `wasm` | **288.50** | 288.50–288.50 | 112.8× | 1.91× | 13.1× | 364.38 | 688 (193%) | 107.5 | 573.1 | `OK` |
+| 1 | Rust WASM (Wasmtime) | `wasm` | **3.51** | 3.33–3.89 | 1.00× | — | — | 39.80 | 16 (28%) | 10.3 | 462.6 | `OK` |
+| 2 | Go | `native` | **4.50** | 4.50–6.50 | 1.28× | — | — | 16.07 | 31 (89%) | 12.5 | 2482.0 | `OK` |
+| 3 | OCaml 5.5 | `native` | **5.14** | 4.72–5.54 | 1.46× | — | — | 20.95 | 16 (39%) | 13.1 | 5336.6 | `OK` |
+| 4 | Rust (-O3) | `native` | **5.30** | 5.10–5.89 | 1.51× | — | — | 14.56 | 31 (21%) | 5.3 | 180.5 | `OK` |
+| 5 | Java 25 (HotSpot JIT) | `jvm` | **5.86** | 4.25–8.24 | 1.67× | — | — | 116.15 | 500 (301%) | 116.0 | 9.0 | `OK` |
+| 6 | GraalVM 25 (JIT) | `jvm` | **6.21** | 4.49–7.77 | 1.77× | — | — | 145.89 | 672 (338%) | 301.3 | 9.0 | `OK` |
+| 7 | .NET 11 (NativeAOT) | `dotnet` | **6.35** | 5.68–6.92 | 1.81× | — | — | 21.12 | 47 (119%) | 39.8 | 2457.5 | `OK` |
+| 8 | Haskell (GHC -O2) | `native` | **9.11** | 8.80–15.45 | 2.60× | — | — | 57.45 | 94 (103%) | 95.9 | 4007.5 | `OK` |
+| 9 | GraalVM 25 Native | `jvm` | **10.35** | 8.40–10.59 | 2.95× | — | — | 22.18 | 47 (63%) | 58.2 | 13152.0 | `OK` |
+| 10 | **Keel CLR** | `dotnet` | **11.51** | 9.72–17.39 | 3.28× | 1.03× | 41.6× | 232.85 | 281 (97%) | 90.5 | 742.5 | `OK` |
+| 11 | C (Clang -O3) | `native` | **11.94** | 10.53–13.12 | 3.40× | — | — | 18.35 | 47 (49%) | 5.5 | 160.0 | `OK` |
+| 12 | .NET 11 (JIT) | `dotnet` | **13.53** | 8.47–15.54 | 3.86× | — | — | 67.67 | 172 (109%) | 71.1 | 64.0 | `OK` |
+| 13 | Node V8 (JS) | `wasm` | **16.46** | 14.70–21.08 | 4.69× | — | — | 71.73 | 203 (101%) | 138.3 | 34.7 | `OK` |
+| 14 | **Keel JVM** | `jvm` | **19.18** | 16.50–19.82 | 5.47× | 0.89× | 8.11× | 164.40 | 844 (371%) | 131.0 | 658.1 | `OK` |
+| 15 | **Keel Native** | `keel` | **20.58** | 19.85–20.59 | 5.86× | 1.03× | 3.98× | 34.39 | 94 (28%) | 40.7 | 984.5 | `OK` |
+| 16 | **Keel WASM (V8)** | `wasm` | **301.82** | 301.82–301.82 | 86.0× | 0.96× | 12.5× | 375.63 | 656 (174%) | 170.3 | 556.2 | `OK` |
 
 ### `04` — Structured Async Concurrency — 20k Channel Msgs + 100 Cancel Waves
 
 ![04_async_concurrency](./figures/04_async_concurrency.svg)
 
 - **Workload Profile**: Evaluates structured `async.scope` task spawning, bounded MPSC/MPMC channel handoff (20,000 messages), and deterministic LIFO `defer` cleanup across 100 cancellation waves. Expected output checksum: `411c1722ca400de8`.
-- **Wave 4 Analysis**: Keel Native (3.57 ms, 10.5 MB RSS) ranks #4 overall — beating `.NET 11 NativeAOT` (4.76 ms), `Rust (-O3)` (5.03 ms), `Java 25 HotSpot` (5.92 ms), and `OCaml 5.5` (42.77 ms). Wave 4's struct-based `Step_<id>` coroutine lowering accelerates Keel CLR by 10.0× (`89.78 ms -> 8.98 ms`).
+- **Wave 5 Analysis**: Keel Native drops 3.57→2.83 ms (1.26×) (rank #3, behind C 2.31 ms and Go 2.50 ms; ahead of GraalVM Native 4.02 ms, Java 25 4.82 ms, and Rust 5.24 ms). Keel CLR improves 8.98→7.34 ms (1.22×) and Keel WASM improves 75.24→73.72 ms (1.02×); Keel JVM regresses 18.47→21.04 ms (0.88×).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | C (Clang -O3) | `native` | **2.30** | 2.26–2.50 | 1.00× | — | — | 9.29 | 16 (41%) | 4.3 | 152.5 | `OK` |
-| 2 | Go | `native` | **2.59** | 2.08–2.59 | 1.13× | — | — | 9.55 | 31 (167%) | 7.0 | 2645.5 | `OK` |
-| 3 | GraalVM 25 Native | `jvm` | **3.41** | 3.38–3.71 | 1.48× | — | — | 15.95 | 94 (215%) | 21.0 | 13232.0 | `OK` |
-| 4 | **Keel Native** | `keel` | **3.57** | 3.48–3.58 | 1.55× | 1.00× | 1.01× | 10.39 | 16 (8%) | 10.5 | 939.0 | `OK` |
-| 5 | .NET 11 (NativeAOT) | `dotnet` | **4.76** | 4.68–5.38 | 2.07× | — | — | 16.11 | 47 (145%) | 11.3 | 2457.5 | `OK` |
-| 6 | Rust (-O3) | `native` | **5.03** | 4.83–5.09 | 2.19× | — | — | 11.64 | 125 (263%) | 4.4 | 188.5 | `OK` |
-| 7 | GraalVM 25 (JIT) | `jvm` | **5.31** | 5.07–8.13 | 2.31× | — | — | 118.10 | 922 (548%) | 266.4 | 4.7 | `OK` |
-| 8 | Java 25 (HotSpot JIT) | `jvm` | **5.92** | 4.59–6.76 | 2.58× | — | — | 90.10 | 672 (461%) | 69.7 | 4.7 | `OK` |
-| 9 | **Keel CLR** | `dotnet` | **8.98** | 7.41–9.59 | 3.91× | 10.00× | 7.44× | 238.59 | 250 (95%) | 81.0 | 698.0 | `OK` |
-| 10 | .NET 11 (JIT) | `dotnet` | **12.68** | 12.27–13.12 | 5.52× | — | — | 77.53 | 609 (378%) | 39.7 | 64.0 | `OK` |
-| 11 | Node V8 (JS) | `wasm` | **14.02** | 9.53–21.92 | 6.10× | — | — | 51.03 | 172 (111%) | 62.4 | 34.7 | `OK` |
-| 12 | **Keel JVM** | `jvm` | **18.47** | 7.98–21.30 | 8.03× | 0.71× | 0.99× | 125.30 | 375 (212%) | 105.6 | 615.9 | `OK` |
-| 13 | OCaml 5.5 | `native` | **42.77** | 42.53–44.20 | 18.6× | — | — | 56.38 | 656 (354%) | 11.8 | 5336.6 | `OK` |
-| 14 | **Keel WASM (V8)** | `wasm` | **75.24** | 75.24–75.24 | 32.7× | 1.52× | 4.30× | 134.36 | 234 (166%) | 85.9 | 521.5 | `OK` |
-| 15 | Haskell (GHC -O2) | `native` | **141.01** | 137.59–141.77 | 61.4× | — | — | 163.05 | 1031 (177%) | 49.4 | 4007.5 | `OK` |
+| 1 | C (Clang -O3) | `native` | **2.31** | 2.18–2.43 | 1.00× | — | — | 10.47 | 31 (76%) | 4.5 | 152.5 | `OK` |
+| 2 | Go | `native` | **2.50** | 2.00–2.50 | 1.08× | — | — | 12.13 | 16 (73%) | 7.5 | 2645.5 | `OK` |
+| 3 | **Keel Native** | `keel` | **2.83** | 2.74–3.51 | 1.22× | 1.26× | 1.28× | 11.64 | 16 (7%) | 10.5 | 921.0 | `OK` |
+| 4 | GraalVM 25 Native | `jvm` | **4.02** | 3.92–4.21 | 1.74× | — | — | 18.57 | 125 (244%) | 21.4 | 13232.0 | `OK` |
+| 5 | Java 25 (HotSpot JIT) | `jvm` | **4.82** | 4.43–7.95 | 2.09× | — | — | 102.98 | 719 (457%) | 67.4 | 4.7 | `OK` |
+| 6 | .NET 11 (NativeAOT) | `dotnet` | **5.00** | 4.80–5.12 | 2.16× | — | — | 21.60 | 94 (281%) | 11.2 | 2457.5 | `OK` |
+| 7 | Rust (-O3) | `native` | **5.24** | 5.08–5.33 | 2.27× | — | — | 14.50 | 109 (213%) | 4.9 | 188.5 | `OK` |
+| 8 | GraalVM 25 (JIT) | `jvm` | **5.70** | 4.27–8.36 | 2.47× | — | — | 123.28 | 922 (510%) | 251.1 | 4.7 | `OK` |
+| 9 | **Keel CLR** | `dotnet` | **7.34** | 7.04–7.37 | 3.17× | 1.22× | 9.11× | 253.31 | 281 (98%) | 80.8 | 689.5 | `OK` |
+| 10 | Node V8 (JS) | `wasm` | **11.86** | 10.50–19.25 | 5.13× | — | — | 56.55 | 156 (89%) | 125.5 | 34.7 | `OK` |
+| 11 | .NET 11 (JIT) | `dotnet` | **14.45** | 9.76–15.64 | 6.25× | — | — | 75.04 | 531 (327%) | 38.4 | 64.0 | `OK` |
+| 12 | **Keel JVM** | `jvm` | **21.04** | 10.71–21.37 | 9.10× | 0.88× | 0.87× | 125.08 | 562 (313%) | 103.0 | 614.3 | `OK` |
+| 13 | OCaml 5.5 | `native` | **48.39** | 46.78–50.26 | 20.9× | — | — | 65.60 | 734 (348%) | 12.3 | 5336.6 | `OK` |
+| 14 | **Keel WASM (V8)** | `wasm` | **73.72** | 73.72–73.72 | 31.9× | 1.02× | 4.39× | 141.95 | 250 (172%) | 148.0 | 508.8 | `OK` |
+| 15 | Haskell (GHC -O2) | `native` | **137.64** | 137.18–137.77 | 59.5× | — | — | 160.53 | 1172 (204%) | 48.5 | 4007.5 | `OK` |
 | — | Rust WASM (Wasmtime) | `wasm` | — | — | — | — | — | — | — | — | — | `UNSUPPORTED (WASI Preview 1 lacks threads/sockets)` |
 
 ### `05` — N-Body Float64 Simulation — CLBG 100k Steps (Non-FMA IEEE-754)
@@ -226,103 +258,103 @@ Each workload is normalized to the fastest toolchain on that workload (`1.00×` 
 ![05_nbody_f64](./figures/05_nbody_f64.svg)
 
 - **Workload Profile**: Runs 100,000 pairwise gravitational steps over 5 bodies in strict IEEE-754 `Float64` (`-ffp-contract=off` to enforce bit-exact cross-architecture checksum parity without FMA drift). Expected output checksum: `401296e3ff33a77e`.
-- **Wave 4 Analysis**: All three ahead-of-time / JIT Keel targets converge near native speed: Keel CLR (34.32 ms), Keel Native (35.87 ms, 10.6× over Control), and Keel JVM (36.28 ms, 41.1× over Control) sit within 1.24–1.31× of `C (Clang -O3)` (27.65 ms) and nearly 2× ahead of Haskell GHC (61.11 ms).
+- **Wave 5 Analysis**: Headline WASM win: Keel WASM drops 87.90→35.84 ms (2.45×) via `wasm_w5_opt.keel` loop outlining and branchless diamond selects, matching Node V8 JS (35.72 ms) and OCaml 5.5 (36.17 ms). Keel Native is 35.06 ms (35.87→35.06 ms (1.02×)). Minor regressions: Keel CLR 34.32→35.71 ms (0.96×) and Keel JVM 36.28→39.82 ms (0.91×).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | C (Clang -O3) | `native` | **27.65** | 26.84–27.94 | 1.00× | — | — | 34.21 | 125 (91%) | 3.9 | 151.0 | `OK` |
-| 2 | Rust (-O3) | `native` | **28.05** | 27.29–31.62 | 1.01× | — | — | 37.23 | 125 (90%) | 4.3 | 165.5 | `OK` |
-| 3 | .NET 11 (NativeAOT) | `dotnet` | **28.27** | 28.22–28.99 | 1.02× | — | — | 43.14 | 125 (97%) | 8.5 | 2457.5 | `OK` |
-| 4 | .NET 11 (JIT) | `dotnet` | **28.48** | 28.00–31.38 | 1.03× | — | — | 131.12 | 391 (96%) | 22.0 | 64.0 | `OK` |
-| 5 | Java 25 (HotSpot JIT) | `jvm` | **30.01** | 29.19–31.00 | 1.09× | — | — | 102.36 | 344 (110%) | 46.3 | 3.1 | `OK` |
-| 6 | Rust WASM (Wasmtime) | `wasm` | **30.15** | 29.71–30.49 | 1.09× | — | — | 63.57 | 16 (10%) | 8.9 | 432.1 | `OK` |
-| 7 | GraalVM 25 (JIT) | `jvm` | **30.91** | 30.22–34.19 | 1.12× | — | — | 127.67 | 500 (147%) | 121.2 | 3.1 | `OK` |
-| 8 | OCaml 5.5 | `native` | **31.66** | 31.20–32.06 | 1.14× | — | — | 46.20 | 141 (100%) | 11.1 | 5336.6 | `OK` |
-| 9 | Go | `native` | **31.88** | 29.70–31.93 | 1.15× | — | — | 38.16 | 141 (106%) | 6.0 | 2464.5 | `OK` |
-| 10 | GraalVM 25 Native | `jvm` | **32.12** | 30.54–32.48 | 1.16× | — | — | 41.39 | 141 (92%) | 9.3 | 13132.0 | `OK` |
-| 11 | Node V8 (JS) | `wasm` | **32.53** | 31.52–43.71 | 1.18× | — | — | 69.02 | 312 (99%) | 58.3 | 34.7 | `OK` |
-| 12 | **Keel CLR** | `dotnet` | **34.32** | 33.35–35.76 | 1.24× | 1.67× | 143.5× | 188.73 | 281 (96%) | 47.8 | 710.0 | `OK` |
-| 13 | **Keel Native** | `keel` | **35.87** | 35.16–36.51 | 1.30× | 1.04× | 10.6× | 46.53 | 156 (86%) | 5.2 | 935.5 | `OK` |
-| 14 | **Keel JVM** | `jvm` | **36.28** | 33.80–36.51 | 1.31× | 1.00× | 41.1× | 146.25 | 266 (106%) | 55.0 | 620.7 | `OK` |
-| 15 | Haskell (GHC -O2) | `native` | **61.11** | 60.57–61.32 | 2.21× | — | — | 74.23 | 250 (97%) | 10.6 | 4007.5 | `OK` |
-| 16 | **Keel WASM (V8)** | `wasm` | **87.90** | 87.90–87.90 | 3.18× | 1.20× | 508.0× | 142.67 | 203 (137%) | 79.2 | 534.8 | `OK` |
+| 1 | GraalVM 25 Native | `jvm` | **30.30** | 30.21–31.01 | 1.00× | — | — | 46.01 | 141 (90%) | 9.8 | 13132.0 | `OK` |
+| 2 | Rust (-O3) | `native` | **31.02** | 29.68–32.29 | 1.02× | — | — | 40.26 | 125 (81%) | 4.9 | 165.5 | `OK` |
+| 3 | C (Clang -O3) | `native` | **31.45** | 30.93–31.71 | 1.04× | — | — | 40.77 | 141 (81%) | 4.4 | 151.0 | `OK` |
+| 4 | Go | `native` | **32.63** | 32.59–33.61 | 1.08× | — | — | 43.28 | 125 (87%) | 6.6 | 2464.5 | `OK` |
+| 5 | .NET 11 (JIT) | `dotnet` | **32.86** | 31.79–33.84 | 1.08× | — | — | 140.79 | 422 (95%) | 22.5 | 64.0 | `OK` |
+| 6 | .NET 11 (NativeAOT) | `dotnet` | **33.64** | 33.19–33.93 | 1.11× | — | — | 46.63 | 141 (95%) | 9.1 | 2457.5 | `OK` |
+| 7 | Rust WASM (Wasmtime) | `wasm` | **34.03** | 33.83–35.18 | 1.12× | — | — | 71.16 | 0 (0%) | 10.3 | 432.1 | `OK` |
+| 8 | Java 25 (HotSpot JIT) | `jvm` | **34.46** | 31.52–35.62 | 1.14× | — | — | 114.40 | 391 (110%) | 46.6 | 3.1 | `OK` |
+| 9 | **Keel Native** | `keel` | **35.06** | 33.31–37.03 | 1.16× | 1.02× | 10.9× | 46.30 | 125 (70%) | 5.3 | 918.5 | `OK` |
+| 10 | **Keel CLR** | `dotnet` | **35.71** | 35.40–35.72 | 1.18× | 0.96× | 138.0× | 210.72 | 328 (105%) | 46.9 | 698.5 | `OK` |
+| 11 | Node V8 (JS) | `wasm` | **35.72** | 34.36–40.35 | 1.18× | — | — | 87.99 | 359 (103%) | 120.7 | 34.7 | `OK` |
+| 12 | **Keel WASM (V8)** | `wasm` | **35.84** | 35.84–35.84 | 1.18× | 2.45× | 1246.0× | 98.49 | 156 (150%) | 134.6 | 519.0 | `OK` |
+| 13 | GraalVM 25 (JIT) | `jvm` | **36.13** | 33.48–36.97 | 1.19× | — | — | 125.95 | 547 (145%) | 133.5 | 3.1 | `OK` |
+| 14 | OCaml 5.5 | `native` | **36.17** | 34.07–36.43 | 1.19× | — | — | 49.87 | 156 (99%) | 11.6 | 5336.6 | `OK` |
+| 15 | **Keel JVM** | `jvm` | **39.82** | 36.27–40.23 | 1.31× | 0.91× | 37.4× | 150.56 | 375 (139%) | 50.4 | 618.0 | `OK` |
+| 16 | Haskell (GHC -O2) | `native` | **66.03** | 64.96–66.20 | 2.18× | — | — | 79.20 | 281 (102%) | 11.1 | 4007.5 | `OK` |
 
 ### `06` — Fannkuch-Redux — CLBG N=9 Permutation Flips
 
 ![06_fannkuch_redux](./figures/06_fannkuch_redux.svg)
 
 - **Workload Profile**: Executes heavy in-place integer slice reversal and permutation counting (`N=9`) with tight inner-loop bounds checks. Expected output checksum: `0000001e000021b5`.
-- **Wave 4 Analysis**: Wave 4's headline native win (`INV-083`): replacing external `@keel_rt_tick` calls with an inline 1-byte `ticks_needed` load and adding disjoint TBAA metadata lets LLVM `-O3` keep `MutList[Int]` base/len pointers in registers, cutting Keel Native from 44.90 ms to 11.34 ms (3.96× vs Wave 3, 30.6× vs Control — beating Java 25 HotSpot at 13.44 ms).
+- **Wave 5 Analysis**: All four Keel backends improve vs Wave 4: Keel WASM 44.68→35.94 ms (1.24×), Keel JVM 20.83→17.74 ms (1.17×), Keel Native 11.34→10.92 ms (1.04×) (ahead of Go 11.02 ms and Java 25 12.95 ms), and Keel CLR 21.81→21.37 ms (1.02×).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | .NET 11 (NativeAOT) | `dotnet` | **7.95** | 7.62–9.41 | 1.00× | — | — | 21.85 | 31 (70%) | 8.5 | 2457.5 | `OK` |
-| 2 | GraalVM 25 Native | `jvm` | **8.80** | 8.70–8.97 | 1.11× | — | — | 19.09 | 47 (73%) | 9.3 | 13124.0 | `OK` |
-| 3 | Rust WASM (Wasmtime) | `wasm` | **9.07** | 9.04–10.39 | 1.14× | — | — | 38.80 | 16 (22%) | 8.9 | 434.6 | `OK` |
-| 4 | .NET 11 (JIT) | `dotnet` | **9.40** | 9.01–10.34 | 1.18× | — | — | 50.52 | 109 (96%) | 21.6 | 64.0 | `OK` |
-| 5 | Rust (-O3) | `native` | **9.54** | 7.96–9.90 | 1.20× | — | — | 15.22 | 31 (24%) | 4.3 | 172.5 | `OK` |
-| 6 | C (Clang -O3) | `native` | **9.79** | 8.76–9.99 | 1.23× | — | — | 14.58 | 47 (37%) | 3.9 | 149.0 | `OK` |
-| 7 | GraalVM 25 (JIT) | `jvm` | **9.91** | 8.85–10.23 | 1.25× | — | — | 108.23 | 406 (185%) | 122.5 | 1.6 | `OK` |
-| 8 | OCaml 5.5 | `native` | **10.38** | 10.04–10.66 | 1.30× | — | — | 21.60 | 47 (83%) | 9.0 | 5336.6 | `OK` |
-| 9 | Go | `native` | **10.41** | 9.39–10.45 | 1.31× | — | — | 16.62 | 47 (93%) | 5.9 | 2461.0 | `OK` |
-| 10 | Node V8 (JS) | `wasm` | **11.11** | 10.55–19.57 | 1.40× | — | — | 48.78 | 141 (97%) | 56.8 | 34.7 | `OK` |
-| 11 | **Keel Native** | `keel` | **11.34** | 11.26–11.69 | 1.43× | 3.96× | 30.6× | 20.69 | 47 (24%) | 5.2 | 919.5 | `OK` |
-| 12 | Java 25 (HotSpot JIT) | `jvm` | **13.44** | 10.09–16.47 | 1.69× | — | — | 84.17 | 234 (131%) | 46.4 | 1.6 | `OK` |
-| 13 | **Keel JVM** | `jvm` | **20.83** | 19.17–26.83 | 2.62× | 1.00× | 39.1× | 154.35 | 328 (159%) | 55.1 | 610.5 | `OK` |
-| 14 | **Keel CLR** | `dotnet` | **21.81** | 19.97–24.29 | 2.74× | 2.66× | 158.3× | 167.04 | 219 (93%) | 46.3 | 685.5 | `OK` |
-| 15 | Haskell (GHC -O2) | `native` | **26.11** | 24.38–31.29 | 3.28× | — | — | 38.45 | 125 (103%) | 42.6 | 4007.5 | `OK` |
-| 16 | **Keel WASM (V8)** | `wasm` | **44.68** | 44.68–44.68 | 5.62× | 1.75× | 616.5× | 102.03 | 109 (106%) | 72.1 | 512.3 | `OK` |
+| 1 | C (Clang -O3) | `native` | **9.61** | 9.55–10.03 | 1.00× | — | — | 17.95 | 31 (22%) | 4.4 | 149.0 | `OK` |
+| 2 | Rust (-O3) | `native` | **9.81** | 9.43–10.30 | 1.02× | — | — | 19.06 | 31 (22%) | 4.9 | 172.5 | `OK` |
+| 3 | GraalVM 25 (JIT) | `jvm` | **9.92** | 9.49–10.45 | 1.03× | — | — | 114.90 | 328 (156%) | 140.2 | 1.6 | `OK` |
+| 4 | .NET 11 (NativeAOT) | `dotnet` | **10.25** | 9.04–10.27 | 1.07× | — | — | 24.54 | 47 (86%) | 9.1 | 2457.5 | `OK` |
+| 5 | .NET 11 (JIT) | `dotnet` | **10.29** | 9.56–10.68 | 1.07× | — | — | 64.12 | 125 (94%) | 22.4 | 64.0 | `OK` |
+| 6 | **Keel Native** | `keel` | **10.92** | 10.53–12.06 | 1.14× | 1.04× | 31.8× | 21.42 | 62 (42%) | 5.3 | 901.5 | `OK` |
+| 7 | Go | `native` | **11.02** | 10.50–12.02 | 1.15× | — | — | 20.25 | 47 (80%) | 6.4 | 2461.0 | `OK` |
+| 8 | Rust WASM (Wasmtime) | `wasm` | **11.11** | 10.53–11.47 | 1.16× | — | — | 50.17 | 16 (18%) | 10.3 | 434.6 | `OK` |
+| 9 | GraalVM 25 Native | `jvm` | **11.21** | 11.07–11.56 | 1.17× | — | — | 27.12 | 78 (98%) | 9.8 | 13124.0 | `OK` |
+| 10 | Node V8 (JS) | `wasm` | **12.33** | 11.58–21.79 | 1.28× | — | — | 63.59 | 156 (90%) | 119.0 | 34.7 | `OK` |
+| 11 | Java 25 (HotSpot JIT) | `jvm` | **12.95** | 11.93–13.75 | 1.35× | — | — | 102.70 | 250 (127%) | 47.1 | 1.6 | `OK` |
+| 12 | OCaml 5.5 | `native` | **14.08** | 13.93–14.59 | 1.47× | — | — | 27.23 | 62 (87%) | 9.6 | 5336.6 | `OK` |
+| 13 | **Keel JVM** | `jvm` | **17.74** | 15.81–42.45 | 1.85× | 1.17× | 45.9× | 136.37 | 297 (142%) | 51.0 | 608.8 | `OK` |
+| 14 | **Keel CLR** | `dotnet` | **21.37** | 19.46–21.42 | 2.22× | 1.02× | 161.5× | 208.33 | 266 (100%) | 45.9 | 676.5 | `OK` |
+| 15 | Haskell (GHC -O2) | `native` | **29.59** | 28.98–31.05 | 3.08× | — | — | 49.51 | 141 (101%) | 43.1 | 4007.5 | `OK` |
+| 16 | **Keel WASM (V8)** | `wasm` | **35.94** | 35.94–35.94 | 3.74× | 1.24× | 766.3× | 104.33 | 109 (108%) | 133.6 | 499.4 | `OK` |
 
 ### `07` — Data Structures — 200k Sieve + 65k MergeSort + 4×2048 Dijkstra
 
 ![07_ds_dijkstra_sort](./figures/07_ds_dijkstra_sort.svg)
 
 - **Workload Profile**: Combines prime sieve bit/array scanning (200k), functional/imperative MergeSort (65k integers), and priority-queue Dijkstra shortest paths (4×2,048-node graphs). Expected output checksum: `5a2aa0248781b8d7`.
-- **Wave 4 Analysis**: Keel CLR improves 2.92× in Wave 4 to 12.52 ms, followed closely by Keel Native (15.20 ms, 9.08× vs Control), Keel JVM (16.39 ms), and Keel WASM (22.79 ms — beating both Node V8 JS at 27.44 ms and OCaml 5.5 at 37.04 ms).
+- **Wave 5 Analysis**: Keel Native improves 15.20→12.27 ms (1.24×) and Keel CLR improves 12.52→10.46 ms (1.20×). Wave 5's largest regression is Keel JVM at 16.39→22.44 ms (0.73×) (wide run spread: 18.06–28.13 ms); Keel WASM also regresses 22.79→26.08 ms (0.87×) (behind Node V8 at 22.38 ms).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | C (Clang -O3) | `native` | **3.72** | 3.70–4.64 | 1.00× | — | — | 9.61 | 16 (12%) | 4.9 | 152.0 | `OK` |
-| 2 | Go | `native` | **4.66** | 4.61–5.19 | 1.25× | — | — | 12.81 | 16 (53%) | 10.6 | 2467.0 | `OK` |
-| 3 | Rust (-O3) | `native` | **4.71** | 4.45–4.79 | 1.27× | — | — | 11.26 | 16 (11%) | 5.2 | 168.5 | `OK` |
-| 4 | Rust WASM (Wasmtime) | `wasm` | **5.00** | 4.71–5.07 | 1.35× | — | — | 40.03 | 16 (27%) | 8.9 | 435.0 | `OK` |
-| 5 | .NET 11 (NativeAOT) | `dotnet` | **5.01** | 4.73–5.36 | 1.35× | — | — | 18.05 | 31 (101%) | 12.2 | 2457.5 | `OK` |
-| 6 | GraalVM 25 Native | `jvm` | **5.73** | 5.08–7.30 | 1.54× | — | — | 15.45 | 31 (57%) | 14.9 | 13132.0 | `OK` |
-| 7 | Haskell (GHC -O2) | `native` | **6.88** | 6.58–7.03 | 1.85× | — | — | 18.38 | 47 (118%) | 19.2 | 4007.5 | `OK` |
-| 8 | GraalVM 25 (JIT) | `jvm` | **7.95** | 6.44–14.26 | 2.14× | — | — | 106.26 | 375 (214%) | 132.2 | 3.2 | `OK` |
-| 9 | Java 25 (HotSpot JIT) | `jvm` | **8.60** | 7.94–11.00 | 2.31× | — | — | 85.09 | 312 (199%) | 63.0 | 3.2 | `OK` |
-| 10 | .NET 11 (JIT) | `dotnet` | **8.63** | 6.53–8.84 | 2.32× | — | — | 58.33 | 94 (88%) | 27.0 | 64.0 | `OK` |
-| 11 | **Keel CLR** | `dotnet` | **12.52** | 12.45–13.79 | 3.37× | 2.92× | 152.5× | 169.22 | 188 (89%) | 52.7 | 720.0 | `OK` |
-| 12 | **Keel Native** | `keel` | **15.20** | 14.82–15.46 | 4.09× | 1.34× | 9.08× | 20.62 | 62 (28%) | 37.2 | 961.0 | `OK` |
-| 13 | **Keel JVM** | `jvm` | **16.39** | 14.10–18.05 | 4.41× | 0.95× | 22.6× | 171.03 | 438 (171%) | 89.0 | 638.5 | `OK` |
-| 14 | **Keel WASM (V8)** | `wasm` | **22.79** | 22.79–22.79 | 6.13× | 1.47× | 496.1× | 82.58 | 141 (173%) | 72.3 | 553.0 | `OK` |
-| 15 | Node V8 (JS) | `wasm` | **27.44** | 21.41–28.62 | 7.38× | — | — | 78.04 | 359 (129%) | 68.7 | 34.7 | `OK` |
-| 16 | OCaml 5.5 | `native` | **37.04** | 36.03–39.91 | 9.97× | — | — | 59.72 | 156 (90%) | 14.9 | 5336.6 | `OK` |
+| 1 | C (Clang -O3) | `native` | **3.91** | 3.89–3.98 | 1.00× | — | — | 12.70 | 16 (11%) | 5.5 | 152.0 | `OK` |
+| 2 | Rust (-O3) | `native` | **5.34** | 4.83–5.47 | 1.37× | — | — | 13.46 | 31 (19%) | 5.8 | 168.5 | `OK` |
+| 3 | .NET 11 (NativeAOT) | `dotnet` | **5.40** | 5.14–5.59 | 1.38× | — | — | 18.84 | 31 (88%) | 12.5 | 2457.5 | `OK` |
+| 4 | Go | `native` | **5.50** | 5.03–29.53 | 1.41× | — | — | 15.21 | 31 (55%) | 11.7 | 2467.0 | `OK` |
+| 5 | Rust WASM (Wasmtime) | `wasm` | **5.55** | 4.98–5.68 | 1.42× | — | — | 46.07 | 16 (25%) | 10.3 | 435.0 | `OK` |
+| 6 | .NET 11 (JIT) | `dotnet` | **6.70** | 6.37–7.52 | 1.71× | — | — | 67.61 | 109 (100%) | 27.5 | 64.0 | `OK` |
+| 7 | GraalVM 25 Native | `jvm` | **6.85** | 6.55–7.16 | 1.75× | — | — | 23.00 | 47 (80%) | 15.5 | 13132.0 | `OK` |
+| 8 | GraalVM 25 (JIT) | `jvm` | **7.19** | 6.77–7.43 | 1.84× | — | — | 116.96 | 406 (209%) | 155.3 | 3.2 | `OK` |
+| 9 | Java 25 (HotSpot JIT) | `jvm` | **7.32** | 6.29–9.60 | 1.87× | — | — | 86.65 | 328 (231%) | 63.4 | 3.2 | `OK` |
+| 10 | Haskell (GHC -O2) | `native` | **8.31** | 8.16–8.61 | 2.13× | — | — | 21.40 | 47 (96%) | 19.7 | 4007.5 | `OK` |
+| 11 | **Keel CLR** | `dotnet` | **10.46** | 10.18–12.57 | 2.68× | 1.20× | 182.5× | 172.90 | 219 (97%) | 51.0 | 717.0 | `OK` |
+| 12 | **Keel Native** | `keel` | **12.27** | 11.54–12.96 | 3.14× | 1.24× | 11.3× | 21.22 | 47 (20%) | 37.1 | 942.0 | `OK` |
+| 13 | Node V8 (JS) | `wasm` | **22.38** | 18.73–29.04 | 5.73× | — | — | 81.56 | 375 (134%) | 131.1 | 34.7 | `OK` |
+| 14 | **Keel JVM** | `jvm` | **22.44** | 18.06–28.13 | 5.74× | 0.73× | 16.5× | 166.30 | 500 (201%) | 94.7 | 639.8 | `OK` |
+| 15 | **Keel WASM (V8)** | `wasm` | **26.08** | 26.08–26.08 | 6.68× | 0.87× | 433.4× | 111.52 | 141 (136%) | 135.0 | 546.4 | `OK` |
+| 16 | OCaml 5.5 | `native` | **42.23** | 36.68–45.53 | 10.8× | — | — | 55.47 | 172 (94%) | 15.4 | 5336.6 | `OK` |
 
 ### `08` — Multi-Core Parallel + 128-bit SIMD — 4,096 Chunks Across All Cores
 
 ![08_cpu_parallel_simd](./figures/08_cpu_parallel_simd.svg)
 
-- **Workload Profile**: Dispatches 4,096 independent chunks across all 16 logical CPU threads via disentangled `par.map` worker nurseries (`INV-060`) running 128-bit `I64x2`/`F64x2` vector kernels (`INV-065`). Expected output checksum: `552a587ebbf5e3d0`.
-- **Wave 4 Analysis**: Every Keel backend achieves hardware parallel + vector scaling in Wave 4: Keel Native hits 0.57 ms (within 0.06 ms of Go and faster than OCaml 0.85 ms & .NET 11 JIT 0.94 ms); Keel CLR drops 270.8× (`331.86 ms -> 1.23 ms`) via `Vector128` + `Parallel.For`; Keel JVM drops 63.8× (`308.19 ms -> 4.83 ms`) via `ForkJoinPool`; and Keel WASM drops 263.3× (`3,290.5 ms -> 12.50 ms`) via `worker_threads` + `SharedArrayBuffer`, beating single-threaded Node JS (79.53 ms) by 6.36×.
+- **Workload Profile**: Dispatches 4,096 independent chunks across all 16 logical CPU threads via disentangled `par.map` worker nurseries running 128-bit `I64x2`/`F64x2` vector kernels. Expected output checksum: `552a587ebbf5e3d0`.
+- **Wave 5 Analysis**: Keel Native cuts latency 0.57→0.31 ms (1.82×) (`par_map` empty-nursery guard + scalar worker, `0.00 ms` GC pause), tying GraalVM Native (0.31 ms) and beating Java 25 (0.33 ms), Haskell (0.42 ms), and Go (0.50 ms). Keel JVM improves 4.83→4.00 ms (1.21×); Keel CLR (1.23→1.35 ms (0.91×), first-rep JIT spike in `1w/3r`) and Keel WASM (12.50→13.23 ms (0.94×)) tick slightly slower, though WASM remains 6.43× faster than single-threaded Node V8 (85.11 ms).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | GraalVM 25 Native | `jvm` | **0.21** | 0.20–0.23 | 1.00× | — | — | 13.07 | 16 (51%) | 9.8 | 13136.0 | `OK` |
-| 2 | C (Clang -O3) | `native` | **0.24** | 0.23–0.24 | 1.12× | — | — | 7.36 | 0 (0%) | 4.3 | 152.0 | `OK` |
-| 3 | .NET 11 (NativeAOT) | `dotnet` | **0.25** | 0.23–0.28 | 1.18× | — | — | 10.55 | 16 (126%) | 9.1 | 2457.5 | `OK` |
-| 4 | Rust (-O3) | `native` | **0.26** | 0.26–0.28 | 1.26× | — | — | 6.94 | 16 (62%) | 4.9 | 183.5 | `OK` |
-| 5 | Java 25 (HotSpot JIT) | `jvm` | **0.31** | 0.27–0.35 | 1.48× | — | — | 87.68 | 188 (218%) | 48.7 | 3.1 | `OK` |
-| 6 | GraalVM 25 (JIT) | `jvm` | **0.38** | 0.30–0.42 | 1.79× | — | — | 97.30 | 172 (176%) | 123.8 | 3.1 | `OK` |
-| 7 | Haskell (GHC -O2) | `native` | **0.46** | 0.46–0.51 | 2.21× | — | — | 18.51 | 31 (150%) | 18.6 | 4007.5 | `OK` |
-| 8 | Go | `native` | **0.51** | 0.00–0.52 | 2.43× | — | — | 7.87 | 16 (137%) | 6.8 | 2472.0 | `OK` |
-| 9 | **Keel Native** | `keel` | **0.57** | 0.46–0.58 | 2.71× | 0.77× | — | 8.77 | 0 (0%) | 6.4 | 927.5 | `OK` |
-| 10 | OCaml 5.5 | `native` | **0.85** | 0.84–0.88 | 4.02× | — | — | 12.76 | 0 (0%) | 9.4 | 5336.6 | `OK` |
-| 11 | .NET 11 (JIT) | `dotnet` | **0.94** | 0.73–1.01 | 4.49× | — | — | 50.37 | 62 (102%) | 24.2 | 64.0 | `OK` |
-| 12 | **Keel CLR** | `dotnet` | **1.23** | 1.17–5.13 | 5.83× | 270.8× | — | 175.71 | 172 (94%) | 50.7 | 684.5 | `OK` |
-| 13 | **Keel JVM** | `jvm` | **4.83** | 4.80–5.37 | 23.0× | 63.8× | — | 114.19 | 375 (298%) | 66.0 | 605.9 | `OK` |
-| 14 | **Keel WASM (V8)** | `wasm` | **12.50** | 12.50–12.50 | 59.4× | 263.3× | — | 92.30 | 188 (188%) | 119.1 | 508.1 | `OK` |
-| 15 | Node V8 (JS) | `wasm` | **79.53** | 73.97–120.06 | 378.2× | — | — | 112.74 | 734 (97%) | 59.1 | 34.7 | `OK` |
+| 1 | Rust (-O3) | `native` | **0.25** | 0.25–0.30 | 1.00× | — | — | 9.64 | 16 (58%) | 5.0 | 183.5 | `OK` |
+| 2 | C (Clang -O3) | `native` | **0.26** | 0.25–0.28 | 1.05× | — | — | 8.55 | 16 (53%) | 4.5 | 152.0 | `OK` |
+| 3 | .NET 11 (NativeAOT) | `dotnet` | **0.26** | 0.26–0.34 | 1.06× | — | — | 12.40 | 16 (105%) | 9.6 | 2457.5 | `OK` |
+| 4 | GraalVM 25 Native | `jvm` | **0.31** | 0.30–0.32 | 1.26× | — | — | 13.74 | 16 (47%) | 10.4 | 13136.0 | `OK` |
+| 5 | **Keel Native** | `keel` | **0.31** | 0.31–0.39 | 1.27× | 1.82× | — | 9.72 | 0 (0%) | 5.7 | 905.5 | `OK` |
+| 6 | Java 25 (HotSpot JIT) | `jvm` | **0.33** | 0.30–0.38 | 1.36× | — | — | 92.96 | 312 (346%) | 48.9 | 3.1 | `OK` |
+| 7 | GraalVM 25 (JIT) | `jvm` | **0.35** | 0.30–0.46 | 1.44× | — | — | 110.13 | 406 (379%) | 119.1 | 3.1 | `OK` |
+| 8 | Haskell (GHC -O2) | `native` | **0.42** | 0.42–0.44 | 1.71× | — | — | 21.99 | 16 (62%) | 19.1 | 4007.5 | `OK` |
+| 9 | Go | `native` | **0.50** | 0.00–0.50 | 2.04× | — | — | 9.77 | 0 (0%) | 7.4 | 2472.0 | `OK` |
+| 10 | .NET 11 (JIT) | `dotnet` | **0.91** | 0.87–1.13 | 3.70× | — | — | 69.86 | 266 (375%) | 24.9 | 64.0 | `OK` |
+| 11 | OCaml 5.5 | `native` | **1.21** | 0.90–1.25 | 4.93× | — | — | 16.26 | 47 (249%) | 10.0 | 5336.6 | `OK` |
+| 12 | **Keel CLR** | `dotnet` | **1.35** | 1.27–4.28 | 5.49× | 0.91× | — | 194.57 | 188 (97%) | 50.0 | 678.0 | `OK` |
+| 13 | **Keel JVM** | `jvm` | **4.00** | 2.26–4.12 | 16.3× | 1.21× | — | 114.84 | 328 (265%) | 55.3 | 605.0 | `OK` |
+| 14 | **Keel WASM (V8)** | `wasm` | **13.23** | 13.23–13.23 | 53.9× | 0.94× | — | 101.30 | 156 (142%) | 181.3 | 497.5 | `OK` |
+| 15 | Node V8 (JS) | `wasm` | **85.11** | 77.70–129.52 | 346.6× | — | — | 125.58 | 781 (101%) | 121.2 | 34.7 | `OK` |
 | — | Rust WASM (Wasmtime) | `wasm` | — | — | — | — | — | — | — | — | — | `UNSUPPORTED (WASI Preview 1 lacks threads/sockets)` |
 
 ### `09` — Contended Concurrency — MPMC Channel + Mutex + Atomic Queue
@@ -330,25 +362,25 @@ Each workload is normalized to the fastest toolchain on that workload (`1.00×` 
 ![09_concurrent_heavy](./figures/09_concurrent_heavy.svg)
 
 - **Workload Profile**: Pushes high-contention OS thread synchronization across MPMC channels, `Mutex` critical sections, `Atomic` work queues, and barrier phases (25,000 items per producer). Expected output checksum: `c3da99b5a11c3c1b`.
-- **Wave 4 Analysis**: Keel Native (22.65 ms) matches `Rust (-O3)` (22.22 ms) and `.NET 11 NativeAOT` (22.49 ms) within 2%, while Keel CLR (`127.00 ms -> 27.55 ms`, 4.61× speedup) and Keel JVM (`43.03 ms -> 28.26 ms`, 1.52× speedup) both beat Node V8 (34.58 ms), `.NET 11 JIT` (55.88 ms), Haskell (89.50 ms), and OCaml 5.5 (110.47 ms).
+- **Wave 5 Analysis**: Keel JVM improves 28.26→25.30 ms (1.12×), outpacing .NET 11 JIT (56.31 ms), Node V8 (42.90 ms), OCaml 5.5 (122.07 ms), and Haskell (127.36 ms). Regressions vs Wave 4: Keel Native 22.65→24.32 ms (0.93×) (still matching Rust at 24.87 ms), Keel CLR 27.55→31.29 ms (0.88×), and Keel WASM 206.52→232.08 ms (0.89×). Note that peer baselines also drifted slower on `09` between runs.
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | Java 25 (HotSpot JIT) | `jvm` | **5.36** | 5.05–10.15 | 1.00× | — | — | 102.30 | 1047 (663%) | 70.2 | 4.1 | `OK` |
-| 2 | GraalVM 25 (JIT) | `jvm` | **6.89** | 5.54–8.03 | 1.29× | — | — | 131.38 | 1203 (642%) | 264.2 | 4.1 | `OK` |
-| 3 | Go | `native` | **9.08** | 8.83–9.87 | 1.69× | — | — | 17.05 | 94 (196%) | 7.5 | 2476.5 | `OK` |
-| 4 | C (Clang -O3) | `native` | **9.20** | 9.18–9.76 | 1.71× | — | — | 15.77 | 266 (397%) | 4.3 | 153.5 | `OK` |
-| 5 | GraalVM 25 Native | `jvm` | **9.54** | 9.18–9.85 | 1.78× | — | — | 23.43 | 203 (287%) | 45.2 | 13232.0 | `OK` |
-| 6 | Rust (-O3) | `native` | **22.22** | 21.64–22.64 | 4.14× | — | — | 32.02 | 750 (635%) | 4.9 | 190.0 | `OK` |
-| 7 | .NET 11 (NativeAOT) | `dotnet` | **22.49** | 20.47–31.85 | 4.19× | — | — | 51.77 | 250 (215%) | 27.8 | 2457.5 | `OK` |
-| 8 | **Keel Native** | `keel` | **22.65** | 22.33–23.65 | 4.22× | 1.04× | — | 37.19 | 94 (32%) | 37.1 | 944.5 | `OK` |
-| 9 | **Keel CLR** | `dotnet` | **27.55** | 26.30–28.78 | 5.14× | 4.61× | — | 277.76 | 344 (96%) | 89.7 | 705.5 | `OK` |
-| 10 | **Keel JVM** | `jvm` | **28.26** | 25.53–57.96 | 5.27× | 1.52× | — | 155.07 | 750 (272%) | 158.2 | 619.9 | `OK` |
-| 11 | Node V8 (JS) | `wasm` | **34.58** | 33.64–42.61 | 6.45× | — | — | 81.89 | 391 (105%) | 60.7 | 34.7 | `OK` |
-| 12 | .NET 11 (JIT) | `dotnet` | **55.88** | 44.01–63.50 | 10.4× | — | — | 130.02 | 2578 (513%) | 28.9 | 64.0 | `OK` |
-| 13 | Haskell (GHC -O2) | `native` | **89.50** | 83.53–112.32 | 16.7× | — | — | 120.93 | 2766 (685%) | 496.1 | 4007.5 | `OK` |
-| 14 | OCaml 5.5 | `native` | **110.47** | 108.64–111.60 | 20.6× | — | — | 126.43 | 2125 (468%) | 18.3 | 5336.6 | `OK` |
-| 15 | **Keel WASM (V8)** | `wasm` | **206.52** | 206.52–206.52 | 38.5× | 2.11× | — | 274.25 | 375 (139%) | 84.5 | 530.0 | `OK` |
+| 1 | Java 25 (HotSpot JIT) | `jvm` | **7.56** | 7.13–8.66 | 1.00× | — | — | 109.18 | 922 (538%) | 69.2 | 4.1 | `OK` |
+| 2 | GraalVM 25 (JIT) | `jvm` | **9.35** | 6.15–11.54 | 1.24× | — | — | 140.15 | 1359 (621%) | 244.2 | 4.1 | `OK` |
+| 3 | C (Clang -O3) | `native` | **9.50** | 9.19–10.11 | 1.26× | — | — | 19.22 | 266 (370%) | 4.5 | 153.5 | `OK` |
+| 4 | Go | `native` | **9.50** | 8.50–9.58 | 1.26× | — | — | 18.63 | 125 (251%) | 8.2 | 2476.5 | `OK` |
+| 5 | GraalVM 25 Native | `jvm` | **9.63** | 9.30–9.75 | 1.27× | — | — | 25.21 | 203 (271%) | 45.7 | 13232.0 | `OK` |
+| 6 | .NET 11 (NativeAOT) | `dotnet` | **24.11** | 18.56–30.00 | 3.19× | — | — | 52.29 | 188 (157%) | 28.2 | 2457.5 | `OK` |
+| 7 | **Keel Native** | `keel` | **24.32** | 23.45–24.91 | 3.22× | 0.93× | — | 28.89 | 94 (32%) | 37.2 | 927.5 | `OK` |
+| 8 | Rust (-O3) | `native` | **24.87** | 23.32–25.43 | 3.29× | — | — | 34.87 | 750 (565%) | 4.9 | 190.0 | `OK` |
+| 9 | **Keel JVM** | `jvm` | **25.30** | 23.53–63.20 | 3.35× | 1.12× | — | 163.81 | 688 (252%) | 155.4 | 618.9 | `OK` |
+| 10 | **Keel CLR** | `dotnet` | **31.29** | 30.94–31.93 | 4.14× | 0.88× | — | 293.95 | 359 (89%) | 90.2 | 697.0 | `OK` |
+| 11 | Node V8 (JS) | `wasm` | **42.90** | 37.73–47.65 | 5.67× | — | — | 108.10 | 391 (93%) | 122.9 | 34.7 | `OK` |
+| 12 | .NET 11 (JIT) | `dotnet` | **56.31** | 36.58–67.44 | 7.45× | — | — | 149.55 | 1781 (370%) | 29.4 | 64.0 | `OK` |
+| 13 | OCaml 5.5 | `native` | **122.07** | 120.44–124.92 | 16.1× | — | — | 142.79 | 2328 (464%) | 18.5 | 5336.6 | `OK` |
+| 14 | Haskell (GHC -O2) | `native` | **127.36** | 107.76–160.19 | 16.8× | — | — | 145.95 | 3953 (729%) | 502.4 | 4007.5 | `OK` |
+| 15 | **Keel WASM (V8)** | `wasm` | **232.08** | 232.08–232.08 | 30.7× | 0.89× | — | 279.76 | 406 (132%) | 147.7 | 516.6 | `OK` |
 | — | Rust WASM (Wasmtime) | `wasm` | — | — | — | — | — | — | — | — | — | `UNSUPPORTED (WASI Preview 1 lacks threads/sockets)` |
 
 ### `10` — I/O-Bound Network & FS — 16 TCP Conns × 256 Reqs + 128×4 KiB Batch FS
@@ -356,25 +388,25 @@ Each workload is normalized to the fastest toolchain on that workload (`1.00×` 
 ![10_io_bound_net_fs](./figures/10_io_bound_net_fs.svg)
 
 - **Workload Profile**: Exercises real host OS networking and filesystem paths: 16 concurrent loopback TCP connections exchanging 256 request/reply frames each, followed by 128 × 4 KiB two-phase batch file writes and sequential reads. Expected output checksum: `38150853ec9246ac`.
-- **Wave 4 Analysis**: Wave 4 unlocks `std.net` / `std.fs` parity across all 4 Keel targets for the first time (`INV-081`..`INV-084`), while Windows IOCP `FILE_SKIP_COMPLETION_PORT_ON_SUCCESS` + inline 4 KiB op freelists speed up Keel Native by 1.30× (`235.94 ms -> 181.00 ms`, ahead of Node V8 at 211.76 ms).
+- **Wave 5 Analysis**: Keel Native improves 181.00→175.06 ms (1.03×) (ahead of Java 25 at 184.48 ms and Node V8 at 232.59 ms), and Keel WASM edges faster at 495.65→486.90 ms (1.02×). Keel CLR is nearly flat (231.84→233.12 ms (0.99×)), while Keel JVM regresses 266.36→297.00 ms (0.90×). Peer baselines also ran slower on `10` in the Wave 5 session (see drift table).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | .NET 11 (NativeAOT) | `dotnet` | **67.30** | 66.79–73.33 | 1.00× | — | — | 87.88 | 1109 (376%) | 18.2 | 2457.5 | `OK` |
-| 2 | .NET 11 (JIT) | `dotnet` | **72.00** | 70.72–76.10 | 1.07× | — | — | 146.91 | 2219 (336%) | 30.9 | 64.0 | `OK` |
-| 3 | GraalVM 25 Native | `jvm` | **88.75** | 80.14–89.90 | 1.32× | — | — | 96.58 | 1578 (426%) | 60.9 | 13836.0 | `OK` |
-| 4 | C (Clang -O3) | `native` | **107.28** | 95.93–143.26 | 1.59× | — | — | 153.96 | 1047 (124%) | 5.7 | 170.5 | `OK` |
-| 5 | Haskell (GHC -O2) | `native` | **130.69** | 125.20–301.55 | 1.94× | — | — | 147.12 | 969 (135%) | 86.1 | 4007.5 | `OK` |
-| 6 | Go | `native` | **138.14** | 136.23–151.30 | 2.05× | — | — | 143.73 | 656 (112%) | 17.0 | 3401.0 | `OK` |
-| 7 | Java 25 (HotSpot JIT) | `jvm` | **140.53** | 139.65–160.86 | 2.09× | — | — | 587.63 | 4781 (295%) | 132.9 | 7.5 | `OK` |
-| 8 | GraalVM 25 (JIT) | `jvm` | **147.71** | 136.89–158.97 | 2.19× | — | — | 616.57 | 5531 (331%) | 297.6 | 7.5 | `OK` |
-| 9 | Rust (-O3) | `native` | **149.74** | 146.28–186.10 | 2.23× | — | — | 141.99 | 703 (111%) | 5.9 | 211.5 | `OK` |
-| 10 | OCaml 5.5 | `native` | **153.17** | 145.84–159.44 | 2.28× | — | — | 162.24 | 1094 (184%) | 15.2 | 5336.6 | `OK` |
-| 11 | **Keel Native** | `keel` | **181.00** | 179.21–184.65 | 2.69× | 1.30× | — | 177.10 | 516 (45%) | 37.8 | 971.0 | `OK` |
-| 12 | Node V8 (JS) | `wasm` | **211.76** | 207.83–233.53 | 3.15× | — | — | 308.03 | 1750 (86%) | 79.8 | 34.7 | `OK` |
-| 13 | **Keel CLR** | `dotnet` | **231.84** | 218.85–233.82 | 3.45× | — | — | 586.94 | 2453 (186%) | 96.2 | 734.5 | `OK` |
-| 14 | **Keel JVM** | `jvm` | **266.36** | 256.11–274.46 | 3.96× | — | — | 545.85 | 2391 (133%) | 165.8 | 639.9 | `OK` |
-| 15 | **Keel WASM (V8)** | `wasm` | **495.65** | 495.65–495.65 | 7.37× | — | — | 563.62 | 828 (146%) | 116.9 | 563.0 | `OK` |
+| 1 | .NET 11 (NativeAOT) | `dotnet` | **90.76** | 90.09–91.94 | 1.00× | — | — | 105.82 | 844 (223%) | 18.7 | 2457.5 | `OK` |
+| 2 | .NET 11 (JIT) | `dotnet` | **91.44** | 87.70–102.37 | 1.01× | — | — | 174.52 | 2125 (252%) | 31.4 | 64.0 | `OK` |
+| 3 | GraalVM 25 Native | `jvm` | **111.55** | 111.39–116.06 | 1.23× | — | — | 122.03 | 1688 (345%) | 61.5 | 13836.0 | `OK` |
+| 4 | Haskell (GHC -O2) | `native` | **132.84** | 108.22–145.28 | 1.46× | — | — | 154.72 | 953 (173%) | 86.9 | 4007.5 | `OK` |
+| 5 | Rust (-O3) | `native` | **139.31** | 121.10–167.29 | 1.53× | — | — | 143.29 | 578 (99%) | 5.9 | 211.5 | `OK` |
+| 6 | Go | `native` | **143.49** | 133.52–154.17 | 1.58× | — | — | 104.54 | 703 (114%) | 16.0 | 3401.0 | `OK` |
+| 7 | C (Clang -O3) | `native` | **146.72** | 109.04–377.17 | 1.62× | — | — | 167.79 | 750 (100%) | 5.8 | 170.5 | `OK` |
+| 8 | OCaml 5.5 | `native` | **161.70** | 141.07–213.06 | 1.78× | — | — | 200.14 | 1297 (173%) | 14.2 | 5336.6 | `OK` |
+| 9 | **Keel Native** | `keel` | **175.06** | 174.86–175.86 | 1.93× | 1.03× | — | 204.56 | 562 (69%) | 37.8 | 951.0 | `OK` |
+| 10 | GraalVM 25 (JIT) | `jvm` | **179.25** | 175.45–286.12 | 1.97× | — | — | 682.27 | 5812 (220%) | 332.0 | 7.5 | `OK` |
+| 11 | Java 25 (HotSpot JIT) | `jvm` | **184.48** | 177.18–243.03 | 2.03× | — | — | 630.70 | 5781 (263%) | 131.4 | 7.5 | `OK` |
+| 12 | Node V8 (JS) | `wasm` | **232.59** | 216.84–343.25 | 2.56× | — | — | 332.47 | 1875 (83%) | 141.6 | 34.7 | `OK` |
+| 13 | **Keel CLR** | `dotnet` | **233.12** | 231.30–241.81 | 2.57× | 0.99× | — | 638.39 | 2344 (177%) | 101.3 | 725.5 | `OK` |
+| 14 | **Keel JVM** | `jvm` | **297.00** | 283.60–297.08 | 3.27× | 0.90× | — | 606.39 | 2438 (137%) | 164.4 | 638.4 | `OK` |
+| 15 | **Keel WASM (V8)** | `wasm` | **486.90** | 486.90–486.90 | 5.36× | 1.02× | — | 529.89 | 938 (167%) | 178.3 | 549.7 | `OK` |
 | — | Rust WASM (Wasmtime) | `wasm` | — | — | — | — | — | — | — | — | — | `UNSUPPORTED (WASI Preview 1 lacks threads/sockets)` |
 
 ### `11` — High-Concurrency Async Reactor — 512 Tasks (128 TCP + 384 Timers/Channels)
@@ -382,42 +414,42 @@ Each workload is normalized to the fastest toolchain on that workload (`1.00×` 
 ![11_async_heavy](./figures/11_async_heavy.svg)
 
 - **Workload Profile**: Multiplexes 512 concurrent async tasks (128 non-blocking loopback TCP streams + 384 monotonic sleep timers and fan-in channels) on each target's native reactor. Expected output checksum: `874099979b69d662`.
-- **Wave 4 Analysis**: Newly unlocked on JVM (57.65 ms via NIO `Selector` + direct `canCallDirectFast` coroutines), CLR (61.95 ms via `ValueTask` sockets + `ArrayPool`), and WASM (173.43 ms via `node:net`), alongside Keel Native's IOCP reactor at 31.62 ms (ahead of Node V8 at 41.60 ms and OCaml 5.5 at 57.25 ms).
+- **Wave 5 Analysis**: All four Keel targets regress modestly vs Wave 4 on this run: Keel Native 31.62→35.91 ms (0.88×) (still ahead of Node V8 at 48.29 ms and OCaml 5.5 at 65.75 ms), Keel JVM 57.65→59.89 ms (0.96×), Keel CLR 61.95→66.58 ms (0.93×), and Keel WASM 173.43→184.03 ms (0.94×). Compare with peer drift on `11` (Java 25 W4/W5 = 0.58×, Go = 0.81×, Node V8 = 0.86×).
 
-| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W3→W4 | Ctrl→W4 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
+| # | Target / Toolchain | Cat | Warm Med (ms) | Min–Max (ms) | × Fastest | W4→W5 | Ctrl→W5 | Cold (ms) | CPU (ms / %) | RAM (MB) | Size (KB) | Parity |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| 1 | Go | `native` | **8.47** | 8.46–9.12 | 1.00× | — | — | 20.93 | 266 (549%) | 20.1 | 3390.0 | `OK` |
-| 2 | Java 25 (HotSpot JIT) | `jvm` | **9.65** | 7.67–10.43 | 1.14× | — | — | 402.41 | 1625 (339%) | 86.5 | 6.3 | `OK` |
-| 3 | GraalVM 25 (JIT) | `jvm` | **11.88** | 11.75–13.07 | 1.40× | — | — | 426.89 | 1828 (354%) | 284.3 | 6.3 | `OK` |
-| 4 | .NET 11 (JIT) | `dotnet` | **15.38** | 14.09–15.46 | 1.82× | — | — | 70.39 | 438 (254%) | 31.6 | 64.0 | `OK` |
-| 5 | .NET 11 (NativeAOT) | `dotnet` | **15.49** | 13.74–18.97 | 1.83× | — | — | 26.28 | 188 (269%) | 13.5 | 2457.5 | `OK` |
-| 6 | Haskell (GHC -O2) | `native` | **15.53** | 15.32–16.04 | 1.83× | — | — | 32.34 | 203 (222%) | 27.0 | 4007.5 | `OK` |
-| 7 | GraalVM 25 Native | `jvm` | **15.68** | 14.56–15.92 | 1.85× | — | — | 32.30 | 234 (275%) | 22.2 | 13696.0 | `OK` |
-| 8 | Rust (-O3) | `native` | **22.35** | 20.35–24.66 | 2.64× | — | — | 28.48 | 94 (74%) | 5.5 | 186.5 | `OK` |
-| 9 | C (Clang -O3) | `native` | **24.20** | 23.19–27.52 | 2.86× | — | — | 30.91 | 109 (83%) | 5.4 | 153.5 | `OK` |
-| 10 | **Keel Native** | `keel` | **31.62** | 31.19–43.75 | 3.73× | 0.98× | — | 50.22 | 141 (72%) | 27.2 | 968.5 | `OK` |
-| 11 | Node V8 (JS) | `wasm` | **41.60** | 39.19–48.35 | 4.91× | — | — | 115.54 | 438 (103%) | 76.4 | 34.7 | `OK` |
-| 12 | OCaml 5.5 | `native` | **57.25** | 55.95–58.28 | 6.76× | — | — | 73.28 | 609 (251%) | 29.8 | 5336.6 | `OK` |
-| 13 | **Keel JVM** | `jvm` | **57.65** | 52.53–61.90 | 6.81× | — | — | 247.52 | 1156 (278%) | 98.6 | 638.9 | `OK` |
-| 14 | **Keel CLR** | `dotnet` | **61.95** | 61.51–67.38 | 7.32× | — | — | 415.82 | 781 (126%) | 75.0 | 732.5 | `OK` |
-| 15 | **Keel WASM (V8)** | `wasm` | **173.43** | 173.43–173.43 | 20.5× | — | — | 240.66 | 406 (170%) | 109.8 | 560.8 | `OK` |
+| 1 | Go | `native` | **10.50** | 9.50–11.50 | 1.00× | — | — | 26.12 | 266 (352%) | 21.4 | 3390.0 | `OK` |
+| 2 | .NET 11 (NativeAOT) | `dotnet` | **15.50** | 12.01–15.51 | 1.48× | — | — | 30.86 | 375 (525%) | 14.2 | 2457.5 | `OK` |
+| 3 | .NET 11 (JIT) | `dotnet` | **15.51** | 13.62–15.54 | 1.48× | — | — | 90.18 | 1188 (610%) | 32.1 | 64.0 | `OK` |
+| 4 | GraalVM 25 Native | `jvm` | **15.54** | 14.49–15.83 | 1.48× | — | — | 30.93 | 516 (517%) | 22.7 | 13696.0 | `OK` |
+| 5 | Haskell (GHC -O2) | `native` | **15.88** | 15.55–16.04 | 1.51× | — | — | 52.03 | 359 (295%) | 27.2 | 4007.5 | `OK` |
+| 6 | Java 25 (HotSpot JIT) | `jvm` | **16.52** | 12.27–19.85 | 1.57× | — | — | 425.54 | 1766 (332%) | 100.0 | 6.3 | `OK` |
+| 7 | GraalVM 25 (JIT) | `jvm` | **17.46** | 15.25–21.45 | 1.66× | — | — | 449.82 | 2031 (340%) | 277.1 | 6.3 | `OK` |
+| 8 | C (Clang -O3) | `native` | **26.14** | 24.68–28.53 | 2.49× | — | — | 39.95 | 125 (88%) | 5.5 | 153.5 | `OK` |
+| 9 | Rust (-O3) | `native` | **26.62** | 22.04–26.65 | 2.54× | — | — | 33.06 | 109 (79%) | 5.6 | 186.5 | `OK` |
+| 10 | **Keel Native** | `keel` | **35.91** | 31.89–38.28 | 3.42× | 0.88× | — | 46.09 | 156 (81%) | 27.2 | 949.0 | `OK` |
+| 11 | Node V8 (JS) | `wasm` | **48.29** | 44.08–51.31 | 4.60× | — | — | 120.57 | 453 (97%) | 138.9 | 34.7 | `OK` |
+| 12 | **Keel JVM** | `jvm` | **59.89** | 51.73–68.94 | 5.70× | 0.96× | — | 267.29 | 984 (224%) | 95.8 | 637.6 | `OK` |
+| 13 | OCaml 5.5 | `native` | **65.75** | 63.11–66.50 | 6.26× | — | — | 85.28 | 656 (236%) | 30.2 | 5336.6 | `OK` |
+| 14 | **Keel CLR** | `dotnet` | **66.58** | 62.10–70.57 | 6.34× | 0.93× | — | 468.99 | 828 (123%) | 69.5 | 723.0 | `OK` |
+| 15 | **Keel WASM (V8)** | `wasm` | **184.03** | 184.03–184.03 | 17.5× | 0.94× | — | 255.01 | 484 (187%) | 171.4 | 545.3 | `OK` |
 | — | Rust WASM (Wasmtime) | `wasm` | — | — | — | — | — | — | — | — | — | `UNSUPPORTED (WASI Preview 1 lacks threads/sockets)` |
 
 ---
 
 ## 5. Toolchain Provenance & Methodology
 
-- **Measurement Hygiene**: In-process warmup (`in_process (discarded warmup iterations execute inside the same process before measured iterations)`); AOT/Native targets run `1 warmup / 3 timed` reps, JIT targets (`HotSpot 25`, `GraalVM 25 JIT`, `.NET 11 JIT`, `Keel JVM`, `Keel CLR`, `Node V8`) run `3 warmup / 5 timed` reps, and `Keel WASM (V8)` runs `0 warmup / 1 timed` rep matching historical Control/Wave 2/Wave 3 baselines.
+- **Measurement Hygiene**: In-process warmup (`in_process (discarded warmup iterations execute inside the same process before measured iterations)`); AOT/Native peers and `Keel Native` / `Keel CLR` / `Keel JVM` run `1 warmup / 3 timed` reps, peer JITs (`HotSpot 25`, `GraalVM 25 JIT`, `.NET 11 JIT`, `Node V8`) run `3 warmup / 5 timed` reps, and `Keel WASM (V8)` runs `0 warmup / 1 timed` rep matching prior baselines (includes V8 Liftoff→TurboFan OSR compile time).
 - **Historical 3-OS Datasets**: Earlier macOS arm64 (`Apple M4 Pro`, `darwin_arm64_full.json`) and Linux x86_64 (`i7-12700H`, `linux_x86_64_full.json`) runs remain archived under `results/` alongside [`dashboard.html`](./dashboard.html).
 
 | Key | Version / Flag |
 | :--- | :--- |
-| `keel` | `keel 1.2.0` |
+| `keel` | `keel 1.2.1` |
 | `clang` | `clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)` |
 | `rustc` | `rustc 1.90.0 (1159e78c4 2025-09-14)` |
 | `go` | `go version go1.27.5 windows/amd64` |
 | `node` | `v26.15.1` |
-| `wasmtime` | `wasmtime 52.0.0 (78604e5c0 2026-12-21)` |
+| `wasmtime` | `wasmtime 52.0.1 (f2806c6e8 2026-12-22)` |
 | `java25` | `openjdk version "25.0.5.1" 2026-11-17 LTS` |
 | `javac25` | `javac 25.0.5.1` |
 | `dotnet` | `11.0.101` |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate rich interactive HTML benchmark dashboard for Keel Wave 4.
+"""Generate rich interactive HTML benchmark dashboard for Keel Wave 4 / Wave 5.
 
 Produces:
   1. Standalone browser HTML (default): self-contained CSS + light/dark toggle, zero external CDNs.
@@ -19,6 +19,7 @@ DEFAULT_HIST = {
     "control": str(_RESULTS_DIR / "control_baseline_main_4edb2f2.json"),
     "wave2": str(_RESULTS_DIR / "wave2_all4_final.json"),
     "wave3": str(_RESULTS_DIR / "wave3_all4_final.json"),
+    "wave4": str(_RESULTS_DIR / "wave4_full_all_langs.json"),
 }
 
 OPT_EVIDENCE = [
@@ -73,6 +74,64 @@ OPT_EVIDENCE = [
 ]
 
 
+OPT_EVIDENCE_W5 = [
+    {
+        "target": "Shared SSA IR (All 4 Backends)",
+        "inv": "INV-087 · PR #46 / #49 / #50",
+        "wide": True,
+        "headline": "Single-IR Wave 5 passes feeding Native, CLR, WASM, and JVM (keellang/keel 8652a39..f5f64c2 + 1d2b1d5)",
+        "items": [
+            ("/ Mut local opt (ir_opt_mut.keel)", "Local optimization over mutable bindings and cell updates before backend lowering"),
+            ("Safe dominator LICM (ir_licm.keel)", "Hoists loop-invariant pure computations guarded by dominator safety proofs"),
+            ("Canonical IV & ranges (ir_ranges.keel)", "Canonical induction-variable wrapping_add lowering and InBoundsHint propagation"),
+            ("Inductive SMT (ir_smt_induct.keel)", "Inductive solver proofs eliminate provably redundant loop bounds and overflow checks"),
+            ("Scoped inlining & SROA (ir_inline.keel, ir_sroa.keel)", "Scoped closure/helper inlining + scalar cell promotion with cross-target guard (1d2b1d5, PR #50); Tuple/Option/List get/pop SROA"),
+        ],
+    },
+    {
+        "target": "Native (LLVM -O3 / keel-obj-v15)",
+        "inv": "INV-087 · PR #48 / #50",
+        "headline": "01: 23.32→7.79 ms (2.99×) · 08: 0.57→0.31 ms (1.82×) · 04: 3.57→2.83 ms · 07: 15.20→12.27 ms",
+        "items": [
+            ("Const tables & switch-to-select", "llvm_const_tbl.keel const tables, dense switch-to-select, and immortal string constants"),
+            ("Fastcc & cold attributes", "Preflight / Mut fastcc, cold panic/deopt attrs, push_int_str, and alwaysinline_ir_limit = 90"),
+            ("Runtime freelists & QPC timer", "Wait-token/node freelists and QPC/hires timer path (note: 09 and 11 regressed vs W4; see delta table)"),
+            ("par_map guards & scalar worker", "Empty-nursery par_map guard and par_map scalar worker under keel-obj-v15"),
+        ],
+    },
+    {
+        "target": "CLR (.NET 11 CoreCLR / RyuJIT)",
+        "inv": "INV-087 · PR #47",
+        "headline": "01: 14.16→9.55 ms (1.48×) · 04: 8.98→7.34 ms (1.22×) · 07: 12.52→10.46 ms (1.20×)",
+        "items": [
+            ("Cross-call FastListI64", "clr_w5_opt.keel preserves FastListI64 across helper boundaries without re-boxing"),
+            ("Dominator BCE & overflow proofs", "Removes proven-safe array bounds and checked-arithmetic guards inside hot loops"),
+            ("Enum tag switch & async I/O", "Direct enum tag switch lowering and zero-ContinueWith async I/O in KeelClrRt.cs (02/08/09/11 slower vs W4)"),
+        ],
+    },
+    {
+        "target": "WASM (Wasm 1.0 MVP / Node V8)",
+        "inv": "INV-087 · PR #45",
+        "headline": "05: 87.90→35.84 ms (2.45×) · 06: 44.68→35.94 ms (1.24×) · 02: 149.26→130.93 ms (1.14×)",
+        "items": [
+            ("Loop outlining & diamond select", "wasm_w5_opt.keel outlines hot loops for V8 TurboFan and emits branchless pure diamond selects"),
+            ("UTF-8/String Layer B", "Tighter Layer B UTF-8/String handling across runtime and keel_wasm_host.mjs"),
+            ("Specialized array loops", "Removes generic dispatch inside typed array loops (03/07/08/09/11 regressed vs W4)"),
+        ],
+    },
+    {
+        "target": "JVM (JDK 21 / HotSpot 25)",
+        "inv": "INV-087 · PR #44",
+        "headline": "01: 27.34→20.64 ms (1.32×) · 06: 20.83→17.74 ms (1.17×) · 08: 4.83→4.00 ms · 09: 28.26→25.30 ms",
+        "items": [
+            ("Const table flattening & inline mux", "jvm_w5_opt.keel flattens constant lookup tables and inlines loop mux patterns"),
+            ("Hoisted primitive lists", "Keeps primitive list backing storage hoisted out of tight loops"),
+            ("parMapI64/F64 & timer heap", "Specialized primitive parallel maps and timer heap in KeelRt.java (07: 16.39→22.44 ms, 10: 266.36→297.00 ms)"),
+        ],
+    },
+]
+
+
 def load_json(path):
     p = pathlib.Path(path)
     if not p.is_file():
@@ -92,17 +151,27 @@ def index_wave(data):
     return out
 
 
-def build_payload(w4, ctrl, w2, w3):
+def build_payload(latest, ctrl, w2, w3, w4=None, wave_label="Wave 4", opt_evidence=None):
     hist = {
         "Control": {"sha": (ctrl or {}).get("meta", {}).get("keel_short_sha", "4edb2f2"), "data": index_wave(ctrl)},
         "Wave 2": {"sha": (w2 or {}).get("meta", {}).get("keel_short_sha", "4d59d0a"), "data": index_wave(w2)},
         "Wave 3": {"sha": (w3 or {}).get("meta", {}).get("keel_short_sha", "1b6189c"), "data": index_wave(w3)},
-        "Wave 4": {"sha": w4.get("meta", {}).get("keel_short_sha", "wave4"), "data": index_wave(w4)},
     }
+    if wave_label == "Wave 5":
+        hist["Wave 4"] = {"sha": (w4 or {}).get("meta", {}).get("keel_short_sha", "400cb6c"), "data": index_wave(w4)}
+        hist["Wave 5"] = {"sha": latest.get("meta", {}).get("keel_short_sha", "1d2b1d5"), "data": index_wave(latest)}
+        waves = ["Control", "Wave 2", "Wave 3", "Wave 4", "Wave 5"]
+        prev_wave = "Wave 4"
+        evidence = OPT_EVIDENCE_W5 if opt_evidence is None else opt_evidence
+    else:
+        hist["Wave 4"] = {"sha": latest.get("meta", {}).get("keel_short_sha", "wave4"), "data": index_wave(latest)}
+        waves = ["Control", "Wave 2", "Wave 3", "Wave 4"]
+        prev_wave = "Wave 3"
+        evidence = OPT_EVIDENCE if opt_evidence is None else opt_evidence
 
     benches = []
-    for bid in sorted(w4.get("benchmarks", {}).keys()):
-        bobj = w4["benchmarks"][bid]
+    for bid in sorted(latest.get("benchmarks", {}).keys()):
+        bobj = latest["benchmarks"][bid]
         rows = []
         for r in bobj.get("rows", []):
             name = r.get("name")
@@ -127,10 +196,7 @@ def build_payload(w4, ctrl, w2, w3):
                 "stderr": (r.get("stderr") or "")[:200] if r.get("status") != "OK" else "",
             }
             if name in KEEL_TARGETS:
-                entry["hist"] = {
-                    wk: hist[wk]["data"].get(bid, {}).get(name)
-                    for wk in ("Control", "Wave 2", "Wave 3", "Wave 4")
-                }
+                entry["hist"] = {wk: hist[wk]["data"].get(bid, {}).get(name) for wk in waves}
             rows.append(entry)
         # Document expected unsupported Rust WASM cases cleanly on 04,08..11
         if bid in ("04", "08", "09", "10", "11") and not any(x["name"] == "Rust WASM (Wasmtime)" for x in rows):
@@ -160,14 +226,21 @@ def build_payload(w4, ctrl, w2, w3):
             "rows": rows,
         })
 
+    keel_ver = latest.get("meta", {}).get("tool_versions", {}).get("keel", "keel")
     return {
-        "meta": w4.get("meta", {}),
-        "os": w4.get("os"),
-        "arch": w4.get("arch"),
-        "scale": w4.get("scale"),
+        "meta": latest.get("meta", {}),
+        "os": latest.get("os"),
+        "arch": latest.get("arch"),
+        "scale": latest.get("scale"),
+        "wave_label": wave_label,
+        "wave_short": wave_label.replace("Wave ", "W"),
+        "prev_wave": prev_wave,
+        "prev_short": prev_wave.replace("Wave ", "W"),
+        "waves": waves,
+        "keel_version": keel_ver,
         "hist_shas": {k: v["sha"] for k, v in hist.items()},
         "keel_targets": KEEL_TARGETS,
-        "opt_evidence": OPT_EVIDENCE,
+        "opt_evidence": evidence,
         "benchmarks": benches,
     }
 
@@ -439,6 +512,18 @@ function svgTicks(maxVal) {
   return [0, step, step * 2, step * 3, maxVal];
 }
 
+const WAVES = DATA.waves || ["Control", "Wave 2", "Wave 3", "Wave 4"];
+const PREV_WAVE = DATA.prev_wave || "Wave 3";
+const PREV_SHORT = DATA.prev_short || "W3";
+const CUR_SHORT = DATA.wave_short || "W4";
+const HIST_WAVES = WAVES.slice(0, -1);
+const REF_PEER = {
+  "Keel Native": "C (Clang -O3)",
+  "Keel CLR": ".NET 11 (JIT)",
+  "Keel JVM": "Java 25 (HotSpot JIT)",
+  "Keel WASM (V8)": "Node V8 (JS)",
+};
+
 function renderKPIs() {
   const host = document.getElementById("kpi-row");
   let totalOk = 0, totalExpected = 0, totalMismatch = 0;
@@ -449,7 +534,8 @@ function renderKPIs() {
     }
   }
   const cards = DATA.keel_targets.map(kt => {
-    const sC = [], s3 = [];
+    const sC = [], sPrev = [], sPeer = [];
+    const peer = REF_PEER[kt];
     let fastestW = 0;
     for (const b of DATA.benchmarks) {
       const okRows = b.rows.filter(r => r.status === "OK" && r.warm_median_ms > 0);
@@ -458,14 +544,17 @@ function renderKPIs() {
       if (!r) continue;
       if (minMs !== null && r.warm_median_ms <= minMs * 1.001) fastestW++;
       if (r.hist?.Control > 0) sC.push(r.hist.Control / r.warm_median_ms);
-      if (r.hist?.["Wave 3"] > 0) s3.push(r.hist["Wave 3"] / r.warm_median_ms);
+      if (r.hist?.[PREV_WAVE] > 0) sPrev.push(r.hist[PREV_WAVE] / r.warm_median_ms);
+      const pr = peer ? b.rows.find(x => x.name === peer && x.status === "OK" && x.warm_median_ms > 0) : null;
+      if (pr) sPeer.push(r.warm_median_ms / pr.warm_median_ms);
     }
-    const gC = geomean(sC), g3 = geomean(s3);
+    const gC = geomean(sC), gPrev = geomean(sPrev), gPeer = geomean(sPeer);
     const col = targetColor(kt, "keel");
+    const peerLine = gPeer && peer ? ` · ${fmtX(gPeer)} ${esc(peer.replace(" (HotSpot JIT)",""))}` : "";
     return `<div class="card">
       <div class="kpi-label"><span class="swatch" style="background:${col}"></span>${esc(kt)}</div>
-      <div class="kpi-val">${gC ? fmtX(gC) : "—"} <span class="muted" style="font-size:13px;font-weight:600">vs Ctrl</span></div>
-      <div class="kpi-sub">W3→W4 geomean: <strong style="color:${col}">${g3 ? fmtX(g3) : "—"}</strong> · ${s3.length} tests · #1 wins: ${fastestW}</div>
+      <div class="kpi-val">${gPrev ? fmtX(gPrev) : "—"} <span class="muted" style="font-size:13px;font-weight:600">vs ${esc(PREV_SHORT)}</span></div>
+      <div class="kpi-sub">Ctrl→${esc(CUR_SHORT)}: <strong style="color:${col}">${gC ? fmtX(gC) : "—"}</strong>${peerLine} · #1: ${fastestW}</div>
     </div>`;
   });
   host.innerHTML = cards.join("");
@@ -523,7 +612,7 @@ function renderGeomean() {
 }
 
 function renderWaveEvolution() {
-  const waves = ["Control", "Wave 2", "Wave 3", "Wave 4"];
+  const waves = WAVES;
   const common01_07 = ["01","02","03","04","05","06","07"];
   const series = DATA.keel_targets.map(kt => {
     const pts = waves.map(wk => {
@@ -541,7 +630,7 @@ function renderWaveEvolution() {
   const allVals = series.flatMap(s => s.pts.map(p => p.gm).filter(Boolean));
   const maxV = Math.max(...allVals, 1);
   const minV = Math.min(...allVals, 1);
-  const W = 620, H = 290, L = 58, R = 24, T = 26, B = 42;
+  const W = 640, H = 290, L = 58, R = 24, T = 26, B = 42;
   const pw = W - L - R, ph = H - T - B;
   const logY = v => T + ph - ((Math.log10(v) - Math.log10(minV * 0.7)) / (Math.log10(maxV * 1.25) - Math.log10(minV * 0.7))) * ph;
   const xAt = i => L + (i / (waves.length - 1)) * pw;
@@ -566,7 +655,10 @@ function renderWaveEvolution() {
       }
     });
   });
-  const xLabels = waves.map((w, i) => `<text x="${xAt(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${esc(w)} (${esc(DATA.hist_shas[w] || "")})</text>`).join("");
+  const xLabels = waves.map((w, i) => {
+    const shortW = w === "Control" ? "Ctrl" : w.replace("Wave ", "W");
+    return `<text x="${xAt(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11.5" fill="${mutedColor()}">${esc(shortW)} (${esc(DATA.hist_shas[w] || "")})</text>`;
+  }).join("");
   const legend = series.map(s => `<span style="margin-right:12px;font-size:12px"><span class="swatch" style="background:${targetColor(s.kt, "keel")}"></span>${esc(s.kt)}</span>`).join("");
   const el = document.getElementById("evolution-chart");
   el.innerHTML = `<div style="margin-bottom:6px">${legend}</div>
@@ -578,24 +670,33 @@ function renderWaveEvolution() {
     c.addEventListener("mouseleave", hideTip);
   });
   // Wave summary table
+  const tbHead = document.getElementById("evolution-thead");
+  if (tbHead) {
+    tbHead.innerHTML = `<tr><th>Target</th>${waves.map(w => `<th>${w === "Control" ? "Ctrl" : esc(w.replace("Wave ", "W"))}</th>`).join("")}<th>${esc(PREV_SHORT)}→${esc(CUR_SHORT)} (all)</th><th>Ctrl→${esc(CUR_SHORT)}</th></tr>`;
+  }
   const tb = document.getElementById("evolution-table");
   tb.innerHTML = series.map(s => {
-    const [pC, p2, p3, p4] = s.pts.map(p => p.gm);
+    const vals = s.pts.map(p => p.gm);
+    const pC = vals[0], pCur = vals[vals.length - 1];
+    const allRats = [];
+    for (const b of DATA.benchmarks) {
+      const r = b.rows.find(x => x.name === s.kt && x.status === "OK" && x.warm_median_ms > 0);
+      if (r && r.hist?.[PREV_WAVE] > 0) allRats.push(r.hist[PREV_WAVE] / r.warm_median_ms);
+    }
+    const gmPrev = geomean(allRats);
+    const cells = vals.map((v, idx) => `<td class="mono">${idx === vals.length - 1 ? `<strong>${fmt(v, 1)}</strong>` : fmt(v, 1)}</td>`).join("");
     return `<tr class="keel-row">
       <td><span class="swatch" style="background:${targetColor(s.kt, "keel")}"></span><strong>${esc(s.kt)}</strong></td>
-      <td class="mono">${fmt(pC, 1)}</td>
-      <td class="mono">${fmt(p2, 1)}</td>
-      <td class="mono">${fmt(p3, 1)}</td>
-      <td class="mono"><strong>${fmt(p4, 1)}</strong></td>
-      <td class="mono" style="color:${targetColor(s.kt, "keel")}"><strong>${p3 && p4 ? fmtX(p3/p4) : "—"}</strong></td>
-      <td class="mono" style="color:${targetColor(s.kt, "keel")}"><strong>${pC && p4 ? fmtX(pC/p4) : "—"}</strong></td>
+      ${cells}
+      <td class="mono" style="color:${targetColor(s.kt, "keel")}"><strong>${gmPrev ? fmtX(gmPrev) : "—"}</strong></td>
+      <td class="mono" style="color:${targetColor(s.kt, "keel")}"><strong>${pC && pCur ? fmtX(pC/pCur) : "—"}</strong></td>
     </tr>`;
   }).join("");
 }
 
 function renderEvidence() {
   document.getElementById("evidence-grid").innerHTML = DATA.opt_evidence.map(ev => `
-    <div class="muted-box">
+    <div class="muted-box" style="${ev.wide ? "grid-column:1 / -1" : ""}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <strong style="font-size:13.5px">${esc(ev.target)}</strong>
         <span class="badge">${esc(ev.inv)}</span>
@@ -621,7 +722,7 @@ function renderBenchSection(b) {
       if (sortCfg.col === "name") return r.name;
       if (sortCfg.col === "category") return r.category;
       if (sortCfg.col === "ratio") return (fastestWarm && r.warm_median_ms) ? r.warm_median_ms / fastestWarm : Infinity;
-      if (sortCfg.col === "w3_gain") return (r.hist?.["Wave 3"] && r.warm_median_ms) ? r.hist["Wave 3"] / r.warm_median_ms : -1;
+      if (sortCfg.col === "prev_gain") return (r.hist?.[PREV_WAVE] && r.warm_median_ms) ? r.hist[PREV_WAVE] / r.warm_median_ms : -1;
       if (sortCfg.col === "ctrl_gain") return (r.hist?.Control && r.warm_median_ms) ? r.hist.Control / r.warm_median_ms : -1;
       const v = metricVal(r, sortCfg.col);
       return v === null ? Infinity : v;
@@ -638,7 +739,7 @@ function renderBenchSection(b) {
   if (state.showHist && mKey === "warm_median_ms") {
     for (const r of chartRows) {
       if (r.hist) {
-        ["Control", "Wave 2", "Wave 3"].forEach(wk => {
+        HIST_WAVES.forEach(wk => {
           if (typeof r.hist[wk] === "number" && r.hist[wk] > maxV) maxV = r.hist[wk];
         });
       }
@@ -654,6 +755,7 @@ function renderBenchSection(b) {
               <text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${t >= 1000 ? (t/1000)+'k' : Number(t.toFixed(1))}</text>`;
   });
   let bars = "";
+  const histTags = HIST_WAVES.map(wk => [wk, wk === "Control" ? "C" : wk.replace("Wave ", "")]);
   chartRows.forEach((r, i) => {
     const val = metricVal(r, mKey);
     const y = topP + i * rowH;
@@ -662,12 +764,12 @@ function renderBenchSection(b) {
     const isK = DATA.keel_targets.includes(r.name);
     let histMarks = "";
     if (state.showHist && mKey === "warm_median_ms" && r.hist) {
-      [["Control", "C"], ["Wave 2", "2"], ["Wave 3", "3"]].forEach(([wk, tag]) => {
+      histTags.forEach(([wk, tag]) => {
         const hv = r.hist[wk];
         if (typeof hv === "number" && hv > 0) {
           const hx = labelW + svgBarScale(hv, maxV, barW);
           histMarks += `<line x1="${hx.toFixed(1)}" y1="${y + 6}" x2="${hx.toFixed(1)}" y2="${y + 24}" stroke="${mutedColor()}" stroke-width="1.5" stroke-dasharray="2,2"/>
-                        <text x="${hx.toFixed(1)}" y="${y + 4}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${tag}</text>`;
+                        <text x="${hx.toFixed(1)}" y="${y + 4}" text-anchor="middle" font-size="11" fill="${mutedColor()}">${tag}</text>`;
         }
       });
     }
@@ -687,9 +789,9 @@ function renderBenchSection(b) {
     </g>`;
   });
 
-  // Mini Keel 4-wave chart for this benchmark
-  const waves = ["Control", "Wave 2", "Wave 3", "Wave 4"];
-  const mW = 380, mH = 210, mL = 50, mR = 16, mT = 24, mB = 34;
+  // Mini Keel multi-wave chart for this benchmark
+  const waves = WAVES;
+  const mW = 390, mH = 210, mL = 50, mR = 16, mT = 24, mB = 34;
   const kRows = b.rows.filter(r => DATA.keel_targets.includes(r.name) && r.hist);
   const kVals = kRows.flatMap(r => waves.map(w => r.hist[w]).filter(v => typeof v === "number" && v > 0));
   let miniSvg = `<div class="muted" style="font-size:12px;padding:12px">No Keel history rows.</div>`;
@@ -714,7 +816,7 @@ function renderBenchSection(b) {
         mPaths += `<circle class="mini-pt" data-t="${esc(r.name)}" data-w="${esc(p.w)}" data-v="${fmt(p.v)} ms" cx="${xAt(p.i).toFixed(1)}" cy="${yAt(p.v).toFixed(1)}" r="3.8" fill="${col}"/>`;
       });
     });
-    const mX = waves.map((w, i) => `<text x="${xAt(i).toFixed(1)}" y="${mH - 10}" text-anchor="middle" font-size="12" fill="${mutedColor()}">${w === "Control" ? "Ctrl" : w.replace("Wave ","W")}</text>`).join("");
+    const mX = waves.map((w, i) => `<text x="${xAt(i).toFixed(1)}" y="${mH - 10}" text-anchor="middle" font-size="11.5" fill="${mutedColor()}">${w === "Control" ? "Ctrl" : w.replace("Wave ","W")}</text>`).join("");
     miniSvg = `<svg viewBox="0 0 ${mW} ${mH}" width="100%" style="max-width:${mW}px;display:block">
       <text x="${mL}" y="14" font-size="12" fill="${mutedColor()}">Keel Wave Trajectory (ms, log)</text>
       ${mGrid}${mPaths}${mX}
@@ -723,10 +825,10 @@ function renderBenchSection(b) {
 
   // Keel wave table mini-summary
   const kMiniTbl = kRows.map(r => {
-    const c = r.hist?.Control, w3 = r.hist?.["Wave 3"], w4 = r.warm_median_ms;
+    const c = r.hist?.Control, pv = r.hist?.[PREV_WAVE], cur = r.warm_median_ms;
     return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid ${borderColor()}">
       <span><span class="swatch" style="background:${targetColor(r.name, "keel")}"></span>${esc(r.name.replace("Keel ",""))}</span>
-      <span class="mono">${w4 ? fmt(w4)+'ms' : '—'} · <strong style="color:${targetColor(r.name,"keel")}">${w3 && w4 ? fmtX(w3/w4) : 'NEW'}</strong> vs W3 · ${c && w4 ? fmtX(c/w4) : '—'} vs C</span>
+      <span class="mono">${cur ? fmt(cur)+'ms' : '—'} · <strong style="color:${targetColor(r.name,"keel")}">${pv && cur ? fmtX(pv/cur) : 'NEW'}</strong> vs ${esc(PREV_SHORT)} · ${c && cur ? fmtX(c/cur) : '—'} vs C</span>
     </div>`;
   }).join("");
 
@@ -739,8 +841,8 @@ function renderBenchSection(b) {
     ["warm_min_ms", "Warm Min (ms)"],
     ["warm_max_ms", "Warm Max (ms)"],
     ["ratio", "× Fastest"],
-    ["w3_gain", "W3→W4"],
-    ["ctrl_gain", "Ctrl→W4"],
+    ["prev_gain", `${PREV_SHORT}→${CUR_SHORT}`],
+    ["ctrl_gain", `Ctrl→${CUR_SHORT}`],
     ["cold_wall_ms", "Cold (ms)"],
     ["warm_cpu_ms", "CPU (ms / %)"],
     ["peak_rss_mb", "RAM (MB)"],
@@ -755,7 +857,7 @@ function renderBenchSection(b) {
   const tbody = sorted.map((r, i) => {
     const isK = DATA.keel_targets.includes(r.name);
     const ratio = (fastestWarm && r.warm_median_ms) ? r.warm_median_ms / fastestWarm : null;
-    const w3g = (r.hist?.["Wave 3"] && r.warm_median_ms) ? r.hist["Wave 3"] / r.warm_median_ms : null;
+    const pvg = (r.hist?.[PREV_WAVE] && r.warm_median_ms) ? r.hist[PREV_WAVE] / r.warm_median_ms : null;
     const cg = (r.hist?.Control && r.warm_median_ms) ? r.hist.Control / r.warm_median_ms : null;
     const badge = r.status === "OK" && r.parity_ok
       ? `<span class="badge badge-ok">OK</span>`
@@ -770,7 +872,7 @@ function renderBenchSection(b) {
       <td class="mono">${fmt(r.warm_min_ms)}</td>
       <td class="mono">${fmt(r.warm_max_ms)}</td>
       <td class="mono">${fmtX(ratio)}</td>
-      <td class="mono">${w3g ? fmtX(w3g) : '—'}</td>
+      <td class="mono">${pvg ? fmtX(pvg) : '—'}</td>
       <td class="mono">${cg ? fmtX(cg) : '—'}</td>
       <td class="mono">${fmt(r.cold_wall_ms, 1)}</td>
       <td class="mono">${r.warm_cpu_ms !== null ? `${fmt(r.warm_cpu_ms, 0)} (${Math.round(r.warm_cpu_pct||0)}%)` : '—'}</td>
@@ -780,6 +882,7 @@ function renderBenchSection(b) {
     </tr>`;
   }).join("");
 
+  const histLegend = histTags.map(([, tag]) => tag).join("/");
   sec.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
       <div>
@@ -791,7 +894,7 @@ function renderBenchSection(b) {
     <div class="bench-grid">
       <div class="muted-box" style="overflow-x:auto">
         <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">
-          <text x="${labelW}" y="15" font-size="12" fill="${mutedColor()}">${esc(METRIC_LABELS[mKey])} · ${state.scale.toUpperCase()}${state.showHist && mKey === "warm_median_ms" ? " (C/2/3 = Keel Control/W2/W3)" : ""}</text>
+          <text x="${labelW}" y="15" font-size="12" fill="${mutedColor()}">${esc(METRIC_LABELS[mKey])} · ${state.scale.toUpperCase()}${state.showHist && mKey === "warm_median_ms" ? ` (${histLegend} = Keel prior waves)` : ""}</text>
           ${ticks}${bars}
         </svg>
       </div>
@@ -816,7 +919,7 @@ function renderBenchSection(b) {
     th.addEventListener("click", () => {
       const bid = th.dataset.bid, col = th.dataset.col;
       const prev = state.sortBy[bid] || { col: state.metric, dir: 1 };
-      state.sortBy[bid] = { col, dir: prev.col === col ? -prev.dir : (col === "w3_gain" || col === "ctrl_gain" ? -1 : 1) };
+      state.sortBy[bid] = { col, dir: prev.col === col ? -prev.dir : (col === "prev_gain" || col === "ctrl_gain" ? -1 : 1) };
       renderBenchSection(b);
     });
   });
@@ -844,7 +947,7 @@ function init() {
   const m = DATA.meta || {};
   const tv = m.tool_versions || {};
   document.getElementById("meta-line").textContent =
-    `${DATA.os} ${DATA.arch} · ${m.cpu || ""} (${m.cpu_count || ""} threads) · Keel ${m.keel_short_sha || "wave4"} · scale=${DATA.scale} · ${m.timestamp_utc || ""}`;
+    `${DATA.os} ${DATA.arch} · ${m.cpu || ""} (${m.cpu_count || ""} threads) · ${DATA.keel_version || "keel"} @ ${m.keel_short_sha || ""} · scale=${DATA.scale} · ${m.timestamp_utc || ""}`;
   document.getElementById("toolchain-pills").innerHTML = Object.entries(tv)
     .map(([k, v]) => `<span class="badge mono">${esc(k)}: ${esc(String(v).slice(0, 42))}</span>`).join(" ");
 
@@ -880,6 +983,30 @@ init();
 
 
 def render_html(payload, artifact_mode=False):
+    wave_label = payload.get("wave_label", "Wave 4")
+    wave_count = len(payload.get("waves", []))
+    keel_ver = payload.get("keel_version", "keel")
+    keel_sha = payload.get("meta", {}).get("keel_short_sha", "")
+    is_w5 = wave_label == "Wave 5"
+    archive_links = (
+        ' <a class="badge" href="./wave5_illustrated_report.html">Illustrated Report</a>'
+        ' <a class="badge" href="./wave4_full_benchmark_report.html">Wave 4 Archive</a>'
+        ' <a class="badge" href="./wave4_illustrated_report.html">Wave 4 Illustrated</a>'
+        if is_w5
+        else ' <span class="badge">keel-benchmarks v1.0.1</span>'
+    )
+    meth_reps = (
+        "AOT/Native peers and <code>Keel Native</code> / <code>Keel CLR</code> / <code>Keel JVM</code> run <code>1w/3r</code>, "
+        "peer JITs (HotSpot/CoreCLR/GraalVM/Node JS) run <code>3w/5r</code>, "
+        "and <code>Keel WASM (V8)</code> runs <code>0w/1r</code> (matching historical Control/W2/W3/W4; includes Liftoff→TurboFan OSR compile time)."
+        if is_w5
+        else "AOT/Native targets <code>1w/3r</code>, HotSpot/CoreCLR/Keel JVM/Keel CLR/Node JS <code>3w/5r</code>, Keel WASM (V8) <code>0w/1r</code> (matching historical Control/W2/W3; includes Liftoff→TurboFan OSR compile time)."
+    )
+    ev_title = (
+        "Wave 5 Compiler / IR / Runtime Optimization Evidence (INV-087)"
+        if is_w5
+        else "Wave 4 Bytecode / CIL / IR / I/O Optimization Evidence"
+    )
     data_json = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
     head_extra = (
         '<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>\n'
@@ -896,7 +1023,7 @@ def render_html(payload, artifact_mode=False):
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Keel Wave 4 Benchmarks</title>
+<title>Keel {html.escape(wave_label)} Benchmarks</title>
 {head_extra}
 </head>
 <body {body_cls}>
@@ -933,16 +1060,17 @@ def render_html(payload, artifact_mode=False):
   <section id="overview" class="card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
       <div>
-        <h1 class="h1">Keel Wave 4 — Full Benchmark Report (All Languages × 01..11)</h1>
+        <h1 class="h1">Keel {html.escape(wave_label)} — Full Benchmark Report (All Languages × 01..11)</h1>
         <div id="meta-line" class="muted mono" style="font-size:12px;margin-top:6px"></div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span id="parity-badge" class="badge badge-ok">Parity</span>
-        <span class="badge">keel-benchmarks v1.0.1</span>
+        <span class="badge mono">{html.escape(keel_ver)} @ {html.escape(keel_sha)}</span>
+        {archive_links}
       </div>
     </div>
     <div id="toolchain-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px"></div>
-    <div class="muted" style="font-size:12px;margin-top:10px">Methodology: quiet-host Ryzen 7 7800X3D · <code>--scale full --keel-vm-reps jit</code> · AOT/Native targets <code>1w/3r</code>, HotSpot/CoreCLR/Keel JVM/Keel CLR/Node JS <code>3w/5r</code>, Keel WASM (V8) <code>0w/1r</code> (matching historical Control/W2/W3; includes Liftoff→TurboFan OSR compile time). Dual Heap + Arena rows shown on <code>02</code> for C, Rust, and Rust WASM. Historical Keel Control/W2/W3 baselines loaded from prior same-host JSON runs.</div>
+    <div class="muted" style="font-size:12px;margin-top:10px">Methodology: quiet-host Ryzen 7 7800X3D · <code>--scale full</code> · {meth_reps} Dual Heap + Arena rows shown on <code>02</code> for C, Rust, and Rust WASM. Historical Keel baselines loaded from prior same-host JSON runs.</div>
   </section>
 
   <div id="kpi-row" class="grid-4 gap-top"></div>
@@ -961,11 +1089,11 @@ def render_html(payload, artifact_mode=False):
     </section>
 
     <section class="card">
-      <h2 class="section-title">Keel 4-Wave Evolution (01–07 Geomean, ms)</h2>
+      <h2 class="section-title">Keel {wave_count}-Wave Evolution (01–07 Geomean, ms)</h2>
       <div id="evolution-chart" style="overflow-x:auto"></div>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Target</th><th>Ctrl</th><th>W2</th><th>W3</th><th>W4</th><th>W3→W4</th><th>Ctrl→W4</th></tr></thead>
+          <thead id="evolution-thead"></thead>
           <tbody id="evolution-table"></tbody>
         </table>
       </div>
@@ -973,7 +1101,7 @@ def render_html(payload, artifact_mode=False):
   </div>
 
   <section class="card gap-top">
-    <h2 class="section-title">Wave 4 Bytecode / CIL / IR / I/O Optimization Evidence</h2>
+    <h2 class="section-title">{html.escape(ev_title)}</h2>
     <div id="evidence-grid" class="grid-2" style="margin-top:10px"></div>
   </section>
 
@@ -989,20 +1117,35 @@ def render_html(payload, artifact_mode=False):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wave4", required=True)
+    ap.add_argument("--wave5", default=None, help="Path to Wave 5 JSON dataset (generates 5-wave report)")
+    ap.add_argument("--wave4", default=DEFAULT_HIST["wave4"], help="Path to Wave 4 JSON dataset")
     ap.add_argument("--control", default=DEFAULT_HIST["control"])
     ap.add_argument("--wave2", default=DEFAULT_HIST["wave2"])
     ap.add_argument("--wave3", default=DEFAULT_HIST["wave3"])
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", default=None)
     ap.add_argument("--artifact-out", default=None)
     args = ap.parse_args()
 
-    w4 = load_json(args.wave4)
-    if not w4:
-        print(f"ERROR: missing wave4 JSON {args.wave4}", file=sys.stderr)
-        return 1
-    payload = build_payload(w4, load_json(args.control), load_json(args.wave2), load_json(args.wave3))
-    out_p = pathlib.Path(args.out)
+    if args.wave5:
+        latest = load_json(args.wave5)
+        if not latest:
+            print(f"ERROR: missing wave5 JSON {args.wave5}", file=sys.stderr)
+            return 1
+        w4 = load_json(args.wave4)
+        payload = build_payload(latest, load_json(args.control), load_json(args.wave2), load_json(args.wave3), w4=w4, wave_label="Wave 5")
+        out_path = args.out or str(_RESULTS_DIR / "wave5_full_benchmark_report.html")
+    else:
+        w4 = load_json(args.wave4)
+        if not w4:
+            print(f"ERROR: missing wave4 JSON {args.wave4}", file=sys.stderr)
+            return 1
+        payload = build_payload(w4, load_json(args.control), load_json(args.wave2), load_json(args.wave3), wave_label="Wave 4")
+        if not args.out:
+            print("ERROR: --out is required in Wave 4 mode", file=sys.stderr)
+            return 1
+        out_path = args.out
+
+    out_p = pathlib.Path(out_path)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     out_p.write_text(render_html(payload, artifact_mode=False), encoding="utf-8")
     print(f"Wrote standalone HTML -> {out_p} ({out_p.stat().st_size} bytes)")
