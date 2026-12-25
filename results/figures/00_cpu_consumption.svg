@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 488" width="1080" height="488" role="img" aria-label="CPU Consumption — Sum CPU/iter &amp; Utilization (keel 1.3.0 @ 4875c6f)">
+  <rect x="1" y="1" width="1078" height="486" rx="14" fill="#121a27" stroke="#243249" stroke-width="2"/>
+  <text x="24" y="34" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="700">CPU Consumption — Sum CPU/iter &amp; Utilization (keel 1.3.0 @ 4875c6f)</text>
+  <text x="24" y="54" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12">Amortized user + kernel CPU time per iteration across all 11 workloads (Win32 GetProcessTimes, 15.625 ms tick quantum)</text>
+  <line x1="24" y1="66" x2="1056" y2="66" stroke="#243249" stroke-width="1"/>
+  <rect x="24" y="78" width="600" height="390" rx="10" fill="#182233" stroke="#243249"/>
+  <text x="40" y="99" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700">Total Amortized CPU / iter Across All 11 Workloads (Sum CPU/it, ms)</text>
+  <rect x="30" y="114.0" width="588" height="19" rx="4" fill="#121a27" opacity="0.85"/>
+  <text x="192" y="127.0" text-anchor="end" fill="#22d3ee" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="700">Keel Native</text>
+  <rect x="200" y="118.0" width="29.7" height="12" rx="3" fill="#22d3ee" opacity="1.0"/>
+  <text x="235.7" y="127.0" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="700">367.2 ms (36%)</text>
+  <text x="192" y="148.8" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">Go</text>
+  <rect x="200" y="139.8" width="36.1" height="12" rx="3" fill="#34d399" opacity="0.80"/>
+  <text x="242.1" y="148.8" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">445.3 ms (120%)</text>
+  <text x="192" y="170.6" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">C (Clang -O3)</text>
+  <rect x="200" y="161.6" width="43.7" height="12" rx="3" fill="#34d399" opacity="0.80"/>
+  <text x="249.7" y="170.6" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">539.1 ms (101%)</text>
+  <text x="192" y="192.4" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">Rust (-O3)</text>
+  <rect x="200" y="183.4" width="51.6" height="12" rx="3" fill="#34d399" opacity="0.80"/>
+  <text x="257.6" y="192.4" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">636.7 ms (103%)</text>
+  <text x="192" y="214.2" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">.NET 11 (NativeAOT)</text>
+  <rect x="200" y="205.2" width="52.5" height="12" rx="3" fill="#c084fc" opacity="0.80"/>
+  <text x="258.5" y="214.2" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">648.4 ms (188%)</text>
+  <text x="192" y="236.0" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">GraalVM 25 Native</text>
+  <rect x="200" y="227.0" width="60.8" height="12" rx="3" fill="#fbbf24" opacity="0.80"/>
+  <text x="266.8" y="236.0" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">750.0 ms (102%)</text>
+  <rect x="30" y="244.8" width="588" height="19" rx="4" fill="#121a27" opacity="0.85"/>
+  <text x="192" y="257.8" text-anchor="end" fill="#a78bfa" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="700">Keel CLR</text>
+  <rect x="200" y="248.8" width="90.3" height="12" rx="3" fill="#a78bfa" opacity="1.0"/>
+  <text x="296.3" y="257.8" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="700">1,115.2 ms (110%)</text>
+  <text x="192" y="279.6" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">.NET 11 (JIT)</text>
+  <rect x="200" y="270.6" width="90.5" height="12" rx="3" fill="#c084fc" opacity="0.80"/>
+  <text x="296.5" y="279.6" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">1,117.2 ms (248%)</text>
+  <text x="192" y="301.4" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">Node V8 (JS)</text>
+  <rect x="200" y="292.4" width="103.2" height="12" rx="3" fill="#f472b6" opacity="0.80"/>
+  <text x="309.2" y="301.4" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">1,273.4 ms (108%)</text>
+  <rect x="30" y="310.20000000000005" width="588" height="19" rx="4" fill="#121a27" opacity="0.85"/>
+  <text x="192" y="323.20000000000005" text-anchor="end" fill="#f59e0b" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="700">Keel JVM</text>
+  <rect x="200" y="314.20000000000005" width="108.4" height="12" rx="3" fill="#f59e0b" opacity="1.0"/>
+  <text x="314.4" y="323.20000000000005" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="700">1,337.9 ms (216%)</text>
+  <text x="192" y="345.0" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">Java 25 (HotSpot JIT)</text>
+  <rect x="200" y="336.0" width="111.4" height="12" rx="3" fill="#fbbf24" opacity="0.80"/>
+  <text x="317.4" y="345.0" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">1,375.0 ms (298%)</text>
+  <text x="192" y="366.8" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">OCaml 5.5</text>
+  <rect x="200" y="357.8" width="120.6" height="12" rx="3" fill="#34d399" opacity="0.80"/>
+  <text x="326.6" y="366.8" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">1,488.3 ms (156%)</text>
+  <text x="192" y="388.6" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">GraalVM 25 (JIT)</text>
+  <rect x="200" y="379.6" width="128.3" height="12" rx="3" fill="#fbbf24" opacity="0.80"/>
+  <text x="334.3" y="388.6" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">1,584.0 ms (291%)</text>
+  <text x="192" y="410.40000000000003" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="400">Haskell (GHC -O2)</text>
+  <rect x="200" y="401.40000000000003" width="143.0" height="12" rx="3" fill="#34d399" opacity="0.80"/>
+  <text x="349.0" y="410.40000000000003" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="400">1,765.6 ms (229%)</text>
+  <rect x="30" y="419.2" width="588" height="19" rx="4" fill="#121a27" opacity="0.85"/>
+  <text x="192" y="432.2" text-anchor="end" fill="#fb7185" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.8" font-weight="700">Keel WASM (V8)</text>
+  <rect x="200" y="423.2" width="300.0" height="12" rx="3" fill="#fb7185" opacity="1.0"/>
+  <text x="506.0" y="432.2" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="700">3,703.1 ms (149%)</text>
+  <text x="40" y="454" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.8">Arithmetic Sum CPU/it avoids 0-tick dropout bias (Win32 GetProcessTimes 15.625 ms quantum). Rust WASM (6/11) omitted.</text>
+  <rect x="640" y="78" width="416" height="390" rx="10" fill="#182233" stroke="#243249"/>
+  <text x="656" y="99" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700">Wave 5 → Wave 6 CPU/it &amp; Avg CPU%</text>
+  <text x="656" y="126" fill="#22d3ee" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700">Keel Native</text>
+  <text x="1040" y="126" text-anchor="end" fill="#fbbf24" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">+8.0% (36% avg)</text>
+  <text x="656" y="144" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">W5</text>
+  <rect x="680" y="135" width="24.5" height="11" rx="3" fill="#22d3ee" opacity="0.38"/>
+  <text x="710.5" y="144" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">339.8 ms</text>
+  <text x="656" y="160" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">W6</text>
+  <rect x="680" y="151" width="26.4" height="11" rx="3" fill="#22d3ee"/>
+  <text x="712.4" y="160" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">367.2 ms</text>
+  <text x="656" y="192" fill="#f59e0b" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700">Keel JVM</text>
+  <text x="1040" y="192" text-anchor="end" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">-31.9% (216% avg)</text>
+  <text x="656" y="210" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">W5</text>
+  <rect x="680" y="201" width="141.4" height="11" rx="3" fill="#f59e0b" opacity="0.38"/>
+  <text x="827.4" y="210" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">1,964.8 ms</text>
+  <text x="656" y="226" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">W6</text>
+  <rect x="680" y="217" width="96.3" height="11" rx="3" fill="#f59e0b"/>
+  <text x="782.3" y="226" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">1,337.9 ms</text>
+  <text x="656" y="258" fill="#a78bfa" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700">Keel CLR</text>
+  <text x="1040" y="258" text-anchor="end" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">-22.4% (110% avg)</text>
+  <text x="656" y="276" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">W5</text>
+  <rect x="680" y="267" width="103.5" height="11" rx="3" fill="#a78bfa" opacity="0.38"/>
+  <text x="789.5" y="276" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">1,437.5 ms</text>
+  <text x="656" y="292" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">W6</text>
+  <rect x="680" y="283" width="80.3" height="11" rx="3" fill="#a78bfa"/>
+  <text x="766.3" y="292" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">1,115.2 ms</text>
+  <text x="656" y="324" fill="#fb7185" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700">Keel WASM (V8)</text>
+  <text x="1040" y="324" text-anchor="end" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">-4.8% (149% avg)</text>
+  <text x="656" y="342" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">W5</text>
+  <rect x="680" y="333" width="280.0" height="11" rx="3" fill="#fb7185" opacity="0.38"/>
+  <text x="966.0" y="342" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">3,890.6 ms</text>
+  <text x="656" y="358" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">W6</text>
+  <rect x="680" y="349" width="266.5" height="11" rx="3" fill="#fb7185"/>
+  <text x="952.5" y="358" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8" font-weight="700">3,703.1 ms</text>
+  <line x1="656" y1="388" x2="1040" y2="388" stroke="#243249"/>
+  <text x="656" y="408" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700">CPU Methodology Caveats</text>
+  <text x="656" y="425" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10">• W6 Keel JVM/CLR ran 3+5=8 iters (--keel-vm-reps jit)</text>
+  <text x="656" y="440" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10">  vs W5 1+3=4 (auto); CPU/it = warm_cpu_ms / (w + r).</text>
+  <text x="656" y="455" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10">• Keel Native 367.2 ms is lowest (-31.9% vs C, -42.3% vs Rust).</text>
+</svg>

@@ -20,6 +20,7 @@ DEFAULT_HIST = {
     "wave2": str(_RESULTS_DIR / "wave2_all4_final.json"),
     "wave3": str(_RESULTS_DIR / "wave3_all4_final.json"),
     "wave4": str(_RESULTS_DIR / "wave4_full_all_langs.json"),
+    "wave5": str(_RESULTS_DIR / "wave5_full_all_langs.json"),
 }
 
 OPT_EVIDENCE = [
@@ -132,6 +133,70 @@ OPT_EVIDENCE_W5 = [
 ]
 
 
+OPT_EVIDENCE_W6 = [
+    {
+        "target": "Shared IR & std.net",
+        "inv": "PR #59 · Zero-Seed",
+        "wide": True,
+        "headline": "Zero-copy write_all, bounded buffer-helper inlining, and post-SROA / Mut opt rerun (keellang/keel 3fdf4a5)",
+        "items": [
+            ("Zero-copy write_all (std/src/net.keel)", "Full-buffer off == 0 && step_end == total fast path passes data directly into AsyncIoOp(\"tcp_write\")"),
+            ("Bounded buffer-helper inline (ir_inline.keel)", "Inlines TUnit helpers taking MutList[Int|Float] or scoped mut Bytes (ref_count <= 2, calls == 0) with alias/effect guards"),
+            ("Post-SROA optimize_mut_func (ir_opt.keel)", "Reruns / Mut local optimization after inline/SROA (disabling field forwarding/CFG simp on record .Copy for FIP safety)"),
+        ],
+    },
+    {
+        "target": "Native (LLVM -O3 + C Runtime)",
+        "inv": "PR #61 · Seeds 786e52b",
+        "headline": "Lowest Sum CPU/it of all 15 targets: 367.2 ms (-31.9% vs C 539.1 ms) · 07: 12.27→8.73 ms (-28.9%, RSS -7.4%)",
+        "items": [
+            ("LLVM passes (aecfea4)", "Dead-dst scalar pop, reverse-use-count DCE, non-escaping UTF-8 s.bytes() views, guarded mutable loop versioning, TBAA gating at -O0, parallel bootstrap_emit -j"),
+            ("C runtime (49f432f)", "CoW MutMap/MutSet snapshot(), ByteBuf 16→64, fast Win32 CreateFileW/ReadFile (PIPE fix), cached mutex guard, pooled task frames & 9 net continuations, IOCP trim"),
+            ("Consolidated 3-OS seeds (786e52b)", "Single refresh pinned at aecfea4 (stage2.ll == stage3.ll, SHA-256 166ec2cd…); confirmed W5→W6 regressions on 01 (+40.3%) and 09 (+27.6%) tracked for Wave 6.1"),
+        ],
+    },
+    {
+        "target": "JVM (JDK 21 / HotSpot 25)",
+        "inv": "PR #57 · Zero-Seed",
+        "headline": "Wall GM -24.2% (28.46→21.58 ms, 2.575×→1.993× C) · Sum CPU/it -31.9% (1,964.8→1,337.9 ms, below Java 25)",
+        "items": [
+            ("LongRing channel & NULL_MSG (KeelRt.java)", "Unboxed primitive FIFO ring across mixed Long/object sends plus null-message NPE fix"),
+            ("CoW KTable/KSet & popDiscard", "Copy-on-write snapshot(), dead-dst insert, and zero-alloc primitive KList.popDiscard() (65 recompiled major-65 .class)"),
+            ("UTF-8 views & parMapI64", "Non-escaping Utf8View byte views and lower-overhead parMapI64 dispatch; RSS grew under 3+5=8 JIT iters vs W5 1+3=4 (02: 661.3 MB)"),
+        ],
+    },
+    {
+        "target": "CLR (.NET 11 CoreCLR / RyuJIT)",
+        "inv": "PR #56 · Zero-Seed",
+        "headline": "Sum CPU/it -22.4% (1,437.5→1,115.2 ms, matching .NET 11 JIT 1,117.2 ms at 110% vs 248% avg CPU%)",
+        "items": [
+            ("Pooled async I/O & lazy CTS (KeelClrRt.cs)", "Pools >= 256B socket reads and allocates CancellationTokenSource only on truly asynchronous completion"),
+            ("CoW Table & dead-dst ops", "CoW Table.Clone()/Detach() sized from old.Count, zero-Option popDiscard/insert, primitive par.map, non-mutating SnapshotBoxedList()"),
+            ("UTF-8 views & regressions", "UTF-8 byte views in clr_w5_opt.keel; confirmed W5→W6 regressions on 01 (9.55→13.09 ms) and 07 (10.46→12.66 ms)"),
+        ],
+    },
+    {
+        "target": "WASM (Wasm 1.0 MVP / Node V8)",
+        "inv": "PR #58 · Wasm_abi v3",
+        "headline": "Sum CPU -4.8% (3,890.6→3,703.1 ms) · 05: 35.84→33.09 ms · 06: 35.94→32.15 ms · 11: 184.03→161.63 ms",
+        "items": [
+            ("Async fast paths & bounded turns", "Inline uncontended channel send/recv, sync with_lock guard cache, vmTicks = 4096 guarded by scheduler.noImplicitYield"),
+            ("CoW & Map._entries cache", "Caches immutable Map._entries, CoW snapshot(), dead-dst pop/insert (site.discard), non-escaping UTF-8 views"),
+            ("Same-block byte_len fold", "Post-verified single-use s.bytes().len folding in wasm_w5_opt.keel under strict Wasm_abi v3 (7 imports / 4 exports)"),
+        ],
+    },
+    {
+        "target": "Phase 3 Build, Test & Z3",
+        "inv": "PR #54 / #55 · Zero-Seed",
+        "headline": "Warm tests/self_hosted 65.17s → 22.93s (2.84×) · Sharded -O0 Stage 1 & batched Z3",
+        "items": [
+            ("Bootstrap & harness (PR #54)", "Sharded -O0 Stage 1 link with monotonic timeout= forwarding, exact Condition CPU permit pool, sharded ll1 & FV-4 fallback"),
+            ("Prewarm, stamp v3 & batched Z3 (PR #55)", "Fixed cold test DAG overlay prewarm, early_bin_key v2, content-derived keel-stamp-v3, deferred test staging, file-batched Z3 with binary bisect"),
+        ],
+    },
+]
+
+
 def load_json(path):
     p = pathlib.Path(path)
     if not p.is_file():
@@ -151,13 +216,20 @@ def index_wave(data):
     return out
 
 
-def build_payload(latest, ctrl, w2, w3, w4=None, wave_label="Wave 4", opt_evidence=None):
+def build_payload(latest, ctrl, w2, w3, w4=None, w5=None, wave_label="Wave 4", opt_evidence=None):
     hist = {
         "Control": {"sha": (ctrl or {}).get("meta", {}).get("keel_short_sha", "4edb2f2"), "data": index_wave(ctrl)},
         "Wave 2": {"sha": (w2 or {}).get("meta", {}).get("keel_short_sha", "4d59d0a"), "data": index_wave(w2)},
         "Wave 3": {"sha": (w3 or {}).get("meta", {}).get("keel_short_sha", "1b6189c"), "data": index_wave(w3)},
     }
-    if wave_label == "Wave 5":
+    if wave_label == "Wave 6":
+        hist["Wave 4"] = {"sha": (w4 or {}).get("meta", {}).get("keel_short_sha", "400cb6c"), "data": index_wave(w4)}
+        hist["Wave 5"] = {"sha": (w5 or {}).get("meta", {}).get("keel_short_sha", "1d2b1d5"), "data": index_wave(w5)}
+        hist["Wave 6"] = {"sha": latest.get("meta", {}).get("keel_short_sha", "4875c6f"), "data": index_wave(latest)}
+        waves = ["Control", "Wave 2", "Wave 3", "Wave 4", "Wave 5", "Wave 6"]
+        prev_wave = "Wave 5"
+        evidence = OPT_EVIDENCE_W6 if opt_evidence is None else opt_evidence
+    elif wave_label == "Wave 5":
         hist["Wave 4"] = {"sha": (w4 or {}).get("meta", {}).get("keel_short_sha", "400cb6c"), "data": index_wave(w4)}
         hist["Wave 5"] = {"sha": latest.get("meta", {}).get("keel_short_sha", "1d2b1d5"), "data": index_wave(latest)}
         waves = ["Control", "Wave 2", "Wave 3", "Wave 4", "Wave 5"]
@@ -176,6 +248,10 @@ def build_payload(latest, ctrl, w2, w3, w4=None, wave_label="Wave 4", opt_eviden
         for r in bobj.get("rows", []):
             name = r.get("name")
             w_runs = r.get("warm_runs_ms") or []
+            wu = r.get("warmup") or 0
+            rn = r.get("runs") or 0
+            total_it = wu + rn
+            w_cpu = r.get("warm_cpu_ms")
             entry = {
                 "name": name,
                 "category": r.get("category", "other"),
@@ -187,12 +263,17 @@ def build_payload(latest, ctrl, w2, w3, w4=None, wave_label="Wave 4", opt_eviden
                 "warm_max_ms": r.get("warm_max_ms"),
                 "warm_runs_ms": w_runs,
                 "cold_wall_ms": r.get("cold_wall_ms"),
-                "warm_cpu_ms": r.get("warm_cpu_ms"),
+                "cold_cpu_ms": r.get("cold_cpu_ms"),
+                "cold_cpu_pct": r.get("cold_cpu_pct"),
+                "warm_cpu_ms": w_cpu,
                 "warm_cpu_pct": r.get("warm_cpu_pct"),
+                "cpu_per_iter_ms": (w_cpu / total_it) if (w_cpu is not None and total_it > 0) else None,
+                "total_iters": total_it,
                 "peak_rss_mb": r.get("peak_rss_mb"),
+                "peak_commit_mb": r.get("peak_commit_mb"),
                 "bin_kb": r.get("bin_kb"),
-                "warmup": r.get("warmup"),
-                "runs": r.get("runs"),
+                "warmup": wu,
+                "runs": rn,
                 "stderr": (r.get("stderr") or "")[:200] if r.get("status") != "OK" else "",
             }
             if name in KEEL_TARGETS:
@@ -211,9 +292,14 @@ def build_payload(latest, ctrl, w2, w3, w4=None, wave_label="Wave 4", opt_eviden
                 "warm_max_ms": None,
                 "warm_runs_ms": [],
                 "cold_wall_ms": None,
+                "cold_cpu_ms": None,
+                "cold_cpu_pct": None,
                 "warm_cpu_ms": None,
                 "warm_cpu_pct": None,
+                "cpu_per_iter_ms": None,
+                "total_iters": 0,
                 "peak_rss_mb": None,
+                "peak_commit_mb": None,
                 "bin_kb": None,
                 "warmup": 0,
                 "runs": 0,
@@ -406,8 +492,12 @@ const METRIC_LABELS = {
   warm_median_ms: "Warm Median (ms)",
   warm_min_ms: "Warm Min (ms)",
   cold_wall_ms: "Cold Wall (ms)",
-  warm_cpu_ms: "Warm CPU (ms)",
-  peak_rss_mb: "Peak RAM (MB)",
+  cpu_per_iter_ms: "CPU / iter (ms)",
+  warm_cpu_ms: "Warm CPU Total (ms)",
+  cold_cpu_ms: "Cold CPU (ms)",
+  warm_cpu_pct: "Warm CPU (%)",
+  peak_rss_mb: "Peak RSS (MB)",
+  peak_commit_mb: "Peak Commit (MB)",
   bin_kb: "Artifact Size (KB)",
 };
 
@@ -492,7 +582,7 @@ function rowVisible(row) {
 }
 
 function svgBarScale(val, maxVal, width) {
-  if (val === null || maxVal <= 0) return 0;
+  if (val === null || val <= 0 || maxVal <= 0) return 0;
   if (state.scale === "log") {
     const lo = Math.max(0.1, Math.min(val, 0.25));
     const lv = Math.log10(Math.max(val, lo) + 0.05) - Math.log10(0.05);
@@ -571,7 +661,7 @@ function renderGeomean() {
   const counts = {};
   for (const b of DATA.benchmarks) {
     if (allowIds && !allowIds.has(b.id)) continue;
-    const ok = b.rows.filter(r => r.status === "OK" && r.warm_median_ms > 0);
+    const ok = b.rows.filter(r => r.status === "OK" && r.warm_median_ms > 0 && !r.name.endsWith(", Arena)"));
     if (!ok.length) continue;
     const best = Math.min(...ok.map(r => r.warm_median_ms));
     for (const r of ok) {
@@ -602,7 +692,7 @@ function renderGeomean() {
   });
   const el = document.getElementById("geomean-chart");
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">
-    <text x="${labelW}" y="12" font-size="12" fill="${mutedColor()}">Geomean × Fastest (lower is better · n = workloads completed)</text>
+    <text x="${labelW}" y="12" font-size="12" fill="${mutedColor()}">Geomean × Fastest (lower is better · n = positive timing workloads)</text>
     ${bars}
   </svg>`;
   el.querySelectorAll(".bar-g").forEach(g => {
@@ -641,6 +731,7 @@ function renderWaveEvolution() {
              <text x="${L - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="${mutedColor()}">${v >= 1000 ? (v/1000)+'s' : v+'ms'}</text>`;
   });
   let paths = "";
+  const endLabels = [];
   series.forEach(s => {
     const col = targetColor(s.kt, "keel");
     const valid = s.pts.map((p, i) => ({ ...p, i })).filter(p => p.gm !== null);
@@ -650,10 +741,26 @@ function renderWaveEvolution() {
     valid.forEach(p => {
       const cx = xAt(p.i), cy = logY(p.gm);
       paths += `<circle class="evo-pt" data-t="${esc(s.kt)}" data-w="${esc(p.wk)}" data-v="${p.gm.toFixed(2)}" data-n="${p.n}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${col}" stroke="${IS_ARTIFACT ? "var(--card)" : "var(--surface)"}" stroke-width="1.5"/>`;
-      if (p.i === 0 || p.i === waves.length - 1) {
-        paths += `<text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="${p.i===0?'start':'end'}" font-size="12" font-weight="600" fill="${col}">${fmt(p.gm, 1)}</text>`;
+      if (p.i === 0) {
+        paths += `<text x="${(cx + 6).toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="start" font-size="12" font-weight="600" fill="${col}">${fmt(p.gm, 1)}</text>`;
+      } else if (p.i === waves.length - 1) {
+        endLabels.push({ cx, cy, y: cy, col, text: fmt(p.gm, 1) });
       }
     });
+  });
+  // Stagger right-side endpoint labels to guarantee >= 15px vertical separation
+  endLabels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < endLabels.length; i++) {
+    if (endLabels[i].y - endLabels[i - 1].y < 15) {
+      endLabels[i].y = endLabels[i - 1].y + 15;
+    }
+  }
+  if (endLabels.length && endLabels[endLabels.length - 1].y > H - B + 8) {
+    const shift = endLabels[endLabels.length - 1].y - (H - B + 8);
+    endLabels.forEach(l => { l.y -= shift; });
+  }
+  endLabels.forEach(l => {
+    paths += `<text x="${(l.cx - 8).toFixed(1)}" y="${(l.y + 4).toFixed(1)}" text-anchor="end" font-size="11.5" font-weight="600" fill="${l.col}">${l.text}</text>`;
   });
   const xLabels = waves.map((w, i) => {
     const shortW = w === "Control" ? "Ctrl" : w.replace("Wave ", "W");
@@ -710,7 +817,9 @@ function renderBenchSection(b) {
   const sec = document.getElementById(`bench-${b.id}`);
   const mKey = state.metric;
   const sortCfg = state.sortBy[b.id] || { col: mKey, dir: 1 };
-  const okWarm = b.rows.filter(r => r.status === "OK" && r.warm_median_ms > 0);
+  const okAll = b.rows.filter(r => r.status === "OK");
+  const okWarm = okAll.filter(r => r.warm_median_ms > 0);
+  const zeroTickN = okAll.length - okWarm.length;
   const fastestWarm = okWarm.length ? Math.min(...okWarm.map(r => r.warm_median_ms)) : null;
   const rankMap = new Map();
   [...okWarm].sort((a, z) => a.warm_median_ms - z.warm_median_ms).forEach((r, idx) => rankMap.set(r.name, idx + 1));
@@ -718,16 +827,22 @@ function renderBenchSection(b) {
   const visible = b.rows.filter(rowVisible);
   const sorted = [...visible].sort((a, z) => {
     const get = r => {
-      if (sortCfg.col === "rank") return rankMap.has(r.name) ? rankMap.get(r.name) : Infinity;
+      if (sortCfg.col === "rank") return rankMap.has(r.name) ? rankMap.get(r.name) : null;
       if (sortCfg.col === "name") return r.name;
       if (sortCfg.col === "category") return r.category;
-      if (sortCfg.col === "ratio") return (fastestWarm && r.warm_median_ms) ? r.warm_median_ms / fastestWarm : Infinity;
-      if (sortCfg.col === "prev_gain") return (r.hist?.[PREV_WAVE] && r.warm_median_ms) ? r.hist[PREV_WAVE] / r.warm_median_ms : -1;
-      if (sortCfg.col === "ctrl_gain") return (r.hist?.Control && r.warm_median_ms) ? r.hist.Control / r.warm_median_ms : -1;
-      const v = metricVal(r, sortCfg.col);
-      return v === null ? Infinity : v;
+      if (sortCfg.col === "status") return r.status;
+      if (sortCfg.col === "ratio") return (fastestWarm && r.warm_median_ms > 0) ? r.warm_median_ms / fastestWarm : null;
+      if (sortCfg.col === "prev_gain") return (r.hist?.[PREV_WAVE] && r.warm_median_ms > 0) ? r.hist[PREV_WAVE] / r.warm_median_ms : null;
+      if (sortCfg.col === "ctrl_gain") return (r.hist?.Control && r.warm_median_ms > 0) ? r.hist.Control / r.warm_median_ms : null;
+      if (sortCfg.col === "total_iters") return r.total_iters > 0 ? r.total_iters : null;
+      return metricVal(r, sortCfg.col);
     };
     const av = get(a), zv = get(z);
+    const am = (av === null || av === undefined || (typeof av === "number" && !Number.isFinite(av)));
+    const zm = (zv === null || zv === undefined || (typeof zv === "number" && !Number.isFinite(zv)));
+    if (am && zm) return 0;
+    if (am) return 1;
+    if (zm) return -1;
     if (typeof av === "string") return sortCfg.dir * av.localeCompare(zv);
     if (av === zv) return 0;
     return sortCfg.dir * (av < zv ? -1 : 1);
@@ -773,12 +888,12 @@ function renderBenchSection(b) {
         }
       });
     }
-    const unit = mKey === "peak_rss_mb" ? "MB" : mKey === "bin_kb" ? "KB" : "ms";
+    const unit = (mKey === "peak_rss_mb" || mKey === "peak_commit_mb") ? "MB" : mKey === "bin_kb" ? "KB" : mKey === "warm_cpu_pct" ? "%" : "ms";
     bars += `<g class="b-bar" data-name="${esc(r.name)}" data-val="${fmt(val)} ${unit}"
-      data-ratio="${fastestWarm && r.warm_median_ms ? fmtX(r.warm_median_ms / fastestWarm) : '—'}"
+      data-ratio="${fastestWarm && r.warm_median_ms > 0 ? fmtX(r.warm_median_ms / fastestWarm) : (r.status === 'OK' && r.warm_median_ms === 0 ? '0-tick*' : '—')}"
       data-minmax="${r.warm_min_ms !== null ? fmt(r.warm_min_ms) + '–' + fmt(r.warm_max_ms) + ' ms' : '—'}"
-      data-cpu="${r.warm_cpu_ms !== null ? fmt(r.warm_cpu_ms,1)+' ms ('+Math.round(r.warm_cpu_pct||0)+'%)' : '—'}"
-      data-ram="${r.peak_rss_mb !== null ? fmt(r.peak_rss_mb,1)+' MB' : '—'}"
+      data-cpu="${r.cpu_per_iter_ms !== null ? fmt(r.cpu_per_iter_ms,1)+' ms/it ('+fmt(r.warm_cpu_ms,1)+' tot, '+Math.round(r.warm_cpu_pct||0)+'%)' : '—'}"
+      data-ram="${r.peak_rss_mb !== null ? fmt(r.peak_rss_mb,1)+' MB RSS / '+(r.peak_commit_mb !== null ? fmt(r.peak_commit_mb,1)+' MB Cmt' : '—') : '—'}"
       data-bin="${r.bin_kb !== null ? fmt(r.bin_kb,1)+' KB' : '—'}"
       data-reps="${r.warmup ?? 0}w/${r.runs ?? 0}r"
       data-ck="${esc(r.checksum || '—')}">
@@ -828,7 +943,7 @@ function renderBenchSection(b) {
     const c = r.hist?.Control, pv = r.hist?.[PREV_WAVE], cur = r.warm_median_ms;
     return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid ${borderColor()}">
       <span><span class="swatch" style="background:${targetColor(r.name, "keel")}"></span>${esc(r.name.replace("Keel ",""))}</span>
-      <span class="mono">${cur ? fmt(cur)+'ms' : '—'} · <strong style="color:${targetColor(r.name,"keel")}">${pv && cur ? fmtX(pv/cur) : 'NEW'}</strong> vs ${esc(PREV_SHORT)} · ${c && cur ? fmtX(c/cur) : '—'} vs C</span>
+      <span class="mono">${cur ? fmt(cur)+'ms' : '—'} · <strong style="color:${targetColor(r.name,"keel")}">${pv && cur ? fmtX(pv/cur) : 'NEW'}</strong> vs ${esc(PREV_SHORT)} · ${c && cur ? fmtX(c/cur) : '—'} vs Ctrl</span>
     </div>`;
   }).join("");
 
@@ -837,15 +952,17 @@ function renderBenchSection(b) {
     ["rank", "#"],
     ["name", "Target / Language"],
     ["category", "Cat"],
+    ["total_iters", "Iters"],
     ["warm_median_ms", "Warm Med (ms)"],
-    ["warm_min_ms", "Warm Min (ms)"],
-    ["warm_max_ms", "Warm Max (ms)"],
+    ["warm_min_ms", "Min–Max (ms)"],
     ["ratio", "× Fastest"],
     ["prev_gain", `${PREV_SHORT}→${CUR_SHORT}`],
     ["ctrl_gain", `Ctrl→${CUR_SHORT}`],
     ["cold_wall_ms", "Cold (ms)"],
-    ["warm_cpu_ms", "CPU (ms / %)"],
-    ["peak_rss_mb", "RAM (MB)"],
+    ["cpu_per_iter_ms", "CPU/it (ms)"],
+    ["warm_cpu_ms", "CPU tot / %"],
+    ["peak_rss_mb", "RSS (MB)"],
+    ["peak_commit_mb", "Commit (MB)"],
     ["bin_kb", "Size (KB)"],
     ["status", "Parity"],
   ];
@@ -856,27 +973,30 @@ function renderBenchSection(b) {
 
   const tbody = sorted.map((r, i) => {
     const isK = DATA.keel_targets.includes(r.name);
-    const ratio = (fastestWarm && r.warm_median_ms) ? r.warm_median_ms / fastestWarm : null;
-    const pvg = (r.hist?.[PREV_WAVE] && r.warm_median_ms) ? r.hist[PREV_WAVE] / r.warm_median_ms : null;
-    const cg = (r.hist?.Control && r.warm_median_ms) ? r.hist.Control / r.warm_median_ms : null;
+    const ratio = (fastestWarm && r.warm_median_ms > 0) ? r.warm_median_ms / fastestWarm : null;
+    const pvg = (r.hist?.[PREV_WAVE] && r.warm_median_ms > 0) ? r.hist[PREV_WAVE] / r.warm_median_ms : null;
+    const cg = (r.hist?.Control && r.warm_median_ms > 0) ? r.hist.Control / r.warm_median_ms : null;
+    const isZeroQuant = r.status === "OK" && r.warm_median_ms === 0;
     const badge = r.status === "OK" && r.parity_ok
       ? `<span class="badge badge-ok">OK</span>`
       : r.status.startsWith("UNSUPPORTED")
         ? `<span class="badge badge-warn">UNSUP</span>`
         : `<span class="badge badge-err">${esc(r.status.slice(0, 22))}</span>`;
     return `<tr class="${isK ? 'keel-row' : ''}">
-      <td class="mono">${rankMap.has(r.name) ? rankMap.get(r.name) : '—'}</td>
+      <td class="mono">${rankMap.has(r.name) ? rankMap.get(r.name) : (isZeroQuant ? '0-tk*' : '—')}</td>
       <td><span class="swatch" style="background:${targetColor(r.name, r.category)}"></span>${isK ? `<strong>${esc(r.name)}</strong>` : esc(r.name)}</td>
       <td class="muted">${esc(r.category)}</td>
-      <td class="mono"><strong>${fmt(r.warm_median_ms)}</strong></td>
-      <td class="mono">${fmt(r.warm_min_ms)}</td>
-      <td class="mono">${fmt(r.warm_max_ms)}</td>
-      <td class="mono">${fmtX(ratio)}</td>
+      <td class="mono">${r.total_iters ? `${r.warmup}+${r.runs}` : '—'}</td>
+      <td class="mono"><strong>${fmt(r.warm_median_ms)}${isZeroQuant ? '*' : ''}</strong></td>
+      <td class="mono">${r.warm_min_ms !== null ? `${fmt(r.warm_min_ms)}–${fmt(r.warm_max_ms)}` : '—'}</td>
+      <td class="mono">${isZeroQuant ? '0-tk*' : fmtX(ratio)}</td>
       <td class="mono">${pvg ? fmtX(pvg) : '—'}</td>
       <td class="mono">${cg ? fmtX(cg) : '—'}</td>
       <td class="mono">${fmt(r.cold_wall_ms, 1)}</td>
+      <td class="mono">${r.cpu_per_iter_ms !== null ? fmt(r.cpu_per_iter_ms, 1) : '—'}</td>
       <td class="mono">${r.warm_cpu_ms !== null ? `${fmt(r.warm_cpu_ms, 0)} (${Math.round(r.warm_cpu_pct||0)}%)` : '—'}</td>
       <td class="mono">${fmt(r.peak_rss_mb, 1)}</td>
+      <td class="mono">${fmt(r.peak_commit_mb, 1)}</td>
       <td class="mono">${fmt(r.bin_kb, 1)}</td>
       <td>${badge}</td>
     </tr>`;
@@ -887,7 +1007,7 @@ function renderBenchSection(b) {
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
       <div>
         <h2 class="section-title"><span class="badge" style="margin-right:8px">${esc(b.id)}</span>${esc(b.title)}</h2>
-        <div class="muted" style="font-size:12px">Expected checksum: <span class="mono">${esc(b.expected_checksum || "—")}</span> · ${okWarm.length} OK targets · Metric: ${esc(METRIC_LABELS[mKey])} (${state.scale.toUpperCase()} scale)</div>
+        <div class="muted" style="font-size:12px">Expected checksum: <span class="mono">${esc(b.expected_checksum || "—")}</span> · ${okAll.length} OK targets${zeroTickN > 0 ? ` (${okWarm.length} positive timings, ${zeroTickN} quantized to 0.00 ms*)` : ""} · Metric: ${esc(METRIC_LABELS[mKey])} (${state.scale.toUpperCase()} scale)</div>
       </div>
       ${fastestWarm !== null ? `<div class="badge badge-ok">Fastest: ${esc(okWarm.find(r => r.warm_median_ms === fastestWarm)?.name || "")} · ${fmt(fastestWarm)} ms</div>` : ""}
     </div>
@@ -925,10 +1045,72 @@ function renderBenchSection(b) {
   });
 }
 
+function renderResourceSummary() {
+  const host = document.getElementById("resource-tbody");
+  if (!host) return;
+  const targets = new Map();
+  for (const b of DATA.benchmarks) {
+    const cRow = b.rows.find(r => r.name === "C (Clang -O3)" && r.status === "OK" && r.warm_median_ms > 0);
+    for (const r of b.rows) {
+      if (r.status !== "OK" || r.name.endsWith(", Arena)")) continue;
+      if (!targets.has(r.name)) {
+        targets.set(r.name, { name: r.name, cat: r.category, iters: `${r.warmup ?? 0}+${r.runs ?? 0}`, warm: [], vsC: [], cold: [], rss: [], commit: [], cpuIt: [], coldCpu: [], cpuPct: [], bin: [], zeroTick: 0 });
+      }
+      const rec = targets.get(r.name);
+      if (r.warm_median_ms > 0) {
+        rec.warm.push(r.warm_median_ms);
+        if (cRow) rec.vsC.push(r.warm_median_ms / cRow.warm_median_ms);
+      } else {
+        rec.zeroTick++;
+      }
+      if (r.cold_wall_ms > 0) rec.cold.push(r.cold_wall_ms);
+      if (r.peak_rss_mb > 0) rec.rss.push(r.peak_rss_mb);
+      if (r.peak_commit_mb > 0) rec.commit.push(r.peak_commit_mb);
+      if (typeof r.cpu_per_iter_ms === "number") rec.cpuIt.push(r.cpu_per_iter_ms);
+      if (r.cold_cpu_ms !== null && r.cold_cpu_ms !== undefined) rec.coldCpu.push(r.cold_cpu_ms);
+      if (r.warm_cpu_pct !== null && r.warm_cpu_pct !== undefined) rec.cpuPct.push(r.warm_cpu_pct);
+      if (r.bin_kb > 0) rec.bin.push(r.bin_kb);
+    }
+  }
+  const rows = [...targets.values()]
+    .filter(rec => rec.warm.length + rec.zeroTick === 11)
+    .sort((a, b) => (geomean(a.vsC) || 999) - (geomean(b.vsC) || 999));
+  host.innerHTML = rows.map(rec => {
+    const isK = DATA.keel_targets.includes(rec.name);
+    const col = targetColor(rec.name, rec.cat);
+    const vsCGm = geomean(rec.vsC);
+    const wGm = geomean(rec.warm);
+    const cGm = geomean(rec.cold);
+    const rssGm = geomean(rec.rss);
+    const rssAvg = rec.rss.length ? rec.rss.reduce((a, b) => a + b, 0) / rec.rss.length : null;
+    const cmtGm = geomean(rec.commit);
+    const sumCpu = rec.cpuIt.length ? rec.cpuIt.reduce((a, b) => a + b, 0) : null;
+    const ccGm = geomean(rec.coldCpu);
+    const avgPct = rec.cpuPct.length ? rec.cpuPct.reduce((a, b) => a + b, 0) / rec.cpuPct.length : null;
+    const binGm = geomean(rec.bin);
+    const star = rec.zeroTick > 0 ? "*" : "";
+    return `<tr class="${isK ? "keel-row" : ""}">
+      <td class="mono">${rec.warm.length + rec.zeroTick}/11</td>
+      <td><span class="swatch" style="background:${col}"></span>${isK ? `<strong>${esc(rec.name)}</strong>` : esc(rec.name)}</td>
+      <td class="mono">${esc(rec.iters)}</td>
+      <td class="mono"><strong>${vsCGm ? fmtX(vsCGm) : "—"}</strong>${star}</td>
+      <td class="mono">${wGm ? fmt(wGm, 2) : "—"} ms${star}</td>
+      <td class="mono">${cGm ? fmt(cGm, 1) : "—"} ms</td>
+      <td class="mono">${rssGm ? fmt(rssGm, 1) : "—"} / ${rssAvg ? fmt(rssAvg, 1) : "—"} MB</td>
+      <td class="mono">${cmtGm ? fmt(cmtGm, 1) : "—"} MB</td>
+      <td class="mono"><strong>${sumCpu !== null ? fmt(sumCpu, 1) : "—"} ms</strong></td>
+      <td class="mono">${ccGm ? fmt(ccGm, 1) : "—"} ms</td>
+      <td class="mono">${avgPct !== null ? Math.round(avgPct) + "%" : "—"}</td>
+      <td class="mono">${binGm ? fmt(binGm, 1) : "—"} KB</td>
+    </tr>`;
+  }).join("");
+}
+
 function renderAll() {
   renderKPIs();
   renderGeomean();
   renderWaveEvolution();
+  renderResourceSummary();
   renderEvidence();
   DATA.benchmarks.forEach(renderBenchSection);
 }
@@ -987,26 +1169,41 @@ def render_html(payload, artifact_mode=False):
     wave_count = len(payload.get("waves", []))
     keel_ver = payload.get("keel_version", "keel")
     keel_sha = payload.get("meta", {}).get("keel_short_sha", "")
+    is_w6 = wave_label == "Wave 6"
     is_w5 = wave_label == "Wave 5"
-    archive_links = (
-        ' <a class="badge" href="./wave5_illustrated_report.html">Illustrated Report</a>'
-        ' <a class="badge" href="./wave4_full_benchmark_report.html">Wave 4 Archive</a>'
-        ' <a class="badge" href="./wave4_illustrated_report.html">Wave 4 Illustrated</a>'
-        if is_w5
-        else ' <span class="badge">keel-benchmarks v1.0.1</span>'
-    )
-    meth_reps = (
-        "AOT/Native peers and <code>Keel Native</code> / <code>Keel CLR</code> / <code>Keel JVM</code> run <code>1w/3r</code>, "
-        "peer JITs (HotSpot/CoreCLR/GraalVM/Node JS) run <code>3w/5r</code>, "
-        "and <code>Keel WASM (V8)</code> runs <code>0w/1r</code> (matching historical Control/W2/W3/W4; includes Liftoff→TurboFan OSR compile time)."
-        if is_w5
-        else "AOT/Native targets <code>1w/3r</code>, HotSpot/CoreCLR/Keel JVM/Keel CLR/Node JS <code>3w/5r</code>, Keel WASM (V8) <code>0w/1r</code> (matching historical Control/W2/W3; includes Liftoff→TurboFan OSR compile time)."
-    )
-    ev_title = (
-        "Wave 5 Compiler / IR / Runtime Optimization Evidence (INV-087)"
-        if is_w5
-        else "Wave 4 Bytecode / CIL / IR / I/O Optimization Evidence"
-    )
+    if is_w6:
+        archive_links = (
+            ' <a class="badge" href="./wave6_illustrated_report.html">Illustrated Report</a>'
+            ' <a class="badge" href="./wave6_report.md">Wave 6 Summary</a>'
+            ' <a class="badge" href="./wave5_full_benchmark_report.html">Wave 5 Archive</a>'
+            ' <a class="badge" href="./wave4_full_benchmark_report.html">Wave 4 Archive</a>'
+        )
+        meth_reps = (
+            "AOT/Native peers and <code>Keel Native</code> run <code>1+3=4</code> iters, "
+            "JIT/VM targets including <code>Keel JVM</code> &amp; <code>Keel CLR</code> (<code>--keel-vm-reps jit</code>) run <code>3+5=8</code> iters "
+            "(vs Wave 5's <code>1+3=4</code> <code>auto</code> mode — use <code>CPU/it</code> and <code>Sum CPU/it</code> for apples-to-apples CPU comparison), "
+            "and <code>Keel WASM (V8)</code> runs <code>0+1=1</code>. "
+            "RAM reports Win32 <code>GetProcessMemoryInfo</code> <code>peak_rss_mb</code> (<code>PeakWorkingSetSize</code>) and <code>peak_commit_mb</code> (<code>PeakPagefileUsage</code>); "
+            "CPU uses Win32 <code>GetProcessTimes</code> (<strong>15.625 ms tick quantum</strong>; sub-tick <code>0.0 ms</code> drops from CPU geomeans, so <code>Sum CPU/it</code> across all 11 WLs is authoritative). "
+            "*Go <code>08</code> quantized to <code>0.00 ms</code> (<code>[0.0, 0.52, 0.0]</code>, parity OK) and is excluded from its 10-WL geometric mean."
+        )
+        ev_title = "Wave 6 Compiler / IR / Runtime & Phase 3 Optimization Evidence (PRs #54–#59, #61)"
+    elif is_w5:
+        archive_links = (
+            ' <a class="badge" href="./wave5_illustrated_report.html">Illustrated Report</a>'
+            ' <a class="badge" href="./wave4_full_benchmark_report.html">Wave 4 Archive</a>'
+            ' <a class="badge" href="./wave4_illustrated_report.html">Wave 4 Illustrated</a>'
+        )
+        meth_reps = (
+            "AOT/Native peers and <code>Keel Native</code> / <code>Keel CLR</code> / <code>Keel JVM</code> run <code>1w/3r</code>, "
+            "peer JITs (HotSpot/CoreCLR/GraalVM/Node JS) run <code>3w/5r</code>, "
+            "and <code>Keel WASM (V8)</code> runs <code>0w/1r</code> (matching historical Control/W2/W3/W4; includes Liftoff→TurboFan OSR compile time)."
+        )
+        ev_title = "Wave 5 Compiler / IR / Runtime Optimization Evidence (INV-087)"
+    else:
+        archive_links = ' <span class="badge">keel-benchmarks v1.0.1</span>'
+        meth_reps = "AOT/Native targets <code>1w/3r</code>, HotSpot/CoreCLR/Keel JVM/Keel CLR/Node JS <code>3w/5r</code>, Keel WASM (V8) <code>0w/1r</code> (matching historical Control/W2/W3; includes Liftoff→TurboFan OSR compile time)."
+        ev_title = "Wave 4 Bytecode / CIL / IR / I/O Optimization Evidence"
     data_json = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
     head_extra = (
         '<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>\n'
@@ -1018,6 +1215,11 @@ def render_html(payload, artifact_mode=False):
     theme_btn = "" if artifact_mode else '<button id="btn-theme" class="btn" title="Toggle theme">Light</button>'
     js = APP_JS.replace("__DATA_JSON__", data_json).replace("__IS_ARTIFACT__", "true" if artifact_mode else "false")
 
+    resource_subtitle = (
+        "Paired <code>vs C</code> ratio on shared positive workloads · <code>Sum CPU/it</code> &amp; <code>Avg CPU%</code> avoid Win32 15.625 ms 0-tick dropout bias · Rust WASM (6/11) omitted · *Go <code>08</code> quantized to 0.00 ms (10-WL GM, 11/11 OK)."
+        if is_w6
+        else "Paired <code>vs C</code> ratio on shared positive workloads · <code>Sum CPU/it</code> &amp; <code>Avg CPU%</code> avoid Win32 15.625 ms 0-tick dropout bias · Partial-suite Rust WASM (6/11) omitted."
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1038,8 +1240,12 @@ def render_html(payload, artifact_mode=False):
         <option value="warm_median_ms">Warm Median (ms)</option>
         <option value="warm_min_ms">Warm Min (ms)</option>
         <option value="cold_wall_ms">Cold Wall (ms)</option>
-        <option value="warm_cpu_ms">Warm CPU (ms)</option>
-        <option value="peak_rss_mb">Peak RAM (MB)</option>
+        <option value="cpu_per_iter_ms">CPU / iter (ms)</option>
+        <option value="warm_cpu_ms">Warm CPU Total (ms)</option>
+        <option value="cold_cpu_ms">Cold CPU (ms)</option>
+        <option value="warm_cpu_pct">Warm CPU (%)</option>
+        <option value="peak_rss_mb">Peak RSS (MB)</option>
+        <option value="peak_commit_mb">Peak Commit (MB)</option>
         <option value="bin_kb">Artifact Size (KB)</option>
       </select>
       <select id="sel-cat" title="Category">
@@ -1101,6 +1307,19 @@ def render_html(payload, artifact_mode=False):
   </div>
 
   <section class="card gap-top">
+    <h2 class="section-title">All-15-Targets Summary — Time, Runtime RAM &amp; CPU Consumption</h2>
+    <div class="muted" style="font-size:12px">{resource_subtitle}</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>OK</th><th>Target</th><th>Iters</th><th>vs C</th><th>Warm (GM)</th><th>Cold (GM)</th><th>Peak RSS (GM / Avg)</th><th>Peak Commit (GM)</th><th>Sum CPU/it (11 WL)</th><th>Cold CPU (GM)</th><th>Avg CPU%</th><th>Bin KB (GM)</th></tr>
+        </thead>
+        <tbody id="resource-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card gap-top">
     <h2 class="section-title">{html.escape(ev_title)}</h2>
     <div id="evidence-grid" class="grid-2" style="margin-top:10px"></div>
   </section>
@@ -1117,6 +1336,7 @@ def render_html(payload, artifact_mode=False):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--wave6", default=None, help="Path to Wave 6 JSON dataset (generates 6-wave report)")
     ap.add_argument("--wave5", default=None, help="Path to Wave 5 JSON dataset (generates 5-wave report)")
     ap.add_argument("--wave4", default=DEFAULT_HIST["wave4"], help="Path to Wave 4 JSON dataset")
     ap.add_argument("--control", default=DEFAULT_HIST["control"])
@@ -1126,7 +1346,16 @@ def main():
     ap.add_argument("--artifact-out", default=None)
     args = ap.parse_args()
 
-    if args.wave5:
+    if args.wave6:
+        latest = load_json(args.wave6)
+        if not latest:
+            print(f"ERROR: missing wave6 JSON {args.wave6}", file=sys.stderr)
+            return 1
+        w4 = load_json(args.wave4)
+        w5 = load_json(args.wave5 or DEFAULT_HIST["wave5"])
+        payload = build_payload(latest, load_json(args.control), load_json(args.wave2), load_json(args.wave3), w4=w4, w5=w5, wave_label="Wave 6")
+        out_path = args.out or str(_RESULTS_DIR / "wave6_full_benchmark_report.html")
+    elif args.wave5:
         latest = load_json(args.wave5)
         if not latest:
             print(f"ERROR: missing wave5 JSON {args.wave5}", file=sys.stderr)
