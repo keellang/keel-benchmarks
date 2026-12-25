@@ -904,7 +904,28 @@ def find_vcvars64():
     return None
 
 
+def _raise_nofile_limit():
+    """Raise POSIX soft RLIMIT_NOFILE (macOS defaults to 256; 11_async_heavy needs 260+)."""
+    if IS_WIN:
+        return
+    try:
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        for target in (65536, 10240, 4096):
+            new_soft = min(target, hard) if hard != resource.RLIM_INFINITY else target
+            if new_soft <= soft:
+                return
+            try:
+                resource.setrlimit(resource.RLIMIT_NOFILE, (new_soft, hard))
+                return
+            except (ValueError, OSError):
+                continue
+    except Exception:
+        pass
+
+
 def main():
+    _raise_nofile_limit()
     ap = argparse.ArgumentParser()
     ap.add_argument("--keel", default=None)
     ap.add_argument("--keel-repo", default=str(pathlib.Path.cwd().parent / "keel-lang"))

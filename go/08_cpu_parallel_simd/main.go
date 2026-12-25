@@ -19,12 +19,12 @@ func sm(x uint64) uint64 {
 
 func ck(c uint64, rounds uint64) uint64 {
 	a, b := sm(c*2+1), sm(c*2+2)
-	x, y := .5+float64(c%17)*.125, 1+float64(c%13)*.25
+	x, y := .5+float64(float64(c%17)*.125), 1+float64(float64(c%13)*.25)
 	for r := uint64(0); r < rounds; r++ {
 		a = (a + 0x9e3779b97f4a7c15) ^ r
 		b = (b + 0x517cc1b727220a95) ^ (r*3 + 1)
-		x = x*1.0001220703125 + .0078125
-		y = y*.9998779296875 - .00390625
+		x = float64(x*1.0001220703125) + .0078125
+		y = float64(y*.9998779296875) - .00390625
 	}
 	return sm(a ^ b ^ math.Float64bits(x) ^ math.Float64bits(y) ^ c)
 }

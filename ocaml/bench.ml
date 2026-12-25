@@ -548,9 +548,13 @@ module B05 = struct
     |] in
     let px = ref 0.0 and py = ref 0.0 and pz = ref 0.0 in
     for i = 0 to 4 do
-      px := !px +. b.(i).vx *. b.(i).mass;
-      py := !py +. b.(i).vy *. b.(i).mass;
-      pz := !pz +. b.(i).vz *. b.(i).mass
+      let m = b.(i).mass in
+      let mvx = b.(i).vx *. m in
+      let mvy = b.(i).vy *. m in
+      let mvz = b.(i).vz *. m in
+      px := !px +. mvx;
+      py := !py +. mvy;
+      pz := !pz +. mvz
     done;
     b.(0).vx <- -. !px /. solar_mass;
     b.(0).vy <- -. !py /. solar_mass;
@@ -561,12 +565,20 @@ module B05 = struct
     let e = ref 0.0 in
     for i = 0 to 4 do
       let bi = b.(i) in
-      e := !e +. 0.5 *. bi.mass *. (bi.vx *. bi.vx +. bi.vy *. bi.vy +. bi.vz *. bi.vz);
+      let vx2 = bi.vx *. bi.vx in
+      let vy2 = bi.vy *. bi.vy in
+      let vz2 = bi.vz *. bi.vz in
+      let ke = (0.5 *. bi.mass) *. (vx2 +. vy2 +. vz2) in
+      e := !e +. ke;
       for j = i + 1 to 4 do
         let bj = b.(j) in
         let dx = bi.x -. bj.x and dy = bi.y -. bj.y and dz = bi.z -. bj.z in
-        let dist = sqrt_nr (dx *. dx +. dy *. dy +. dz *. dz) in
-        e := !e -. (bi.mass *. bj.mass) /. dist
+        let dx2 = dx *. dx in
+        let dy2 = dy *. dy in
+        let dz2 = dz *. dz in
+        let dist = sqrt_nr (dx2 +. dy2 +. dz2) in
+        let pe = (bi.mass *. bj.mass) /. dist in
+        e := !e -. pe
       done
     done;
     !e
@@ -577,17 +589,23 @@ module B05 = struct
       for j = i + 1 to 4 do
         let bj = b.(j) in
         let dx = bi.x -. bj.x and dy = bi.y -. bj.y and dz = bi.z -. bj.z in
-        let dsq = dx *. dx +. dy *. dy +. dz *. dz in
+        let dx2 = dx *. dx in
+        let dy2 = dy *. dy in
+        let dz2 = dz *. dz in
+        let dsq = dx2 +. dy2 +. dz2 in
         let dist = sqrt_nr dsq in
         let mag = dt /. (dsq *. dist) in
         let mj = bj.mass *. mag and mi = bi.mass *. mag in
-        bi.vx <- bi.vx -. dx *. mj; bi.vy <- bi.vy -. dy *. mj; bi.vz <- bi.vz -. dz *. mj;
-        bj.vx <- bj.vx +. dx *. mi; bj.vy <- bj.vy +. dy *. mi; bj.vz <- bj.vz +. dz *. mi
+        let dx_mj = dx *. mj and dy_mj = dy *. mj and dz_mj = dz *. mj in
+        let dx_mi = dx *. mi and dy_mi = dy *. mi and dz_mi = dz *. mi in
+        bi.vx <- bi.vx -. dx_mj; bi.vy <- bi.vy -. dy_mj; bi.vz <- bi.vz -. dz_mj;
+        bj.vx <- bj.vx +. dx_mi; bj.vy <- bj.vy +. dy_mi; bj.vz <- bj.vz +. dz_mi
       done
     done;
     for k = 0 to 4 do
       let bk = b.(k) in
-      bk.x <- bk.x +. dt *. bk.vx; bk.y <- bk.y +. dt *. bk.vy; bk.z <- bk.z +. dt *. bk.vz
+      let dtx = dt *. bk.vx and dty = dt *. bk.vy and dtz = dt *. bk.vz in
+      bk.x <- bk.x +. dtx; bk.y <- bk.y +. dty; bk.z <- bk.z +. dtz
     done
 
   let run_once steps =

@@ -49,6 +49,51 @@ extern "C" {
     fn poll(fds: *mut PollFd, nfds: usize, timeout: i32) -> i32;
 }
 
+#[cfg(all(unix, target_pointer_width = "64", any(target_os = "macos", target_os = "linux")))]
+fn raise_nofile_limit(min_fds: u64) {
+    #[repr(C)]
+    struct RLimit {
+        rlim_cur: u64,
+        rlim_max: u64,
+    }
+    #[cfg(target_os = "macos")]
+    const RLIMIT_NOFILE: i32 = 8;
+    #[cfg(target_os = "macos")]
+    const RLIM_INFINITY: u64 = 0x7fff_ffff_ffff_ffff;
+    #[cfg(target_os = "linux")]
+    const RLIMIT_NOFILE: i32 = 7;
+    #[cfg(target_os = "linux")]
+    const RLIM_INFINITY: u64 = u64::MAX;
+
+    extern "C" {
+        fn getrlimit(resource: i32, rlim: *mut RLimit) -> i32;
+        fn setrlimit(resource: i32, rlim: *const RLimit) -> i32;
+    }
+
+    let mut rl = RLimit { rlim_cur: 0, rlim_max: 0 };
+    if unsafe { getrlimit(RLIMIT_NOFILE, &mut rl) } != 0 {
+        return;
+    }
+    let desired = min_fds.max(4096);
+    if rl.rlim_cur >= desired {
+        return;
+    }
+    let cap = |t: u64| if rl.rlim_max != RLIM_INFINITY { t.min(rl.rlim_max) } else { t };
+    let target = cap(desired);
+    if target > rl.rlim_cur {
+        let next = RLimit { rlim_cur: target, rlim_max: rl.rlim_max };
+        if unsafe { setrlimit(RLIMIT_NOFILE, &next) } != 0 && target > min_fds {
+            let fallback = RLimit { rlim_cur: cap(min_fds), rlim_max: rl.rlim_max };
+            if fallback.rlim_cur > rl.rlim_cur {
+                let _ = unsafe { setrlimit(RLIMIT_NOFILE, &fallback) };
+            }
+        }
+    }
+}
+
+#[cfg(not(all(unix, target_pointer_width = "64", any(target_os = "macos", target_os = "linux"))))]
+fn raise_nofile_limit(_min_fds: u64) {}
+
 #[inline(always)]
 fn splitmix64(x: u64) -> u64 {
     let mut z = x.wrapping_add(0x9e3779b97f4a7c15);
@@ -462,6 +507,7 @@ fn main() {
     let warmup = arg(1, 1);
     let runs = arg(2, 3);
     let num_tasks = arg(3, 64);
+    raise_nofile_limit(((num_tasks / 4).max(1) * 2 + 64) as u64);
 
     let mut last = 0u64;
     for _ in 0..warmup {
