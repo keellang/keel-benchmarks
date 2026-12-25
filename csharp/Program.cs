@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using System.Text;
 using System.Threading.Channels;
 
@@ -31,6 +32,12 @@ static class Program
             case "09": await Bench09.RunAsync(rest); break;
             case "10": await Bench10.RunAsync(rest); break;
             case "11": await Bench11.RunAsync(rest); break;
+            case "12": Bench12.Run(rest); break;
+            case "13": Bench13.Run(rest); break;
+            case "14": await Bench14.RunAsync(rest); break;
+            case "15": Bench15.Run(rest); break;
+            case "16": Bench16.Run(rest); break;
+            case "17": Bench17.Run(rest); break;
             default:
                 Console.Error.WriteLine($"Unknown bench: {bench}");
                 Environment.Exit(1);
@@ -955,33 +962,28 @@ static class Bench08
         return z ^ (z >> 31);
     }
 
-    static ulong ChunkKernel(int c)
+    static ulong ChunkKernel(int c, int rounds)
     {
         ulong cu = (ulong)c;
-        ulong i0 = SplitMix64(cu * 2UL + 1UL);
-        ulong i1 = SplitMix64(cu * 2UL + 2UL);
-        const ulong s0 = 0x9e3779b97f4a7c15UL;
-        const ulong s1 = 0x517cc1b727220a95UL;
-        double f0 = 0.5 + (c % 17) * 0.125;
-        double f1 = 1.0 + (c % 13) * 0.25;
-        const double m0 = 1.0001220703125;
-        const double m1 = 0.9998779296875;
-        const double a0 = 0.0078125;
-        const double a1 = -0.00390625;
-        for (int r = 0; r < 256; r++)
+        var iv = Vector128.Create(SplitMix64(cu * 2UL + 1UL), SplitMix64(cu * 2UL + 2UL));
+        var step = Vector128.Create(0x9e3779b97f4a7c15UL, 0x517cc1b727220a95UL);
+        var mask = Vector128.Create(0UL, 1UL);
+        var maskStep = Vector128.Create(1UL, 3UL);
+        var fv = Vector128.Create(0.5 + (c % 17) * 0.125, 1.0 + (c % 13) * 0.25);
+        var mul = Vector128.Create(1.0001220703125, 0.9998779296875);
+        var add = Vector128.Create(0.0078125, -0.00390625);
+        for (int r = 0; r < rounds; r++)
         {
-            ulong ru = (ulong)r;
-            i0 = (i0 + s0) ^ ru;
-            i1 = (i1 + s1) ^ (ru * 3UL + 1UL);
-            f0 = (f0 * m0) + a0;
-            f1 = (f1 * m1) + a1;
+            iv = Vector128.Xor(Vector128.Add(iv, step), mask);
+            mask = Vector128.Add(mask, maskStep);
+            fv = Vector128.Add(Vector128.Multiply(fv, mul), add);
         }
-        ulong fb0 = BitConverter.DoubleToUInt64Bits(f0);
-        ulong fb1 = BitConverter.DoubleToUInt64Bits(f1);
-        return SplitMix64(i0 ^ i1 ^ fb0 ^ fb1 ^ cu);
+        ulong fb0 = BitConverter.DoubleToUInt64Bits(fv.GetElement(0));
+        ulong fb1 = BitConverter.DoubleToUInt64Bits(fv.GetElement(1));
+        return SplitMix64(iv.GetElement(0) ^ iv.GetElement(1) ^ fb0 ^ fb1 ^ cu);
     }
 
-    static ulong RunOnce(int chunks)
+    static ulong RunOnce(int chunks, int rounds)
     {
         int workers = Math.Max(1, Math.Min(chunks, Environment.ProcessorCount));
         var partials = new ulong[workers];
@@ -990,7 +992,7 @@ static class Bench08
             int lo = (int)((long)chunks * w / workers);
             int hi = (int)((long)chunks * (w + 1) / workers);
             ulong acc = 0;
-            for (int c = lo; c < hi; c++) acc ^= ChunkKernel(c);
+            for (int c = lo; c < hi; c++) acc ^= ChunkKernel(c, rounds);
             partials[w] = acc;
         });
         ulong total = 0;
@@ -1003,12 +1005,13 @@ static class Bench08
         int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
         int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
         int chunks = args.Length > 2 ? int.Parse(args[2]) : 128;
+        int rounds = args.Length > 3 ? int.Parse(args[3]) : 256;
         ulong last = 0;
-        for (int w = 0; w < warmup; w++) last = RunOnce(chunks);
+        for (int w = 0; w < warmup; w++) last = RunOnce(chunks, rounds);
         for (int r = 0; r < runs; r++)
         {
             long t0 = Stopwatch.GetTimestamp();
-            last = RunOnce(chunks);
+            last = RunOnce(chunks, rounds);
             double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
             Console.WriteLine($"RUN_MS={ms:F6}");
         }
@@ -1382,6 +1385,733 @@ static class Bench11
             last = await RunOnceAsync(numTasks);
             double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
             Console.WriteLine($"RUN_MS={ms:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench12
+{
+    const ulong FnvOffset = 0xcbf29ce484222325UL;
+    const ulong FnvPrime = 1099511628211UL;
+    static ulong FnvMix(ulong h, ulong v) => (h ^ v) * FnvPrime;
+    static ulong Sm64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+
+    sealed class GraphNode(long tag, long a, long b, byte[] payload, GraphNode? next)
+    {
+        public readonly long Tag = tag, A = a, B = b;
+        public readonly byte[] Payload = payload;
+        public readonly GraphNode? Next = next;
+    }
+
+    static byte[] MakeBlob(ulong seed, int sizeBytes)
+    {
+        int nWords = sizeBytes / 8;
+        var d = new byte[nWords * 8];
+        for (int i = 0; i < nWords; i++)
+            BinaryPrimitives.WriteUInt64LittleEndian(d.AsSpan(i * 8, 8), Sm64(seed * 131UL + (ulong)i));
+        return d;
+    }
+
+    static GraphNode MakeChain(ulong seed, int depth, int blobBytes)
+    {
+        var cur = new GraphNode((long)(seed & 0xFFFFUL), (long)seed, (long)(seed * 3UL), MakeBlob(seed, blobBytes), null);
+        for (int d = 1; d < depth; d++)
+        {
+            ulong s = seed + (ulong)d * 17UL;
+            cur = new GraphNode((long)(s & 0xFFFFUL), (long)s, d, MakeBlob(s, 64), cur);
+        }
+        return cur;
+    }
+
+    static ulong HashNode(GraphNode n)
+    {
+        ulong h = FnvOffset;
+        for (GraphNode? cur = n; cur != null; cur = cur.Next)
+        {
+            h = FnvMix(h, (ulong)cur.Tag);
+            h = FnvMix(h, (ulong)cur.A);
+            h = FnvMix(h, (ulong)cur.Payload.Length);
+            if (cur.Payload.Length > 0)
+            {
+                h = FnvMix(h, cur.Payload[0]);
+                h = FnvMix(h, cur.Payload[^1]);
+            }
+        }
+        return h;
+    }
+
+    static ulong SurvivalPhase(int rounds, int items, int survivePct, int blobBytes)
+    {
+        const int ringCap = 256;
+        var empty = new GraphNode(0, 0, 0, Array.Empty<byte>(), null);
+        var ring = new GraphNode[ringCap];
+        Array.Fill(ring, empty);
+        long keepCount = 0;
+        ulong h = FnvOffset;
+        for (int r = 0; r < rounds; r++)
+        {
+            for (int i = 0; i < items; i++)
+            {
+                ulong seed = (ulong)r * 100003UL + (ulong)i * 37UL + (ulong)survivePct;
+                int bsz = (i & 31) == 0 ? blobBytes : 128;
+                var node = MakeChain(seed, 4, bsz);
+                if (((i * 29 + r * 13) % 100) < survivePct)
+                {
+                    ring[keepCount & (ringCap - 1)] = node;
+                    keepCount++;
+                }
+                else
+                {
+                    h = FnvMix(h, (ulong)node.Tag ^ (ulong)node.Payload.Length);
+                }
+            }
+            if ((r & 3) == 3)
+            {
+                for (int s = 0; s < ringCap; s++)
+                    if ((s & 1) == 0) ring[s] = empty;
+            }
+        }
+        for (int j = 0; j < ringCap; j++) h = FnvMix(h, HashNode(ring[j]));
+        return FnvMix(h, (ulong)keepCount);
+    }
+
+    sealed class Boxed(long val, long tag) { public readonly long Val = val, Tag = tag; }
+    static int _sinkLen;
+
+    static ulong RemsetPhase(int arrLen, int mutRounds)
+    {
+        var table = new Boxed[arrLen];
+        for (int i = 0; i < arrLen; i++) table[i] = new Boxed(i, i & 255);
+        for (int p = 0; p < 12; p++)
+        {
+            var tmp = MakeBlob((ulong)(p + 999), 4194304 / 16);
+            Volatile.Write(ref _sinkLen, _sinkLen + tmp.Length);
+        }
+        ulong h = FnvOffset;
+        for (int r = 0; r < mutRounds; r++)
+        {
+            int i1 = (r * 997 + 17) % arrLen;
+            int i2 = (r * 1301 + 53) % arrLen;
+            table[i1] = new Boxed(r * 3L + 1L, i1 & 255);
+            table[i2] = new Boxed(r * 5L + 2L, i2 & 255);
+            for (int k = 0; k < 32; k++)
+            {
+                var tr = MakeChain((ulong)(r * 1000 + k), 2, 16384);
+                h = FnvMix(h, (ulong)tr.Tag);
+            }
+        }
+        foreach (var item in table) h = FnvMix(h, (ulong)(item.Val ^ item.Tag));
+        return h;
+    }
+
+    static ulong FatHandlePhase(int churnRounds)
+    {
+        byte[] buf = MakeBlob(424242UL, 16384);
+        var mem = buf.AsMemory(512, 4096);
+        long bias = mem.Span[0] + 7L;
+        Func<long, long> nested = x =>
+        {
+            Func<long, long> inner = y => unchecked(y + bias);
+            return inner(unchecked(x * 3L));
+        };
+        long acc = 0;
+        for (int r = 0; r < churnRounds; r++)
+        {
+            var tmp = new long[64];
+            for (int j = 0; j < 64; j++) tmp[j] = nested(r * 64L + j);
+            acc = unchecked(acc + tmp.Length + tmp[0]);
+        }
+        ulong h = FnvMix(FnvOffset, (ulong)acc);
+        var sp = mem.Span;
+        for (int i = 0; i < sp.Length; i += 8) h = FnvMix(h, sp[i] + (ulong)i);
+        return h;
+    }
+
+    static ulong MajorGcWavePhase(int waves, int waveBlobs, int blobBytes)
+    {
+        ulong h = FnvOffset;
+        for (int w = 0; w < waves; w++)
+        {
+            var keep = new byte[waveBlobs][];
+            for (int i = 0; i < waveBlobs; i++) keep[i] = MakeBlob((ulong)w * 10007UL + (ulong)i, blobBytes);
+            foreach (var b in keep)
+                if (b.Length > 0) h = FnvMix(h, (ulong)(b[0] ^ b[^1]) ^ (ulong)b.Length);
+        }
+        return h;
+    }
+
+    public static void Run(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 0;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int rounds = args.Length > 2 ? int.Parse(args[2]) : 12;
+        int items = args.Length > 3 ? int.Parse(args[3]) : 256;
+        int blobBytes = args.Length > 4 ? int.Parse(args[4]) : 65536;
+        int remLen = args.Length > 5 ? int.Parse(args[5]) : 16384;
+        int majorWaves = args.Length > 6 ? int.Parse(args[6]) : 4;
+        int waveBlobs = args.Length > 7 ? int.Parse(args[7]) : 128;
+        int waveBlobBytes = args.Length > 8 ? int.Parse(args[8]) : 131072;
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++)
+        {
+            ulong h1 = SurvivalPhase(rounds, items, 1, blobBytes);
+            ulong h2 = SurvivalPhase(rounds, items, 25, blobBytes);
+            ulong h3 = SurvivalPhase(rounds, items, 75, blobBytes);
+            ulong h4 = RemsetPhase(remLen, 40);
+            ulong h5 = FatHandlePhase(200);
+            ulong h6 = MajorGcWavePhase(majorWaves, waveBlobs, waveBlobBytes);
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(h1, h2), h3), h4), h5), h6);
+        }
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            ulong h1 = SurvivalPhase(rounds, items, 1, blobBytes);
+            ulong h2 = SurvivalPhase(rounds, items, 25, blobBytes);
+            ulong h3 = SurvivalPhase(rounds, items, 75, blobBytes);
+            long t1 = Stopwatch.GetTimestamp();
+            ulong h4 = RemsetPhase(remLen, 40);
+            long t2 = Stopwatch.GetTimestamp();
+            ulong h5 = FatHandlePhase(200);
+            long t3 = Stopwatch.GetTimestamp();
+            ulong h6 = MajorGcWavePhase(majorWaves, waveBlobs, waveBlobBytes);
+            long t4 = Stopwatch.GetTimestamp();
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(h1, h2), h3), h4), h5), h6);
+            Console.WriteLine($"PHASE_MS=survival={Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=remset={Stopwatch.GetElapsedTime(t1, t2).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=fat_handle={Stopwatch.GetElapsedTime(t2, t3).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=major_waves={Stopwatch.GetElapsedTime(t3, t4).TotalMilliseconds:F6}");
+            Console.WriteLine($"RUN_MS={Stopwatch.GetElapsedTime(t0, t4).TotalMilliseconds:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench13
+{
+    const ulong FnvOffset = 0xcbf29ce484222325UL;
+    const ulong FnvPrime = 1099511628211UL;
+    static ulong FnvMix(ulong h, ulong v) => (h ^ v) * FnvPrime;
+    static ulong Sm64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+
+    sealed class OrderedMap
+    {
+        public readonly LinkedList<(long K, long V)> List = new();
+        readonly Dictionary<long, LinkedListNode<(long K, long V)>> _idx = new();
+        public void Insert(long k, long v)
+        {
+            if (_idx.TryGetValue(k, out var node)) { node.Value = (k, v); return; }
+            _idx[k] = List.AddLast((k, v));
+        }
+        public bool Remove(long k, out long val)
+        {
+            if (_idx.Remove(k, out var node)) { val = node.Value.V; List.Remove(node); return true; }
+            val = 0; return false;
+        }
+        public bool TryGet(long k, out long val)
+        {
+            if (_idx.TryGetValue(k, out var node)) { val = node.Value.V; return true; }
+            val = 0; return false;
+        }
+        public OrderedMap Clone()
+        {
+            var d = new OrderedMap();
+            foreach (var kv in List) d.Insert(kv.K, kv.V);
+            return d;
+        }
+        public int Count => _idx.Count;
+    }
+
+    static ulong ChurnPhase(long n, long ops)
+    {
+        var m = new OrderedMap();
+        for (long i = 0; i < n; i++) m.Insert(i, unchecked((long)Sm64((ulong)i)));
+        ulong h = FnvOffset;
+        long nextKey = n;
+        for (long step = 0; step < ops; step++)
+        {
+            long rmKey = (long)((Sm64((ulong)step) & 0x7FFFFFFFUL) % (ulong)nextKey);
+            h = FnvMix(h, m.Remove(rmKey, out long old) ? (ulong)old : unchecked((ulong)-1L));
+            m.Insert(nextKey, unchecked((long)Sm64((ulong)(nextKey ^ step))));
+            nextKey++;
+        }
+        h = FnvMix(h, (ulong)m.Count);
+        foreach (var kv in m.List) h = FnvMix(FnvMix(h, (ulong)kv.K), (ulong)kv.V);
+        return h;
+    }
+
+    static ulong LookupMissPhase(long n, long queries)
+    {
+        var m = new Dictionary<string, long>((int)n * 2);
+        for (long i = 0; i < n; i++) m[$"key_{i}"] = unchecked(i * 17L);
+        ulong h = FnvOffset;
+        for (long q = 0; q < queries; q++)
+        {
+            string k = (q & 1) == 0 ? $"key_{(Sm64((ulong)q) & 0x7FFFFFFFUL) % (ulong)n}" : $"miss_{q}";
+            h = FnvMix(h, m.TryGetValue(k, out long v) ? (ulong)v : 0x55UL);
+        }
+        return h;
+    }
+
+    static ulong SnapshotCowPhase(long n, long mutCount)
+    {
+        var m = new OrderedMap();
+        for (long i = 0; i < n; i++) m.Insert(i, unchecked(i * 31L));
+        ulong h = FnvOffset;
+        for (long k = 0; k < mutCount; k++)
+        {
+            var snap = m.Clone();
+            long target = (k * 37L) % n;
+            m.Insert(target, unchecked(k * 131L));
+            h = FnvMix(h, snap.TryGet(target, out long v) ? (ulong)v : unchecked((ulong)-7L));
+        }
+        return m.TryGet(0, out long v0) ? FnvMix(h, (ulong)v0) : h;
+    }
+
+    readonly record struct NomKey(long Hi, long Lo);
+
+    static ulong NominalAndTuplePhase(long n)
+    {
+        var tm = new Dictionary<(long, string), long>((int)n * 2);
+        var nm = new Dictionary<NomKey, long>((int)n * 2);
+        for (long i = 0; i < n; i++)
+        {
+            tm[(i & 63L, $"t_{i}")] = i;
+            nm[new NomKey(i / 64L, i % 64L)] = unchecked(i * 7L);
+        }
+        ulong h = FnvOffset;
+        for (long j = 0; j < n; j++)
+        {
+            if (tm.TryGetValue((j & 63L, $"t_{j}"), out long tv)) h = FnvMix(h, (ulong)tv);
+            if (nm.TryGetValue(new NomKey(j / 64L, j % 64L), out long nv)) h = FnvMix(h, (ulong)nv);
+        }
+        return h;
+    }
+
+    public static void Run(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 0;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        long n = args.Length > 2 ? long.Parse(args[2]) : 1024;
+        long ops = args.Length > 3 ? long.Parse(args[3]) : 2048;
+        long cowIters = args.Length > 4 ? long.Parse(args[4]) : 8;
+        long ntN = Math.Min(n, 1024L);
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++)
+        {
+            ulong h1 = ChurnPhase(n, ops), h2 = LookupMissPhase(n, ops), h3 = SnapshotCowPhase(n, cowIters), h4 = NominalAndTuplePhase(ntN);
+            last = FnvMix(FnvMix(FnvMix(h1, h2), h3), h4);
+        }
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp(); ulong h1 = ChurnPhase(n, ops);
+            long t1 = Stopwatch.GetTimestamp(); ulong h2 = LookupMissPhase(n, ops);
+            long t2 = Stopwatch.GetTimestamp(); ulong h3 = SnapshotCowPhase(n, cowIters);
+            long t3 = Stopwatch.GetTimestamp(); ulong h4 = NominalAndTuplePhase(ntN);
+            long t4 = Stopwatch.GetTimestamp();
+            last = FnvMix(FnvMix(FnvMix(h1, h2), h3), h4);
+            Console.WriteLine($"PHASE_MS=churn={Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=lookup_miss={Stopwatch.GetElapsedTime(t1, t2).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=snapshot_cow={Stopwatch.GetElapsedTime(t2, t3).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=nom_tuple={Stopwatch.GetElapsedTime(t3, t4).TotalMilliseconds:F6}");
+            Console.WriteLine($"RUN_MS={Stopwatch.GetElapsedTime(t0, t4).TotalMilliseconds:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench14
+{
+    static ulong Sm64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+
+    static async Task<ulong> PipelinePhaseAsync(int numProds, int numCons, int totalMsgs, int window, bool slowCons)
+    {
+        var ch = Channel.CreateUnbounded<ulong>(new UnboundedChannelOptions { AllowSynchronousContinuations = false });
+        var credits = Channel.CreateUnbounded<byte>(new UnboundedChannelOptions { AllowSynchronousContinuations = false });
+        for (int i = 0; i < window; i++) await credits.Writer.WriteAsync(1);
+        int doneProds = 0;
+        long recvCnt = 0;
+        object sumMu = new();
+        ulong recvSum = 0, recvSq = 0;
+
+        var prods = new Task[numProds];
+        for (int p = 0; p < numProds; p++)
+        {
+            int pid = p;
+            prods[p] = Task.Run(async () =>
+            {
+                for (int idx = pid; idx < totalMsgs; idx += numProds)
+                {
+                    try { await credits.Reader.ReadAsync(); }
+                    catch (ChannelClosedException) { break; }
+                    await ch.Writer.WriteAsync(Sm64((ulong)idx * 17UL + 1UL));
+                }
+                if (Interlocked.Increment(ref doneProds) == numProds) ch.Writer.TryComplete();
+            });
+        }
+        var cons = new Task[numCons];
+        for (int c = 0; c < numCons; c++)
+        {
+            int cid = c;
+            cons[c] = Task.Run(async () =>
+            {
+                long lc = 0; ulong ls = 0, lsq = 0;
+                await foreach (ulong v in ch.Reader.ReadAllAsync())
+                {
+                    ulong w = v;
+                    if (slowCons && cid == 0)
+                        for (int s = 0; s < 16; s++) w = Sm64(w);
+                    lc++; ls = unchecked(ls + v); lsq = unchecked(lsq + v * v);
+                    if ((w & 1024UL) == ~0UL) throw new Exception("impossible");
+                    await credits.Writer.WriteAsync(1);
+                }
+                Interlocked.Add(ref recvCnt, lc);
+                lock (sumMu) { recvSum = unchecked(recvSum + ls); recvSq = unchecked(recvSq + lsq); }
+            });
+        }
+        await Task.WhenAll(prods);
+        await Task.WhenAll(cons);
+        credits.Writer.TryComplete();
+        if (recvCnt != totalMsgs) throw new Exception($"count mismatch: {recvCnt}");
+        return unchecked(Sm64((ulong)recvCnt) + recvSum + recvSq * 3UL);
+    }
+
+    static async Task<ulong> CancelStormPhaseAsync(int waves, int tpw)
+    {
+        long defers = 0;
+        for (int w = 0; w < waves; w++)
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ts = new Task[tpw];
+            for (int t = 0; t < tpw; t++)
+            {
+                ts[t] = Task.Run(async () =>
+                {
+                    try { await gate.Task; }
+                    finally { Interlocked.Increment(ref defers); }
+                });
+            }
+            gate.TrySetResult();
+            await Task.WhenAll(ts);
+        }
+        if (defers != (long)waves * tpw) throw new Exception("defer mismatch");
+        return Sm64((ulong)defers * 997UL + (ulong)waves);
+    }
+
+    public static async Task RunAsync(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 0;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int total = args.Length > 2 ? int.Parse(args[2]) : 4096;
+        int window = args.Length > 3 ? int.Parse(args[3]) : 64;
+        int waves = args.Length > 4 ? int.Parse(args[4]) : 50;
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++)
+        {
+            ulong h1 = await PipelinePhaseAsync(8, 8, total, window, false);
+            ulong h2 = await PipelinePhaseAsync(8, 8, total / 2, window, true);
+            ulong h3 = await CancelStormPhaseAsync(waves, 8);
+            last = unchecked(Sm64(h1) + Sm64(h2) * 3UL + h3);
+        }
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp(); ulong h1 = await PipelinePhaseAsync(8, 8, total, window, false);
+            long t1 = Stopwatch.GetTimestamp(); ulong h2 = await PipelinePhaseAsync(8, 8, total / 2, window, true);
+            long t2 = Stopwatch.GetTimestamp(); ulong h3 = await CancelStormPhaseAsync(waves, 8);
+            long t3 = Stopwatch.GetTimestamp();
+            last = unchecked(Sm64(h1) + Sm64(h2) * 3UL + h3);
+            Console.WriteLine($"PHASE_MS=balanced={Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=slow_cons={Stopwatch.GetElapsedTime(t1, t2).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=cancel_storm={Stopwatch.GetElapsedTime(t2, t3).TotalMilliseconds:F6}");
+            Console.WriteLine($"RUN_MS={Stopwatch.GetElapsedTime(t0, t3).TotalMilliseconds:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench15
+{
+    const ulong FnvOffset = 0xcbf29ce484222325UL;
+    const ulong FnvPrime = 1099511628211UL;
+    static ulong FnvMix(ulong h, ulong v) => (h ^ v) * FnvPrime;
+    static ulong Sm64(ulong x)
+    {
+        ulong z = x + 0x9e3779b97f4a7c15UL;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+        return z ^ (z >> 31);
+    }
+    static ulong KForward(long[] a, long[] b, int n) { ulong acc = 0; for (int i = 0; i < n; i++) acc = unchecked(acc + (ulong)(a[i] + b[i])); return acc; }
+    static ulong KReverse(long[] a, long[] b, int n) { ulong acc = 0; for (int i = n - 1; i >= 0; i--) acc = unchecked(acc + (ulong)(a[i] + b[i])); return acc; }
+    static ulong KStride2(long[] a, long[] b, int n) { ulong acc = 0; for (int i = 0; i < n; i += 2) acc = unchecked(acc + (ulong)(a[i] + b[i])); return acc; }
+    static ulong KOffset(long[] a, long[] b, int n) { ulong acc = 0; for (int i = 0; i < n - 1; i++) acc = unchecked(acc + (ulong)(a[i + 1] - b[i])); return acc; }
+    static ulong KConditional(long[] a, long[] b, int n) { ulong acc = 0; for (int i = 0; i < n; i++) acc = unchecked(acc + (ulong)(a[i] > b[i] ? a[i] - b[i] : b[i] - a[i])); return acc; }
+    static ulong KFlat2D(long[] a, int rows, int cols)
+    {
+        ulong acc = 0;
+        for (int r = 0; r < rows; r++)
+        {
+            int b = r * cols;
+            for (int c = 0; c < cols; c++) acc = unchecked(acc + (ulong)a[b + c] * (ulong)(r + 1));
+        }
+        return acc;
+    }
+    static ulong KSimdStream(byte[] buf)
+    {
+        ulong acc = 0;
+        int off = 0;
+        if (System.Runtime.Intrinsics.X86.Sse2.IsSupported)
+        {
+            var bias = Vector128.Create((byte)3);
+            var zero = Vector128<byte>.Zero;
+            for (; off + 16 <= buf.Length; off += 16)
+            {
+                var v = System.Runtime.Intrinsics.X86.Sse2.AddSaturate(Vector128.LoadUnsafe(ref buf[off]), bias);
+                var s = System.Runtime.Intrinsics.X86.Sse2.SumAbsoluteDifferences(v, zero).AsUInt64();
+                acc += s.GetElement(0) + s.GetElement(1);
+            }
+            return acc;
+        }
+        for (; off + 16 <= buf.Length; off += 16)
+        {
+            for (int k = 0; k < 16; k++)
+            {
+                int x = buf[off + k] + 3;
+                acc += (ulong)(x > 255 ? 255 : x);
+            }
+        }
+        return acc;
+    }
+
+    public static void Run(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int n = args.Length > 2 ? int.Parse(args[2]) : 65536;
+        int reps = args.Length > 3 ? int.Parse(args[3]) : 8;
+        int cols = 64, rows = n / cols;
+        var a = new long[n]; var b = new long[n]; var sb = new byte[n];
+        for (int i = 0; i < n; i++) { a[i] = (long)(Sm64(101UL + (ulong)i) & 0xFFFFUL); b[i] = (long)(Sm64(202UL + (ulong)i) & 0xFFFFUL); sb[i] = (byte)(Sm64((ulong)i) & 255UL); }
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++)
+        {
+            ulong s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+            for (int k = 0; k < reps; k++) { s1 += KForward(a, b, n); s2 += KReverse(a, b, n); s3 += KStride2(a, b, n); s4 += KOffset(a, b, n); s5 += KConditional(a, b, n); s6 += KFlat2D(a, rows, cols); s7 += KSimdStream(sb); }
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvOffset, s1), s2), s3), s4), s5), s6), s7);
+        }
+        for (int r = 0; r < runs; r++)
+        {
+            ulong s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+            long t0 = Stopwatch.GetTimestamp(); for (int k = 0; k < reps; k++) s1 += KForward(a, b, n);
+            long t1 = Stopwatch.GetTimestamp(); for (int k = 0; k < reps; k++) s2 += KReverse(a, b, n);
+            long t2 = Stopwatch.GetTimestamp(); for (int k = 0; k < reps; k++) s3 += KStride2(a, b, n);
+            long t3 = Stopwatch.GetTimestamp(); for (int k = 0; k < reps; k++) s4 += KOffset(a, b, n);
+            long t4 = Stopwatch.GetTimestamp(); for (int k = 0; k < reps; k++) s5 += KConditional(a, b, n);
+            long t5 = Stopwatch.GetTimestamp(); for (int k = 0; k < reps; k++) s6 += KFlat2D(a, rows, cols);
+            long t6 = Stopwatch.GetTimestamp(); for (int k = 0; k < reps; k++) s7 += KSimdStream(sb);
+            long t7 = Stopwatch.GetTimestamp();
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvOffset, s1), s2), s3), s4), s5), s6), s7);
+            Console.WriteLine($"PHASE_MS=forward={Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=reverse={Stopwatch.GetElapsedTime(t1, t2).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=stride2={Stopwatch.GetElapsedTime(t2, t3).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=offset={Stopwatch.GetElapsedTime(t3, t4).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=conditional={Stopwatch.GetElapsedTime(t4, t5).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=flat2d={Stopwatch.GetElapsedTime(t5, t6).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=simd_stream={Stopwatch.GetElapsedTime(t6, t7).TotalMilliseconds:F6}");
+            Console.WriteLine($"RUN_MS={Stopwatch.GetElapsedTime(t0, t7).TotalMilliseconds:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench16
+{
+    const ulong FnvOffset = 0xcbf29ce484222325UL;
+    const ulong FnvPrime = 1099511628211UL;
+    static ulong FnvMix(ulong h, ulong v) => (h ^ v) * FnvPrime;
+    static ulong Burn(long seed, long iters)
+    {
+        ulong z = unchecked((ulong)seed + 0x9e3779b97f4a7c15UL);
+        for (long i = 0; i < iters; i++)
+        {
+            z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9UL;
+            z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL;
+            z = z ^ (z >> 31);
+        }
+        return z;
+    }
+    static long[] BuildCosts(int n, long baseIters, int mode)
+    {
+        long total = n * baseIters;
+        int heavyN = mode == 1 ? (n + 9) / 10 : (mode == 2 ? Math.Min(n, 4) : n);
+        int lightN = n - heavyN;
+        long heavyTotal = mode == 1 ? (total * 55L) / 100L : (mode == 2 ? (total * 75L) / 100L : total);
+        long lightTotal = total - heavyTotal;
+        long hEach = heavyN > 0 ? heavyTotal / heavyN : 1L;
+        long lEach = lightN > 0 ? lightTotal / lightN : 1L;
+        long rem = total - (hEach * heavyN + lEach * lightN);
+        var outArr = new long[n];
+        for (int i = 0; i < n; i++)
+        {
+            long raw = i < heavyN ? hEach : lEach;
+            long c = i == 0 ? raw + rem : raw;
+            outArr[i] = Math.Max(1L, c);
+        }
+        return outArr;
+    }
+    static ulong RunFlat(long[] costs)
+    {
+        var outArr = new ulong[costs.Length];
+        Parallel.For(0, costs.Length, i => outArr[i] = Burn(i, costs[i]));
+        ulong h = FnvOffset;
+        foreach (ulong v in outArr) h = FnvMix(h, v);
+        return h;
+    }
+    static ulong RunNested(int groups, int innerN, long baseIters)
+    {
+        var outArr = new ulong[groups];
+        Parallel.For(0, groups, g =>
+        {
+            ulong sum = 0;
+            for (int x = 0; x < innerN; x++) sum = unchecked(sum + Burn(g * 1000L + x, baseIters));
+            outArr[g] = sum;
+        });
+        ulong h = FnvOffset;
+        foreach (ulong v in outArr) h = FnvMix(h, v);
+        return h;
+    }
+    public static void Run(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int n = args.Length > 2 ? int.Parse(args[2]) : 256;
+        long baseIters = args.Length > 3 ? long.Parse(args[3]) : 64;
+        var cUnif = BuildCosts(n, baseIters, 0);
+        var cMod = BuildCosts(n, baseIters, 1);
+        var cHeavy = BuildCosts(n, baseIters, 2);
+        int groups = 16, innerN = Math.Max(16, n / 16);
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++)
+        {
+            ulong h1 = RunFlat(cUnif), h2 = RunFlat(cMod), h3 = RunFlat(cHeavy), h4 = RunNested(groups, innerN, baseIters);
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvOffset, h1), h2), h3), h4);
+        }
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp(); ulong h1 = RunFlat(cUnif);
+            long t1 = Stopwatch.GetTimestamp(); ulong h2 = RunFlat(cMod);
+            long t2 = Stopwatch.GetTimestamp(); ulong h3 = RunFlat(cHeavy);
+            long t3 = Stopwatch.GetTimestamp(); ulong h4 = RunNested(groups, innerN, baseIters);
+            long t4 = Stopwatch.GetTimestamp();
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvOffset, h1), h2), h3), h4);
+            Console.WriteLine($"PHASE_MS=uniform={Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=mod_skew={Stopwatch.GetElapsedTime(t1, t2).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=heavy_skew={Stopwatch.GetElapsedTime(t2, t3).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=nested={Stopwatch.GetElapsedTime(t3, t4).TotalMilliseconds:F6}");
+            Console.WriteLine($"RUN_MS={Stopwatch.GetElapsedTime(t0, t4).TotalMilliseconds:F6}");
+        }
+        Console.WriteLine($"CHECKSUM={last:x16}");
+    }
+}
+
+static class Bench17
+{
+    const ulong FnvOffset = 0xcbf29ce484222325UL;
+    const ulong FnvPrime = 1099511628211UL;
+    static ulong FnvMix(ulong h, ulong v) => (h ^ v) * FnvPrime;
+    static ulong DirectStep(ulong x, ulong k) => unchecked((x * (k + 3UL) + (x >> 2)) ^ (k * 17UL));
+    static ulong PhaseDirect(int n) { ulong acc = 17; for (int i = 0; i < n; i++) acc = DirectStep(acc, (ulong)i); return acc; }
+    static Func<ulong, ulong> MakeAdderClosure(ulong b) { ulong bias = unchecked(b * 7UL + 3UL); return x => unchecked((x * 3UL + bias) ^ (x >> 1)); }
+    static ulong PhaseClosure(int n) { var f = MakeAdderClosure(11UL); ulong acc = 17; for (int i = 0; i < n; i++) acc = f(unchecked(acc + (ulong)(i & 255))); return acc; }
+    static ulong PhaseMegamorphic(int n)
+    {
+        Func<ulong, ulong, ulong>[] tbl =
+        [
+            (a, b) => unchecked(a + b * 3UL),
+            (a, b) => unchecked((a ^ b) * 5UL + 1UL),
+            (a, b) => unchecked(a - b + (a >> 3)),
+            (a, b) => unchecked((a * 7UL) ^ (b + 13UL)),
+            (a, b) => unchecked((a + 19UL) ^ (b * 11UL)),
+            (a, b) => unchecked((a + (b >> 1)) * 9UL),
+            (a, b) => unchecked((a ^ (b << 2)) + 29UL),
+            (a, b) => unchecked(a * 13UL - b * 2UL),
+        ];
+        ulong acc = 17; for (int i = 0; i < n; i++) acc = tbl[i & 7](acc, (ulong)i); return acc;
+    }
+    sealed class LowFreqErr : Exception { }
+    static readonly LowFreqErr ErrInst = new();
+    static ulong CleanupWork(ulong x, bool doPanic, ref long counter)
+    {
+        try { if (doPanic) throw ErrInst; return unchecked(x * 5UL + 1UL); }
+        finally { Interlocked.Increment(ref counter); }
+    }
+    static ulong PhaseCleanup(int n, int errPeriod)
+    {
+        long c = 0, errs = 0; ulong acc = 17;
+        for (int i = 0; i < n; i++)
+        {
+            if (errPeriod > 0 && (i % errPeriod) == 0)
+            {
+                try { acc = CleanupWork(acc, true, ref c); }
+                catch (LowFreqErr) { errs++; acc = unchecked(acc + (ulong)i); }
+            }
+            else acc = CleanupWork(acc, false, ref c);
+        }
+        return FnvMix(FnvMix(acc, (ulong)c), (ulong)errs);
+    }
+    static ulong EvenF(int n, ulong k1, ulong k2) => n == 0 ? k1 : unchecked(OddF(n - 1, k1, k2) + (ulong)n);
+    static ulong OddF(int n, ulong k1, ulong k2) => n == 0 ? k2 : (EvenF(n - 1, k1, k2) ^ (ulong)n);
+    static ulong PhaseMutual(int iters)
+    {
+        ulong acc = 0;
+        for (int i = 0; i < iters; i++) { ulong s = (ulong)(i & 63); acc = FnvMix(acc, unchecked(EvenF(120, s + 3UL, s * 5UL) + OddF(119, s + 3UL, s * 5UL))); }
+        return acc;
+    }
+    public static void Run(string[] args)
+    {
+        int warmup = args.Length > 0 ? int.Parse(args[0]) : 1;
+        int runs = args.Length > 1 ? int.Parse(args[1]) : 3;
+        int n = args.Length > 2 ? int.Parse(args[2]) : 50000;
+        int errN = n / 10, mutIters = n / 50;
+        ulong last = 0;
+        for (int w = 0; w < warmup; w++)
+        {
+            ulong h1 = PhaseDirect(n), h2 = PhaseClosure(n), h3 = PhaseMegamorphic(n), h4 = PhaseCleanup(errN, 100), h5 = PhaseMutual(mutIters);
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvOffset, h1), h2), h3), h4), h5);
+        }
+        for (int r = 0; r < runs; r++)
+        {
+            long t0 = Stopwatch.GetTimestamp(); ulong h1 = PhaseDirect(n);
+            long t1 = Stopwatch.GetTimestamp(); ulong h2 = PhaseClosure(n);
+            long t2 = Stopwatch.GetTimestamp(); ulong h3 = PhaseMegamorphic(n);
+            long t3 = Stopwatch.GetTimestamp(); ulong h4 = PhaseCleanup(errN, 100);
+            long t4 = Stopwatch.GetTimestamp(); ulong h5 = PhaseMutual(mutIters);
+            long t5 = Stopwatch.GetTimestamp();
+            last = FnvMix(FnvMix(FnvMix(FnvMix(FnvMix(FnvOffset, h1), h2), h3), h4), h5);
+            Console.WriteLine($"PHASE_MS=direct={Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=closure={Stopwatch.GetElapsedTime(t1, t2).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=megamorphic={Stopwatch.GetElapsedTime(t2, t3).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=cleanup={Stopwatch.GetElapsedTime(t3, t4).TotalMilliseconds:F6}");
+            Console.WriteLine($"PHASE_MS=mutual={Stopwatch.GetElapsedTime(t4, t5).TotalMilliseconds:F6}");
+            Console.WriteLine($"RUN_MS={Stopwatch.GetElapsedTime(t0, t5).TotalMilliseconds:F6}");
         }
         Console.WriteLine($"CHECKSUM={last:x16}");
     }

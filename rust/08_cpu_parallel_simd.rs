@@ -12,7 +12,7 @@ fn sm(x: u64) -> u64 {
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
-fn ck(c: u64) -> u64 {
+fn ck(c: u64, rounds: u64) -> u64 {
     use core::arch::x86_64::*;
     unsafe {
         let a0 = sm(c * 2 + 1);
@@ -22,7 +22,7 @@ fn ck(c: u64) -> u64 {
         let mut fv = _mm_set_pd(1.0 + (c % 13) as f64 * 0.25, 0.5 + (c % 17) as f64 * 0.125);
         let mul = _mm_set_pd(0.9998779296875, 1.0001220703125);
         let add = _mm_set_pd(-0.00390625, 0.0078125);
-        for r in 0..256u64 {
+        for r in 0..rounds {
             iv = _mm_xor_si128(
                 _mm_add_epi64(iv, step),
                 _mm_set_epi64x((r * 3 + 1) as i64, r as i64),
@@ -39,7 +39,7 @@ fn ck(c: u64) -> u64 {
 
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
-fn ck(c: u64) -> u64 {
+fn ck(c: u64, rounds: u64) -> u64 {
     use core::arch::aarch64::*;
     unsafe {
         let init_i = [sm(c * 2 + 1), sm(c * 2 + 2)];
@@ -52,7 +52,7 @@ fn ck(c: u64) -> u64 {
         let mut fv = vld1q_f64(init_f.as_ptr());
         let mul = vld1q_f64(mul_f.as_ptr());
         let add = vld1q_f64(add_f.as_ptr());
-        for r in 0..256u64 {
+        for r in 0..rounds {
             let mask_i = [r, r * 3 + 1];
             iv = veorq_u64(vaddq_u64(iv, step), vld1q_u64(mask_i.as_ptr()));
             fv = vaddq_f64(vmulq_f64(fv, mul), add);
@@ -67,10 +67,10 @@ fn ck(c: u64) -> u64 {
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 #[inline(always)]
-fn ck(c: u64) -> u64 {
+fn ck(c: u64, rounds: u64) -> u64 {
     let (mut a, mut b) = (sm(c * 2 + 1), sm(c * 2 + 2));
     let (mut x, mut y) = (0.5 + (c % 17) as f64 * 0.125, 1.0 + (c % 13) as f64 * 0.25);
-    for r in 0..256u64 {
+    for r in 0..rounds {
         a = a.wrapping_add(0x9e3779b97f4a7c15) ^ r;
         b = b.wrapping_add(0x517cc1b727220a95) ^ (r * 3 + 1);
         x = x * 1.0001220703125 + 0.0078125;
@@ -82,6 +82,7 @@ fn ck(c: u64) -> u64 {
 struct PoolState {
     gen: u64,
     n: u64,
+    rounds: u64,
     active_workers: usize,
     pending: usize,
     stop: bool,
@@ -96,18 +97,19 @@ struct SharedPool {
 }
 
 impl SharedPool {
-    fn run(&self, n: u64) -> u64 {
+    fn run(&self, n: u64, rounds: u64) -> u64 {
         let aw = self.workers.min(n as usize).max(1);
         if self.workers <= 1 {
             let mut x = 0u64;
             for c in 0..n {
-                x ^= ck(c);
+                x ^= ck(c, rounds);
             }
             return x;
         }
         {
             let mut st = self.state.lock().unwrap();
             st.n = n;
+            st.rounds = rounds;
             st.active_workers = aw;
             st.pending = self.workers - 1;
             st.gen += 1;
@@ -116,7 +118,7 @@ impl SharedPool {
         let hi0 = n / aw as u64;
         let mut x0 = 0u64;
         for c in 0..hi0 {
-            x0 ^= ck(c);
+            x0 ^= ck(c, rounds);
         }
         let mut st = self.state.lock().unwrap();
         st.out[0] = x0;
@@ -136,6 +138,7 @@ fn main() {
     let w = a.get(1).and_then(|x| x.parse().ok()).unwrap_or(1usize);
     let q = a.get(2).and_then(|x| x.parse().ok()).unwrap_or(3usize);
     let n = a.get(3).and_then(|x| x.parse().ok()).unwrap_or(128u64);
+    let rounds = a.get(4).and_then(|x| x.parse().ok()).unwrap_or(256u64);
 
     let workers = thread::available_parallelism()
         .map(|x| x.get())
@@ -147,6 +150,7 @@ fn main() {
         state: Mutex::new(PoolState {
             gen: 0,
             n,
+            rounds,
             active_workers: workers,
             pending: 0,
             stop: false,
@@ -163,7 +167,7 @@ fn main() {
         handles.push(thread::spawn(move || {
             let mut seen = 0u64;
             loop {
-                let (cur_n, aw) = {
+                let (cur_n, cur_rounds, aw) = {
                     let mut st = sp.state.lock().unwrap();
                     while st.gen == seen && !st.stop {
                         st = sp.work_cv.wait(st).unwrap();
@@ -172,14 +176,14 @@ fn main() {
                         return;
                     }
                     seen = st.gen;
-                    (st.n, st.active_workers)
+                    (st.n, st.rounds, st.active_workers)
                 };
                 let mut acc = 0u64;
                 if k < aw {
                     let lo = cur_n * k as u64 / aw as u64;
                     let hi = cur_n * (k + 1) as u64 / aw as u64;
                     for c in lo..hi {
-                        acc ^= ck(c);
+                        acc ^= ck(c, cur_rounds);
                     }
                 }
                 let mut st = sp.state.lock().unwrap();
@@ -194,11 +198,11 @@ fn main() {
 
     let mut z = 0u64;
     for _ in 0..w {
-        z = shared.run(n);
+        z = shared.run(n, rounds);
     }
     for _ in 0..q {
         let t = Instant::now();
-        z = shared.run(n);
+        z = shared.run(n, rounds);
         println!("RUN_MS={:.6}", t.elapsed().as_secs_f64() * 1000.0);
     }
 

@@ -1,0 +1,199 @@
+package bench_14_async_pipeline version "0.1.0"
+module main
+
+import package std
+
+fn splitmix64(x: Int) -> Int / {} {
+  let mut z = x.wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+// Application-level credit window gives matched in-flight backpressure across all languages
+// without altering Keel's unbounded Channel primitive.
+fn pipeline_phase(num_prods: Int, num_cons: Int, total_msgs: Int, credit_window: Int, slow_cons: Int) -> Int / {Async, Mut} {
+  let ch = Channel[Int].new()
+  let credits = Channel[Int].new()
+  let done_prods = Atomic[Int].new(0)
+  let recv_cnt = Atomic[Int].new(0)
+  let recv_sum = Mutex[Int].new(0)
+  let recv_sq = Mutex[Int].new(0)
+
+  let mut ci_init = 0
+  while ci_init < credit_window {
+    await credits.send(1)
+    ci_init = ci_init + 1
+  }
+
+  let prods = MutList[Task[Unit]].new()
+  let mut p = 0
+  while p < num_prods {
+    let pid = p
+    let t = await async.spawn {
+      let mut idx = pid
+      while idx < total_msgs {
+        match await credits.recv() {
+          .Some(_) => unit,
+          .None => break
+        }
+        let v = splitmix64(idx.wrapping_mul(17).wrapping_add(1))
+        await ch.send(v)
+        idx = idx + num_prods
+      }
+      if done_prods.fetch_add(1) + 1 == num_prods {
+        ch.close()
+      }
+    }
+    prods.push(t)
+    p = p + 1
+  }
+
+  let cons = MutList[Task[Unit]].new()
+  let mut c = 0
+  while c < num_cons {
+    let cid = c
+    let t = await async.spawn {
+      let mut local_cnt = 0
+      let mut local_sum = 0
+      let mut local_sq = 0
+      let mut running = true
+      while running {
+        match await ch.recv() {
+          .Some(v) => {
+            let mut work = v
+            if slow_cons != 0 && cid == 0 {
+              let mut s = 0
+              while s < 16 {
+                work = splitmix64(work)
+                s = s + 1
+              }
+            }
+            local_cnt = local_cnt + 1
+            local_sum = local_sum.wrapping_add(v)
+            local_sq = local_sq.wrapping_add(v.wrapping_mul(v))
+            if (work & 1024) == -1 { panic("impossible") }
+            await credits.send(1)
+          },
+          .None => running = false
+        }
+      }
+      ignore(recv_cnt.fetch_add(local_cnt))
+      recv_sum.with_lock { g => g.set(g.get().wrapping_add(local_sum)) }
+      recv_sq.with_lock { g => g.set(g.get().wrapping_add(local_sq)) }
+    }
+    cons.push(t)
+    c = c + 1
+  }
+
+  let mut pi = 0
+  while pi < prods.len {
+    match await prods[pi].join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+    pi = pi + 1
+  }
+  let mut ci = 0
+  while ci < cons.len {
+    match await cons[ci].join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
+    ci = ci + 1
+  }
+  credits.close()
+
+  let cnt = recv_cnt.load()
+  if cnt != total_msgs {
+    panic("message count mismatch: ${cnt} != ${total_msgs}")
+  }
+  let total_sum = recv_sum.with_lock { g => g.get() }
+  let total_sq = recv_sq.with_lock { g => g.get() }
+  splitmix64(cnt).wrapping_add(total_sum).wrapping_add(total_sq.wrapping_mul(3))
+}
+
+// Cancel storm exercises async.scope LIFO defer cleanup (and WASM OP_DEFER_PUSH JIT boundary).
+fn cancel_storm_phase(waves: Int, tasks_per_wave: Int) -> Int / {Async, Mut} {
+  let defer_ran = Atomic[Int].new(0)
+  let mut w = 0
+  while w < waves {
+    let gate = Channel[Int].new()
+    let _ = recover {
+      await async.scope { _ =>
+        let mut t = 0
+        while t < tasks_per_wave {
+          let _h = await async.spawn {
+            defer { ignore(defer_ran.fetch_add(1)) }
+            let _ = await gate.recv()
+          }
+          t = t + 1
+        }
+        panic("storm_cancel")
+      }
+    }
+    w = w + 1
+  }
+  let got = defer_ran.load()
+  let want = waves * tasks_per_wave
+  if got != want {
+    panic("defer count mismatch: ${got} != ${want}")
+  }
+  splitmix64(got.wrapping_mul(997).wrapping_add(waves))
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Async, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int(s, 0), .None => 0 }
+  let runs = match args.get(1) { .Some(s) => parse_int(s, 3), .None => 3 }
+  let total_msgs = match args.get(2) { .Some(s) => parse_int(s, 4096), .None => 4096 }
+  let window = match args.get(3) { .Some(s) => parse_int(s, 64), .None => 64 }
+  let storm_waves = match args.get(4) { .Some(s) => parse_int(s, 50), .None => 50 }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    let h1 = await pipeline_phase(8, 8, total_msgs, window, 0)
+    let h2 = await pipeline_phase(8, 8, total_msgs / 2, window, 1)
+    let h3 = await cancel_storm_phase(storm_waves, 8)
+    last = splitmix64(h1).wrapping_add(splitmix64(h2).wrapping_mul(3)).wrapping_add(h3)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    let h1 = await pipeline_phase(8, 8, total_msgs, window, 0)
+    let t1 = io.monotonic_ns()
+    let h2 = await pipeline_phase(8, 8, total_msgs / 2, window, 1)
+    let t2 = io.monotonic_ns()
+    let h3 = await cancel_storm_phase(storm_waves, 8)
+    let t3 = io.monotonic_ns()
+    last = splitmix64(h1).wrapping_add(splitmix64(h2).wrapping_mul(3)).wrapping_add(h3)
+    std.io.println("PHASE_MS=balanced=${(t1 - t0).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=slow_cons=${(t2 - t1).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=cancel_storm=${(t3 - t2).to_float() / 1000000.0}")?
+    std.io.println("RUN_MS=${(t3 - t0).to_float() / 1000000.0}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}

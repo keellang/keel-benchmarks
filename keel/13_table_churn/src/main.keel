@@ -1,0 +1,188 @@
+package bench_13_table_churn version "0.1.0"
+module main
+
+import package std
+
+const FNV_OFFSET: Int = -3750763034362895579
+const FNV_PRIME: Int = 1099511628211
+
+fn fnv_mix(h: Int, v: Int) -> Int / {} = (h ^ v).wrapping_mul(FNV_PRIME)
+
+fn splitmix64(x: Int) -> Int / {} {
+  let mut z = x.wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+record NominalKey(hi: Int, lo: Int) : Eq, Hashable {
+  pub fn eq(self, other: NominalKey) -> Bool / {} = self.hi == other.hi && self.lo == other.lo
+  pub fn hash(self, h: scoped HashState) -> Unit / {} {
+    h.write_int(self.hi)
+    h.write_int(self.lo)
+  }
+}
+
+fn nominal_and_tuple_phase(n: Int) -> Int / Mut {
+  let tm = MutMap[(Int, String), Int].new()
+  let nm = MutMap[NominalKey, Int].new()
+  let mut i = 0
+  while i < n {
+    let _ = tm.insert((i & 63, "t_${i}"), i)
+    let _ = nm.insert(NominalKey(i / 64, i % 64), i.wrapping_mul(7))
+    i = i + 1
+  }
+  let mut h = FNV_OFFSET
+  let mut j = 0
+  while j < n {
+    match tm.get((j & 63, "t_${j}")) { .Some(v) => h = fnv_mix(h, v), .None => unit }
+    match nm.get(NominalKey(j / 64, j % 64)) { .Some(v) => h = fnv_mix(h, v), .None => unit }
+    j = j + 1
+  }
+  h
+}
+
+fn churn_phase(n: Int, ops: Int) -> Int / Mut {
+  let m = MutMap[Int, Int].new()
+  let mut i = 0
+  while i < n {
+    let _ = m.insert(i, splitmix64(i))
+    i = i + 1
+  }
+  let mut h = FNV_OFFSET
+  let mut next_key = n
+  let mut step = 0
+  while step < ops {
+    let rm_key = (splitmix64(step) & 0x7FFFFFFF) % next_key
+    match m.remove(rm_key) {
+      .Some(old) => h = fnv_mix(h, old),
+      .None => h = fnv_mix(h, -1)
+    }
+    let _ = m.insert(next_key, splitmix64(next_key ^ step))
+    next_key = next_key + 1
+    step = step + 1
+  }
+  let ents = m.entries()
+  h = fnv_mix(h, ents.len)
+  let mut ei = 0
+  while ei < ents.len {
+    match ents.get(ei) {
+      .Some((k, v)) => { h = fnv_mix(fnv_mix(h, k), v) },
+      .None => unit
+    }
+    ei = ei + 1
+  }
+  h
+}
+
+fn lookup_miss_phase(n: Int, queries: Int) -> Int / Mut {
+  let m = MutMap[String, Int].new()
+  let mut i = 0
+  while i < n {
+    let _ = m.insert("key_${i}", i.wrapping_mul(17))
+    i = i + 1
+  }
+  let mut h = FNV_OFFSET
+  let mut q = 0
+  while q < queries {
+    let k = if (q & 1) == 0 {
+      "key_${(splitmix64(q) & 0x7FFFFFFF) % n}"
+    } else {
+      "miss_${q}"
+    }
+    match m.get(k) {
+      .Some(v) => h = fnv_mix(h, v),
+      .None => h = fnv_mix(h, 0x55)
+    }
+    q = q + 1
+  }
+  h
+}
+
+fn snapshot_cow_phase(n: Int, mut_count: Int) -> Int / Mut {
+  let m = MutMap[Int, Int].new()
+  let mut i = 0
+  while i < n {
+    let _ = m.insert(i, i.wrapping_mul(31))
+    i = i + 1
+  }
+  let mut h = FNV_OFFSET
+  let mut k = 0
+  while k < mut_count {
+    let snap = m.snapshot()
+    let target = (k * 37) % n
+    let _ = m.insert(target, k.wrapping_mul(131))
+    match snap.get(target) {
+      .Some(v) => h = fnv_mix(h, v),
+      .None => h = fnv_mix(h, -7)
+    }
+    k = k + 1
+  }
+  match m.get(0) { .Some(v) => fnv_mix(h, v), .None => h }
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int(s, 0), .None => 0 }
+  let runs = match args.get(1) { .Some(s) => parse_int(s, 3), .None => 3 }
+  let n = match args.get(2) { .Some(s) => parse_int(s, 1024), .None => 1024 }
+  let ops = match args.get(3) { .Some(s) => parse_int(s, 2048), .None => 2048 }
+  let cow_iters = match args.get(4) { .Some(s) => parse_int(s, 8), .None => 8 }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    let h1 = churn_phase(n, ops)
+    let h2 = lookup_miss_phase(n, ops)
+    let h3 = snapshot_cow_phase(n, cow_iters)
+    let h4 = nominal_and_tuple_phase(if n > 1024 { 1024 } else { n })
+    last = fnv_mix(fnv_mix(fnv_mix(h1, h2), h3), h4)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    let h1 = churn_phase(n, ops)
+    let t1 = io.monotonic_ns()
+    let h2 = lookup_miss_phase(n, ops)
+    let t2 = io.monotonic_ns()
+    let h3 = snapshot_cow_phase(n, cow_iters)
+    let t3 = io.monotonic_ns()
+    let h4 = nominal_and_tuple_phase(if n > 1024 { 1024 } else { n })
+    let t4 = io.monotonic_ns()
+    last = fnv_mix(fnv_mix(fnv_mix(h1, h2), h3), h4)
+    std.io.println("PHASE_MS=churn=${(t1 - t0).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=lookup_miss=${(t2 - t1).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=snapshot_cow=${(t3 - t2).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=nom_tuple=${(t4 - t3).to_float() / 1000000.0}")?
+    std.io.println("RUN_MS=${(t4 - t0).to_float() / 1000000.0}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}

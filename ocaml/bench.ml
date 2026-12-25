@@ -1,7 +1,7 @@
 (* Idiomatic OCaml 5.5 benchmark suite: 01 | 02 | 03 | 04 *)
 
 external monotonic_ns : unit -> int64 = "caml_keel_monotonic_ns"
-external simd_ck : int64 -> int64 = "caml_keel_simd_ck"
+external simd_ck : int64 -> int64 -> int64 = "caml_keel_simd_ck"
 
 (* ==================== 01: Scalar & BLAKE2b ==================== *)
 module B01 = struct
@@ -844,8 +844,8 @@ module B08 = struct
     let z = Int64.mul (Int64.logxor z (Int64.shift_right_logical z 27)) 0x94d049bb133111ebL in
     Int64.logxor z (Int64.shift_right_logical z 31)
 
-  let ck c =
-    simd_ck (Int64.of_int c)
+  let ck c rounds =
+    simd_ck (Int64.of_int c) (Int64.of_int rounds)
 
   let ck_scalar c =
     let ci = Int64.of_int c in
@@ -864,7 +864,7 @@ module B08 = struct
           (Int64.logxor (Int64.logxor !a !b) (Int64.bits_of_float !x))
           (Int64.logxor (Int64.bits_of_float !y) ci))
 
-  let run_once n =
+  let run_once n rounds =
     let workers = 4 in
     let ds = Array.init workers (fun k ->
       Domain.spawn (fun () ->
@@ -872,19 +872,19 @@ module B08 = struct
         let hi = n * (k + 1) / workers in
         let acc = ref 0L in
         for c = lo to hi - 1 do
-          acc := Int64.logxor !acc (ck c)
+          acc := Int64.logxor !acc (ck c rounds)
         done;
         !acc
       )
     ) in
     Array.fold_left (fun acc d -> Int64.logxor acc (Domain.join d)) 0L ds
 
-  let main warmup runs n =
+  let main warmup runs n rounds =
     let last = ref 0L in
-    for _ = 1 to warmup do last := run_once n done;
+    for _ = 1 to warmup do last := run_once n rounds done;
     for _ = 1 to runs do
       let t0 = monotonic_ns () in
-      last := run_once n;
+      last := run_once n rounds;
       let dt = Int64.to_float (Int64.sub (monotonic_ns ()) t0) /. 1e6 in
       Printf.printf "RUN_MS=%.6f\n%!" dt
     done;
@@ -1213,7 +1213,7 @@ let () =
   | "05" -> B05.main (arg_int 2 1) (arg_int 3 5) (arg_int 4 100000)
   | "06" -> B06.main (arg_int 2 1) (arg_int 3 5) (arg_int 4 9)
   | "07" -> B07.main (arg_int 2 1) (arg_int 3 5)
-  | "08" -> B08.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 4096)
+  | "08" -> B08.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 4096) (arg_int 5 256)
   | "09" -> B09.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 25000)
   | "10" -> B10.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 16) (arg_int 5 256) (arg_int 6 128)
   | "11" -> B11.main (arg_int 2 1) (arg_int 3 3) (arg_int 4 512)

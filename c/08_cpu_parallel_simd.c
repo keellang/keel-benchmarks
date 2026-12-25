@@ -49,7 +49,7 @@ static inline uint64_t sm(uint64_t x) {
   return z ^ (z >> 31);
 }
 
-static inline uint64_t ck(int c) {
+static inline uint64_t ck(int c, int rounds) {
   uint64_t a = sm((uint64_t)(c * 2 + 1));
   uint64_t b = sm((uint64_t)(c * 2 + 2));
   uint64_t u, v;
@@ -59,7 +59,7 @@ static inline uint64_t ck(int c) {
   __m128d fv = _mm_set_pd(1.0 + (c % 13) * 0.25, 0.5 + (c % 17) * 0.125);
   __m128d mul = _mm_set_pd(0.9998779296875, 1.0001220703125);
   __m128d add = _mm_set_pd(-0.00390625, 0.0078125);
-  for (int r = 0; r < 256; r++) {
+  for (int r = 0; r < rounds; r++) {
     iv = _mm_xor_si128(_mm_add_epi64(iv, step), _mm_set_epi64x((long long)(r * 3 + 1), (long long)r));
     fv = _mm_add_pd(_mm_mul_pd(fv, mul), add);
   }
@@ -82,7 +82,7 @@ static inline uint64_t ck(int c) {
   float64x2_t fv = vld1q_f64(init_f);
   float64x2_t mul = vld1q_f64(mul_f);
   float64x2_t add = vld1q_f64(add_f);
-  for (int r = 0; r < 256; r++) {
+  for (int r = 0; r < rounds; r++) {
     uint64_t mask_i[2] = {(uint64_t)r, (uint64_t)(r * 3 + 1)};
     iv = veorq_u64(vaddq_u64(iv, step), vld1q_u64(mask_i));
     fv = vaddq_f64(vmulq_f64(fv, mul), add);
@@ -97,7 +97,7 @@ static inline uint64_t ck(int c) {
   memcpy(&v, &dl[1], 8);
 #else
   double x = 0.5 + (c % 17) * 0.125, y = 1.0 + (c % 13) * 0.25;
-  for (int r = 0; r < 256; r++) {
+  for (int r = 0; r < rounds; r++) {
     a = (a + 0x9e3779b97f4a7c15ULL) ^ (uint64_t)r;
     b = (b + 0x517cc1b727220a95ULL) ^ (uint64_t)(r * 3 + 1);
     x = x * 1.0001220703125 + 0.0078125;
@@ -145,6 +145,7 @@ typedef struct Pool {
   int workers;
   int active_workers;
   int n;
+  int rounds;
   uint64_t gen;
   int pending;
   int stop;
@@ -172,13 +173,14 @@ static THREAD_RET worker_loop(void *arg) {
     seen = p->gen;
     int aw = p->active_workers;
     int n = p->n;
+    int rounds = p->rounds;
     UNLOCK(&p->mu);
 
     uint64_t acc = 0;
     if (k < aw) {
       int lo = (int)((int64_t)n * k / aw);
       int hi = (int)((int64_t)n * (k + 1) / aw);
-      for (int c = lo; c < hi; c++) acc ^= ck(c);
+      for (int c = lo; c < hi; c++) acc ^= ck(c, rounds);
     }
     p->out[k] = acc;
 
@@ -188,16 +190,17 @@ static THREAD_RET worker_loop(void *arg) {
   }
 }
 
-static uint64_t run_pool(Pool *p, int n) {
+static uint64_t run_pool(Pool *p, int n, int rounds) {
   int aw = p->workers < n ? p->workers : n;
   if (aw < 1) aw = 1;
   if (p->workers <= 1) {
     uint64_t x = 0;
-    for (int c = 0; c < n; c++) x ^= ck(c);
+    for (int c = 0; c < n; c++) x ^= ck(c, rounds);
     return x;
   }
   LOCK(&p->mu);
   p->n = n;
+  p->rounds = rounds;
   p->active_workers = aw;
   p->pending = p->workers - 1;
   p->gen++;
@@ -206,7 +209,7 @@ static uint64_t run_pool(Pool *p, int n) {
 
   int hi0 = (int)((int64_t)n / aw);
   uint64_t x = 0;
-  for (int c = 0; c < hi0; c++) x ^= ck(c);
+  for (int c = 0; c < hi0; c++) x ^= ck(c, rounds);
   p->out[0] = x;
 
   LOCK(&p->mu);
@@ -222,6 +225,7 @@ int main(int ac, char **av) {
   int w = ac > 1 ? atoi(av[1]) : 1;
   int r = ac > 2 ? atoi(av[2]) : 3;
   int n = ac > 3 ? atoi(av[3]) : 128;
+  int rounds = ac > 4 ? atoi(av[4]) : 256;
 
   Pool pool;
   memset(&pool, 0, sizeof(pool));
@@ -243,10 +247,10 @@ int main(int ac, char **av) {
   }
 
   uint64_t z = 0;
-  for (int i = 0; i < w; i++) z = run_pool(&pool, n);
+  for (int i = 0; i < w; i++) z = run_pool(&pool, n, rounds);
   for (int i = 0; i < r; i++) {
     double t = tm_ms();
-    z = run_pool(&pool, n);
+    z = run_pool(&pool, n, rounds);
     printf("RUN_MS=%.6f\n", tm_ms() - t);
   }
 

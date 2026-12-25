@@ -610,6 +610,7 @@ if (bench === "01") {
   }
 } else if (bench === "08") {
   const chunks = parseInt(process.argv[5] ?? "128", 10);
+  const rounds = parseInt(process.argv[6] ?? "256", 10);
   const f64View = new Float64Array(2);
   const u64View = new BigUint64Array(f64View.buffer);
   const sm64 = (x) => {
@@ -629,7 +630,7 @@ if (bench === "01") {
       let i1 = sm64(cu * 2n + 2n);
       let f0 = 0.5 + (c % 17) * 0.125;
       let f1 = 1.0 + (c % 13) * 0.25;
-      for (let r = 0; r < 256; r++) {
+      for (let r = 0; r < rounds; r++) {
         const ru = BigInt(r);
         i0 = ((i0 + s0) & MASK64) ^ ru;
         i1 = ((i1 + s1) & MASK64) ^ (ru * 3n + 1n);
@@ -971,5 +972,480 @@ if (bench === "01") {
     last = await run11();
     console.log(`RUN_MS=${(performance.now() - t0).toFixed(6)}`);
   }
+} else if (bench === "12") {
+  const rounds = parseInt(process.argv[5] ?? "12", 10);
+  const items = parseInt(process.argv[6] ?? "256", 10);
+  const blobBytes = parseInt(process.argv[7] ?? "65536", 10);
+  const remLen = parseInt(process.argv[8] ?? "16384", 10);
+  const majorWaves = parseInt(process.argv[9] ?? "4", 10);
+  const waveBlobs = parseInt(process.argv[10] ?? "128", 10);
+  const waveBlobBytes = parseInt(process.argv[11] ?? "131072", 10);
+  const FNV_OFF = 0xcbf29ce484222325n, FNV_PR = 1099511628211n;
+  const fm = (h, v) => ((h ^ v) * FNV_PR) & MASK64;
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  // Fast exact 64-bit splitmix64 using 32-bit limbs (avoids BigInt boxing per 8B blob word in V8).
+  const mul64 = (ah, al, bh, bl) => {
+    const a00 = al & 0xffff, a16 = al >>> 16;
+    const b00 = bl & 0xffff, b16 = bl >>> 16;
+    let c00 = a00 * b00;
+    let c16 = (c00 >>> 16) + a16 * b00;
+    let c32 = c16 >>> 16;
+    c16 = (c16 & 0xffff) + a00 * b16;
+    c32 += c16 >>> 16;
+    const lo = ((c16 & 0xffff) << 16) | (c00 & 0xffff);
+    const hi = (c32 + Math.imul(a16, b16) + Math.imul(ah, bl) + Math.imul(al, bh)) >>> 0;
+    return [hi, lo >>> 0];
+  };
+  const add64 = (ah, al, bh, bl) => {
+    const lo = (al + bl) >>> 0;
+    const carry = lo < (al >>> 0) ? 1 : 0;
+    return [(ah + bh + carry) >>> 0, lo];
+  };
+  const sm64Pairs = (xh, xl) => {
+    let [zh, zl] = add64(xh, xl, 0x9e3779b9, 0x7f4a7c15);
+    let xh1 = zh ^ (zh >>> 30), xl1 = zl ^ ((zl >>> 30) | (zh << 2));
+    [zh, zl] = mul64(xh1 >>> 0, xl1 >>> 0, 0xbf58476d, 0x1ce4e5b9);
+    xh1 = zh ^ (zh >>> 27); xl1 = zl ^ ((zl >>> 27) | (zh << 5));
+    [zh, zl] = mul64(xh1 >>> 0, xl1 >>> 0, 0x94d049bb, 0x133111eb);
+    return [(zh ^ (zh >>> 31)) >>> 0, (zl ^ ((zl >>> 31) | (zh << 1))) >>> 0];
+  };
+  const makeBlob = (seed, sz) => {
+    const nw = Math.floor(sz / 8);
+    const buf = new Uint8Array(nw * 8);
+    const u32 = new Uint32Array(buf.buffer);
+    const sh = Number((seed >> 32n) & 0xffffffffn) >>> 0;
+    const sl = Number(seed & 0xffffffffn) >>> 0;
+    const [bh, bl] = mul64(sh, sl, 0, 131);
+    let ah = bh, al = bl;
+    for (let i = 0; i < nw; i++) {
+      const [oh, ol] = sm64Pairs(ah, al);
+      u32[i * 2] = ol;
+      u32[i * 2 + 1] = oh;
+      al = (al + 1) >>> 0;
+      if (al === 0) ah = (ah + 1) >>> 0;
+    }
+    return buf;
+  };
+  const makeChain = (seed, depth, bsz) => {
+    let cur = { tag: seed & 0xFFFFn, a: seed & MASK64, b: (seed * 3n) & MASK64, payload: makeBlob(seed, bsz), next: null };
+    for (let d = 1; d < depth; d++) {
+      const s = (seed + BigInt(d) * 17n) & MASK64;
+      cur = { tag: s & 0xFFFFn, a: s, b: BigInt(d), payload: makeBlob(s, 64), next: cur };
+    }
+    return cur;
+  };
+  const hashNode = (n) => {
+    let h = FNV_OFF;
+    for (let c = n; c !== null; c = c.next) {
+      h = fm(h, c.tag); h = fm(h, c.a); h = fm(h, BigInt(c.payload.length));
+      if (c.payload.length > 0) { h = fm(h, BigInt(c.payload[0])); h = fm(h, BigInt(c.payload[c.payload.length - 1])); }
+    }
+    return h;
+  };
+  const survival = (pct) => {
+    const ringCap = 256, empty = { tag: 0n, a: 0n, b: 0n, payload: new Uint8Array(0), next: null };
+    const ring = new Array(ringCap).fill(empty);
+    let keep = 0n, h = FNV_OFF;
+    for (let r = 0; r < rounds; r++) {
+      for (let i = 0; i < items; i++) {
+        const seed = (BigInt(r) * 100003n + BigInt(i) * 37n + BigInt(pct)) & MASK64;
+        const bsz = (i & 31) === 0 ? blobBytes : 128;
+        const node = makeChain(seed, 4, bsz);
+        if (((i * 29 + r * 13) % 100) < pct) { ring[Number(keep & 255n)] = node; keep++; }
+        else h = fm(h, node.tag ^ BigInt(node.payload.length));
+      }
+      if ((r & 3) === 3) for (let s = 0; s < ringCap; s++) if ((s & 1) === 0) ring[s] = empty;
+    }
+    for (let j = 0; j < ringCap; j++) h = fm(h, hashNode(ring[j]));
+    return fm(h, keep);
+  };
+  let sink = 0;
+  const remset = () => {
+    const table = new Array(remLen);
+    for (let i = 0; i < remLen; i++) table[i] = { val: BigInt(i), tag: BigInt(i & 255) };
+    for (let p = 0; p < 12; p++) sink += makeBlob(BigInt(p + 999), 4194304 / 16).length;
+    let h = FNV_OFF;
+    for (let r = 0; r < 40; r++) {
+      const i1 = (r * 997 + 17) % remLen, i2 = (r * 1301 + 53) % remLen;
+      table[i1] = { val: BigInt(r * 3 + 1), tag: BigInt(i1 & 255) };
+      table[i2] = { val: BigInt(r * 5 + 2), tag: BigInt(i2 & 255) };
+      for (let k = 0; k < 32; k++) h = fm(h, makeChain(BigInt(r * 1000 + k), 2, 16384).tag);
+    }
+    for (const it of table) h = fm(h, it.val ^ it.tag);
+    if (sink < 0) throw new Error();
+    return h;
+  };
+  const fatHandle = () => {
+    const buf = makeBlob(424242n, 16384);
+    const sl = buf.subarray(512, 4608);
+    const bias = BigInt(sl[0]) + 7n;
+    const nested = (x) => ((y) => (y + bias) & MASK64)((x * 3n) & MASK64);
+    let acc = 0n;
+    for (let r = 0; r < 200; r++) {
+      const tmp = new Array(64);
+      for (let j = 0; j < 64; j++) tmp[j] = nested(BigInt(r * 64 + j));
+      acc = (acc + 64n + tmp[0]) & MASK64;
+    }
+    let h = fm(FNV_OFF, acc);
+    for (let i = 0; i < sl.length; i += 8) h = fm(h, BigInt(sl[i] + i));
+    return h;
+  };
+  const majorWavesFn = () => {
+    let h = FNV_OFF;
+    for (let w = 0; w < majorWaves; w++) {
+      const keep = new Array(waveBlobs);
+      for (let i = 0; i < waveBlobs; i++) keep[i] = makeBlob(BigInt(w) * 10007n + BigInt(i), waveBlobBytes);
+      for (const b of keep) if (b.length > 0) h = fm(h, BigInt(b[0] ^ b[b.length - 1]) ^ BigInt(b.length));
+    }
+    return h;
+  };
+  const runOnce = (pr) => {
+    const t0 = performance.now(); const h1 = survival(1), h2 = survival(25), h3 = survival(75);
+    const t1 = performance.now(); const h4 = remset();
+    const t2 = performance.now(); const h5 = fatHandle();
+    const t3 = performance.now(); const h6 = majorWavesFn();
+    const t4 = performance.now();
+    if (pr) {
+      console.log(`PHASE_MS=survival=${(t1 - t0).toFixed(6)}`);
+      console.log(`PHASE_MS=remset=${(t2 - t1).toFixed(6)}`);
+      console.log(`PHASE_MS=fat_handle=${(t3 - t2).toFixed(6)}`);
+      console.log(`PHASE_MS=major_waves=${(t4 - t3).toFixed(6)}`);
+      console.log(`RUN_MS=${(t4 - t0).toFixed(6)}`);
+    }
+    return fm(fm(fm(fm(fm(h1, h2), h3), h4), h5), h6);
+  };
+  for (let w = 0; w < warmup; w++) last = runOnce(false);
+  for (let r = 0; r < runs; r++) last = runOnce(true);
+} else if (bench === "13") {
+  const n = parseInt(process.argv[5] ?? "1024", 10);
+  const ops = parseInt(process.argv[6] ?? "2048", 10);
+  const cowIters = parseInt(process.argv[7] ?? "8", 10);
+  const ntN = Math.min(n, 1024);
+  const FNV_OFF = 0xcbf29ce484222325n, FNV_PR = 1099511628211n;
+  const fm = (h, v) => ((h ^ v) * FNV_PR) & MASK64;
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const churn = () => {
+    const m = new Map();
+    for (let i = 0; i < n; i++) m.set(i, sm64(BigInt(i)));
+    let h = FNV_OFF, nextKey = n;
+    for (let step = 0; step < ops; step++) {
+      const rmKey = Number((sm64(BigInt(step)) & 0x7FFFFFFFn) % BigInt(nextKey));
+      if (m.has(rmKey)) { h = fm(h, m.get(rmKey)); m.delete(rmKey); } else h = fm(h, MASK64);
+      m.set(nextKey, sm64(BigInt(nextKey ^ step))); nextKey++;
+    }
+    h = fm(h, BigInt(m.size));
+    for (const [k, v] of m.entries()) h = fm(fm(h, BigInt(k)), v);
+    return h;
+  };
+  const lookupMiss = () => {
+    const m = new Map();
+    for (let i = 0; i < n; i++) m.set(`key_${i}`, (BigInt(i) * 17n) & MASK64);
+    let h = FNV_OFF;
+    for (let q = 0; q < ops; q++) {
+      const k = (q & 1) === 0 ? `key_${(sm64(BigInt(q)) & 0x7FFFFFFFn) % BigInt(n)}` : `miss_${q}`;
+      const v = m.get(k); h = fm(h, v !== undefined ? v : 0x55n);
+    }
+    return h;
+  };
+  const snapshotCow = () => {
+    const m = new Map();
+    for (let i = 0; i < n; i++) m.set(i, (BigInt(i) * 31n) & MASK64);
+    let h = FNV_OFF;
+    for (let k = 0; k < cowIters; k++) {
+      const snap = new Map(m);
+      const target = (k * 37) % n;
+      m.set(target, (BigInt(k) * 131n) & MASK64);
+      const v = snap.get(target); h = fm(h, v !== undefined ? v : (MASK64 - 6n));
+    }
+    return m.has(0) ? fm(h, m.get(0)) : h;
+  };
+  const nomTuple = () => {
+    const tm = new Map(), nm = new Map();
+    for (let i = 0; i < ntN; i++) {
+      tm.set(`${i & 63}\0t_${i}`, BigInt(i));
+      nm.set(((i / 64) | 0) * 64 + (i % 64), (BigInt(i) * 7n) & MASK64);
+    }
+    let h = FNV_OFF;
+    for (let j = 0; j < ntN; j++) {
+      const tv = tm.get(`${j & 63}\0t_${j}`); if (tv !== undefined) h = fm(h, tv);
+      const nv = nm.get(((j / 64) | 0) * 64 + (j % 64)); if (nv !== undefined) h = fm(h, nv);
+    }
+    return h;
+  };
+  const runOnce = (pr) => {
+    const t0 = performance.now(); const h1 = churn();
+    const t1 = performance.now(); const h2 = lookupMiss();
+    const t2 = performance.now(); const h3 = snapshotCow();
+    const t3 = performance.now(); const h4 = nomTuple();
+    const t4 = performance.now();
+    if (pr) {
+      console.log(`PHASE_MS=churn=${(t1 - t0).toFixed(6)}`);
+      console.log(`PHASE_MS=lookup_miss=${(t2 - t1).toFixed(6)}`);
+      console.log(`PHASE_MS=snapshot_cow=${(t3 - t2).toFixed(6)}`);
+      console.log(`PHASE_MS=nom_tuple=${(t4 - t3).toFixed(6)}`);
+      console.log(`RUN_MS=${(t4 - t0).toFixed(6)}`);
+    }
+    return fm(fm(fm(h1, h2), h3), h4);
+  };
+  for (let w = 0; w < warmup; w++) last = runOnce(false);
+  for (let r = 0; r < runs; r++) last = runOnce(true);
+} else if (bench === "14") {
+  const total = parseInt(process.argv[5] ?? "4096", 10);
+  const windowSz = parseInt(process.argv[6] ?? "64", 10);
+  const waves = parseInt(process.argv[7] ?? "50", 10);
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const makeCh = () => {
+    const q = [], rw = []; let closed = false;
+    return {
+      send(v) { if (rw.length > 0) rw.shift()({ done: false, value: v }); else q.push(v); },
+      async recv() { if (q.length > 0) return { done: false, value: q.shift() }; if (closed) return { done: true }; return await new Promise((r) => rw.push(r)); },
+      close() { closed = true; while (rw.length > 0) rw.shift()({ done: true }); },
+    };
+  };
+  const pipeline = async (tot, slow) => {
+    const ch = makeCh(), credits = makeCh();
+    for (let i = 0; i < windowSz; i++) credits.send(1);
+    let done = 0, cnt = 0n, sum = 0n, sq = 0n;
+    const prods = Array.from({ length: 8 }, (_, pid) => (async () => {
+      for (let idx = pid; idx < tot; idx += 8) {
+        const tok = await credits.recv(); if (tok.done) break;
+        ch.send(sm64(BigInt(idx) * 17n + 1n));
+      }
+      if (++done === 8) ch.close();
+    })());
+    const cons = Array.from({ length: 8 }, (_, cid) => (async () => {
+      let lc = 0n, ls = 0n, lsq = 0n;
+      while (true) {
+        const it = await ch.recv(); if (it.done) break;
+        let w = it.value;
+        if (slow && cid === 0) for (let s = 0; s < 16; s++) w = sm64(w);
+        lc++; ls = (ls + it.value) & MASK64; lsq = (lsq + it.value * it.value) & MASK64;
+        if ((w & 1024n) === -1n) throw new Error();
+        credits.send(1);
+      }
+      cnt += lc; sum = (sum + ls) & MASK64; sq = (sq + lsq) & MASK64;
+    })());
+    await Promise.all([...prods, ...cons]); credits.close();
+    if (cnt !== BigInt(tot)) throw new Error("count mismatch");
+    return (sm64(cnt) + sum + sq * 3n) & MASK64;
+  };
+  const cancelStorm = async () => {
+    let defers = 0n;
+    for (let w = 0; w < waves; w++) {
+      const gate = makeCh();
+      const ts = Array.from({ length: 8 }, () => (async () => { try { await gate.recv(); } finally { defers++; } })());
+      gate.close(); await Promise.all(ts);
+    }
+    return sm64((defers * 997n + BigInt(waves)) & MASK64);
+  };
+  const runOnce = async (pr) => {
+    const t0 = performance.now(); const h1 = await pipeline(total, false);
+    const t1 = performance.now(); const h2 = await pipeline(Math.floor(total / 2), true);
+    const t2 = performance.now(); const h3 = await cancelStorm();
+    const t3 = performance.now();
+    if (pr) {
+      console.log(`PHASE_MS=balanced=${(t1 - t0).toFixed(6)}`);
+      console.log(`PHASE_MS=slow_cons=${(t2 - t1).toFixed(6)}`);
+      console.log(`PHASE_MS=cancel_storm=${(t3 - t2).toFixed(6)}`);
+      console.log(`RUN_MS=${(t3 - t0).toFixed(6)}`);
+    }
+    return (sm64(h1) + sm64(h2) * 3n + h3) & MASK64;
+  };
+  for (let w = 0; w < warmup; w++) last = await runOnce(false);
+  for (let r = 0; r < runs; r++) last = await runOnce(true);
+} else if (bench === "15") {
+  const n = parseInt(process.argv[5] ?? "65536", 10);
+  const reps = parseInt(process.argv[6] ?? "8", 10);
+  const cols = 64, rows = Math.floor(n / cols);
+  const FNV_OFF = 0xcbf29ce484222325n, FNV_PR = 1099511628211n;
+  const fm = (h, v) => ((h ^ v) * FNV_PR) & MASK64;
+  const sm64 = (x) => {
+    let z = (x + 0x9e3779b97f4a7c15n) & MASK64;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+  const a = new Float64Array(n), b = new Float64Array(n), sb = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    a[i] = Number(sm64(101n + BigInt(i)) & 0xFFFFn);
+    b[i] = Number(sm64(202n + BigInt(i)) & 0xFFFFn);
+    sb[i] = Number(sm64(BigInt(i)) & 255n);
+  }
+  const kFwd = () => { let s = 0; for (let i = 0; i < n; i++) s += a[i] + b[i]; return s; };
+  const kRev = () => { let s = 0; for (let i = n - 1; i >= 0; i--) s += a[i] + b[i]; return s; };
+  const kSt2 = () => { let s = 0; for (let i = 0; i < n; i += 2) s += a[i] + b[i]; return s; };
+  const kOff = () => { let s = 0; for (let i = 0; i < n - 1; i++) s += a[i + 1] - b[i]; return s; };
+  const kCnd = () => { let s = 0; for (let i = 0; i < n; i++) s += a[i] > b[i] ? a[i] - b[i] : b[i] - a[i]; return s; };
+  const k2d = () => { let s = 0; for (let r = 0; r < rows; r++) { const base = r * cols; for (let c = 0; c < cols; c++) s += a[base + c] * (r + 1); } return s; };
+  const kSimd = () => { let s = 0; for (let o = 0; o + 16 <= n; o += 16) for (let k = 0; k < 16; k++) { const x = sb[o + k] + 3; s += x > 255 ? 255 : x; } return s; };
+  const runOnce = (pr) => {
+    let s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+    const t0 = performance.now(); for (let k = 0; k < reps; k++) s1 += kFwd();
+    const t1 = performance.now(); for (let k = 0; k < reps; k++) s2 += kRev();
+    const t2 = performance.now(); for (let k = 0; k < reps; k++) s3 += kSt2();
+    const t3 = performance.now(); for (let k = 0; k < reps; k++) s4 += kOff();
+    const t4 = performance.now(); for (let k = 0; k < reps; k++) s5 += kCnd();
+    const t5 = performance.now(); for (let k = 0; k < reps; k++) s6 += k2d();
+    const t6 = performance.now(); for (let k = 0; k < reps; k++) s7 += kSimd();
+    const t7 = performance.now();
+    if (pr) {
+      console.log(`PHASE_MS=forward=${(t1 - t0).toFixed(6)}`);
+      console.log(`PHASE_MS=reverse=${(t2 - t1).toFixed(6)}`);
+      console.log(`PHASE_MS=stride2=${(t3 - t2).toFixed(6)}`);
+      console.log(`PHASE_MS=offset=${(t4 - t3).toFixed(6)}`);
+      console.log(`PHASE_MS=conditional=${(t5 - t4).toFixed(6)}`);
+      console.log(`PHASE_MS=flat2d=${(t6 - t5).toFixed(6)}`);
+      console.log(`PHASE_MS=simd_stream=${(t7 - t6).toFixed(6)}`);
+      console.log(`RUN_MS=${(t7 - t0).toFixed(6)}`);
+    }
+    return fm(fm(fm(fm(fm(fm(fm(FNV_OFF, BigInt(s1) & MASK64), BigInt(s2) & MASK64), BigInt(s3) & MASK64), BigInt(s4) & MASK64), BigInt(s5) & MASK64), BigInt(s6) & MASK64), BigInt(s7) & MASK64);
+  };
+  for (let w = 0; w < warmup; w++) last = runOnce(false);
+  for (let r = 0; r < runs; r++) last = runOnce(true);
+} else if (bench === "16") {
+  const n = parseInt(process.argv[5] ?? "256", 10);
+  const baseIters = BigInt(process.argv[6] ?? "64");
+  const FNV_OFF = 0xcbf29ce484222325n, FNV_PR = 1099511628211n;
+  const fm = (h, v) => ((h ^ v) * FNV_PR) & MASK64;
+  const burn = (seed, iters) => {
+    let z = (BigInt(seed) + 0x9e3779b97f4a7c15n) & MASK64;
+    for (let i = 0n; i < iters; i++) {
+      z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+      z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+      z = (z ^ (z >> 31n)) & MASK64;
+    }
+    return z;
+  };
+  const buildCosts = (mode) => {
+    const total = BigInt(n) * baseIters;
+    const heavyN = mode === 1 ? Math.floor((n + 9) / 10) : (mode === 2 ? Math.min(n, 4) : n);
+    const lightN = n - heavyN;
+    const heavyTotal = mode === 1 ? (total * 55n) / 100n : (mode === 2 ? (total * 75n) / 100n : total);
+    const lightTotal = total - heavyTotal;
+    const hEach = heavyN > 0 ? heavyTotal / BigInt(heavyN) : 1n;
+    const lEach = lightN > 0 ? lightTotal / BigInt(lightN) : 1n;
+    const rem = total - (hEach * BigInt(heavyN) + lEach * BigInt(lightN));
+    return Array.from({ length: n }, (_, i) => {
+      const raw = i < heavyN ? hEach : lEach;
+      const c = i === 0 ? raw + rem : raw;
+      return c < 1n ? 1n : c;
+    });
+  };
+  const runFlat = (costs) => {
+    let h = FNV_OFF;
+    for (let i = 0; i < n; i++) h = fm(h, burn(i, costs[i]));
+    return h;
+  };
+  const groups = 16, innerN = Math.max(16, Math.floor(n / 16));
+  const runNested = () => {
+    let h = FNV_OFF;
+    for (let g = 0; g < groups; g++) {
+      let sum = 0n;
+      for (let x = 0; x < innerN; x++) sum = (sum + burn(g * 1000 + x, baseIters)) & MASK64;
+      h = fm(h, sum);
+    }
+    return h;
+  };
+  const cu = buildCosts(0), cm = buildCosts(1), ch = buildCosts(2);
+  const runOnce = (pr) => {
+    const t0 = performance.now(); const h1 = runFlat(cu);
+    const t1 = performance.now(); const h2 = runFlat(cm);
+    const t2 = performance.now(); const h3 = runFlat(ch);
+    const t3 = performance.now(); const h4 = runNested();
+    const t4 = performance.now();
+    if (pr) {
+      console.log(`PHASE_MS=uniform=${(t1 - t0).toFixed(6)}`);
+      console.log(`PHASE_MS=mod_skew=${(t2 - t1).toFixed(6)}`);
+      console.log(`PHASE_MS=heavy_skew=${(t3 - t2).toFixed(6)}`);
+      console.log(`PHASE_MS=nested=${(t4 - t3).toFixed(6)}`);
+      console.log(`RUN_MS=${(t4 - t0).toFixed(6)}`);
+    }
+    return fm(fm(fm(fm(FNV_OFF, h1), h2), h3), h4);
+  };
+  for (let w = 0; w < warmup; w++) last = runOnce(false);
+  for (let r = 0; r < runs; r++) last = runOnce(true);
+} else if (bench === "17") {
+  const n = parseInt(process.argv[5] ?? "50000", 10);
+  const errN = Math.floor(n / 10), mutIters = Math.floor(n / 50);
+  const FNV_OFF = 0xcbf29ce484222325n, FNV_PR = 1099511628211n;
+  const fm = (h, v) => ((h ^ v) * FNV_PR) & MASK64;
+  const pDirect = () => {
+    let acc = 17n;
+    for (let i = 0; i < n; i++) { const k = BigInt(i); acc = (((acc * (k + 3n) + (acc >> 2n)) & MASK64) ^ ((k * 17n) & MASK64)) & MASK64; }
+    return acc;
+  };
+  const pClosure = () => {
+    const bias = 80n;
+    const f = (x) => (((x * 3n + bias) & MASK64) ^ (x >> 1n)) & MASK64;
+    let acc = 17n;
+    for (let i = 0; i < n; i++) acc = f((acc + BigInt(i & 255)) & MASK64);
+    return acc;
+  };
+  const pMega = () => {
+    const tbl = [
+      (a, b) => (a + b * 3n) & MASK64,
+      (a, b) => ((a ^ b) * 5n + 1n) & MASK64,
+      (a, b) => (a - b + (a >> 3n)) & MASK64,
+      (a, b) => ((a * 7n) ^ (b + 13n)) & MASK64,
+      (a, b) => ((a + 19n) ^ (b * 11n)) & MASK64,
+      (a, b) => ((a + (b >> 1n)) * 9n) & MASK64,
+      (a, b) => ((a ^ (b << 2n)) + 29n) & MASK64,
+      (a, b) => (a * 13n - b * 2n) & MASK64,
+    ];
+    let acc = 17n;
+    for (let i = 0; i < n; i++) acc = tbl[i & 7](acc, BigInt(i));
+    return acc;
+  };
+  const ERR = new Error("low_freq_err");
+  const pCleanup = () => {
+    let c = 0n, errs = 0n, acc = 17n;
+    const work = (x, dp) => { try { if (dp) throw ERR; return (x * 5n + 1n) & MASK64; } finally { c++; } };
+    for (let i = 0; i < errN; i++) {
+      if ((i % 100) === 0) { try { acc = work(acc, true); } catch { errs++; acc = (acc + BigInt(i)) & MASK64; } }
+      else acc = work(acc, false);
+    }
+    return fm(fm(acc, c), errs);
+  };
+  const evenF = (m, k1, k2) => m === 0 ? k1 : (oddF(m - 1, k1, k2) + BigInt(m)) & MASK64;
+  const oddF = (m, k1, k2) => m === 0 ? k2 : (evenF(m - 1, k1, k2) ^ BigInt(m)) & MASK64;
+  const pMutual = () => {
+    let acc = 0n;
+    for (let i = 0; i < mutIters; i++) { const s = BigInt(i & 63); acc = fm(acc, (evenF(120, s + 3n, s * 5n) + oddF(119, s + 3n, s * 5n)) & MASK64); }
+    return acc;
+  };
+  const runOnce = (pr) => {
+    const t0 = performance.now(); const h1 = pDirect();
+    const t1 = performance.now(); const h2 = pClosure();
+    const t2 = performance.now(); const h3 = pMega();
+    const t3 = performance.now(); const h4 = pCleanup();
+    const t4 = performance.now(); const h5 = pMutual();
+    const t5 = performance.now();
+    if (pr) {
+      console.log(`PHASE_MS=direct=${(t1 - t0).toFixed(6)}`);
+      console.log(`PHASE_MS=closure=${(t2 - t1).toFixed(6)}`);
+      console.log(`PHASE_MS=megamorphic=${(t3 - t2).toFixed(6)}`);
+      console.log(`PHASE_MS=cleanup=${(t4 - t3).toFixed(6)}`);
+      console.log(`PHASE_MS=mutual=${(t5 - t4).toFixed(6)}`);
+      console.log(`RUN_MS=${(t5 - t0).toFixed(6)}`);
+    }
+    return fm(fm(fm(fm(fm(FNV_OFF, h1), h2), h3), h4), h5);
+  };
+  for (let w = 0; w < warmup; w++) last = runOnce(false);
+  for (let r = 0; r < runs; r++) last = runOnce(true);
 }
 console.log(`CHECKSUM=${last.toString(16).padStart(16, "0")}`);

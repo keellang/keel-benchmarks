@@ -1,0 +1,178 @@
+package bench_18_http_utf8_stream version "0.1.0"
+module main
+
+import package std
+import package std module http as shttp
+import package std module path as spath
+import package std module cli as scli
+
+const FNV_OFFSET: Int = -3750763034362895579
+const FNV_PRIME: Int = 1099511628211
+
+fn fnv_mix(h: Int, v: Int) -> Int / {} = (h ^ v).wrapping_mul(FNV_PRIME)
+
+fn fnv_bytes(bs: Bytes) -> Int / {} {
+  let mut h = FNV_OFFSET
+  let mut i = 0
+  while i < bs.len {
+    h = fnv_mix(h, bs.byte_at(i))
+    i = i + 1
+  }
+  h
+}
+
+fn build_utf8_tail_ascii(ascii_len: Int) -> Bytes / {} {
+  // Leading 4-byte emoji defeats ASCII-prefix fast path in keel_ops.c:utf8_is_valid!
+  Bytes.build { out =>
+    out.push_byte(0xF0)
+    out.push_byte(0x9F)
+    out.push_byte(0x9A)
+    out.push_byte(0x80)
+    let mut i = 0
+    while i < ascii_len {
+      out.push_byte(97 + (i % 26))
+      i = i + 1
+    }
+  }
+}
+
+fn build_http_corpus(n_reqs: Int) -> List[Bytes] / {} {
+  List[Bytes].build { out =>
+    let mut i = 0
+    while i < n_reqs {
+      let body = if (i & 3) == 0 {
+        "{\"msg\":\"hello_雪_🚀_${i}\"}"
+      } else {
+        "{\"id\":${i},\"status\":\"ok\"}"
+      }
+      let body_len = body.bytes().len
+      let extra_hdr = if (i & 7) == 0 {
+        "X-Long-Trace: abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789\r\n"
+      } else {
+        ""
+      }
+      let req = "POST /api/v1/items/${i}?lang=zh-HK&tag=%E9%9B%AA&idx=${i} HTTP/1.1\r\n"
+        .concat("Host: bench.local:8080\r\n")
+        .concat("Content-Type: application/json; charset=utf-8\r\n")
+        .concat("Accept: application/json\r\n")
+        .concat("User-Agent: keel-bench/1.0\r\n")
+        .concat(extra_hdr)
+        .concat("Content-Length: ${body_len}\r\n\r\n")
+        .concat(body)
+      out.push(req.bytes())
+      i = i + 1
+    }
+  }
+}
+
+fn phase_http(reqs: List[Bytes], cfg: shttp.ServerConfig, reps: Int) -> Int / {} {
+  let mut h = FNV_OFFSET
+  let mut r = 0
+  while r < reps {
+    let mut i = 0
+    while i < reqs.len {
+      match shttp.parse_request(reqs[i], cfg) {
+        .Ok(parsed) => {
+          let ct = match parsed.header("Content-Type") { .Some(s) => s.bytes().len, .None => 0 }
+          let tag = match parsed.query_param("tag") { .Some(s) => s.bytes().len, .None => 0 }
+          let resp = shttp.json(200, "{\"ok\":true,\"path\":\"${parsed.path}\"}")
+          let wire = shttp.serialize_response(parsed.method, resp, true)
+          h = fnv_mix(fnv_mix(fnv_mix(h, ct + tag), parsed.body.len), fnv_bytes(wire))
+        },
+        .Err((code, _)) => panic("http parse failed: ${code}")
+      }
+      i = i + 1
+    }
+    r = r + 1
+  }
+  h
+}
+
+fn phase_utf8_and_stdlib(payload: Bytes, reps: Int) -> Int / {} {
+  let mut h = FNV_OFFSET
+  let mut r = 0
+  while r < reps {
+    match payload.to_string() {
+      .Ok(s) => {
+        h = fnv_mix(h, s.runes().len)
+        h = fnv_mix(h, s.bytes().len)
+      },
+      .Err(e) => panic("utf8 validate failed: ${e}")
+    }
+    // Also exercise std.path and std.cli allocations
+    let joined = spath.join("/var/data/keel", "sub/file_${r}.json")
+    let bn = spath.basename(joined)
+    let dn = spath.dirname(joined)
+    let ex = match spath.ext(joined) { .Some(e) => e.bytes().len, .None => 0 }
+    let pos = scli.positional(["--flag", "alpha", "--opt", "beta", "gamma"])
+    h = fnv_mix(fnv_mix(h, bn.bytes().len + dn.bytes().len + ex), pos.len)
+    r = r + 1
+  }
+  // Test split UTF-8 byte boundary validation (must reject truncated lead sequence!)
+  let split_bad = payload[0..<3].to_string()
+  let split_ok = payload[0..<4].to_string()
+  let bits = (match split_bad { .Err(_) => 1, .Ok(_) => 0 }) | (match split_ok { .Ok(_) => 2, .Err(_) => 0 })
+  fnv_mix(h, bits)
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int(s, 1), .None => 1 }
+  let runs = match args.get(1) { .Some(s) => parse_int(s, 3), .None => 3 }
+  let n_reqs = match args.get(2) { .Some(s) => parse_int(s, 64), .None => 64 }
+  let http_reps = match args.get(3) { .Some(s) => parse_int(s, 10), .None => 10 }
+  let ascii_len = match args.get(4) { .Some(s) => parse_int(s, 16384), .None => 16384 }
+
+  let cfg = shttp.default_config()
+  let corpus = build_http_corpus(n_reqs)
+  let payload = build_utf8_tail_ascii(ascii_len)
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    let h1 = phase_http(corpus, cfg, http_reps)
+    let h2 = phase_utf8_and_stdlib(payload, http_reps)
+    last = fnv_mix(h1, h2)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    let h1 = phase_http(corpus, cfg, http_reps)
+    let t1 = io.monotonic_ns()
+    let h2 = phase_utf8_and_stdlib(payload, http_reps)
+    let t2 = io.monotonic_ns()
+    last = fnv_mix(h1, h2)
+    std.io.println("PHASE_MS=http=${(t1 - t0).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=utf8_stdlib=${(t2 - t1).to_float() / 1000000.0}")?
+    std.io.println("RUN_MS=${(t2 - t0).to_float() / 1000000.0}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}
