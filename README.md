@@ -1,13 +1,12 @@
-# keel-benchmarks (Wave 6.4 Coverage Expansion · 19-Workload Suite)
+# keel-benchmarks (Wave 6.5 · 3-Platform 19-Workload Suite)
 
 Cross-language **Time, Runtime RAM & CPU** suite for **[Keel](https://github.com/keellang/keel)**, evaluating **Keel Native (LLVM)**, **Keel CLR (.NET 11)**, **Keel JVM (JDK 21 / HotSpot 25)**, and **Keel WASM (Node V8)** against **C (Clang -O3)**, **Rust (-O3 & Wasmtime)**, **Go**, **Java 25 / GraalVM 25 (JIT & Native Image)**, **C# (.NET 11 JIT & NativeAOT)**, **OCaml 5.5 (`01`–`11`)**, **Haskell (GHC 9.14, `01`–`11`)**, and **Node.js V8**.
-
-> Historical Wave 6 archive numbers below reflect the prior 11-workload baseline (`keel 1.3.0 @ 4875c6f`). New probes `12`–`19`, track separation, renamed `keel/05..07`, extended `08`, and aligned `DOTNET_gcServer=1` are part of the Wave 6.4 expansion and require a fresh full-suite isolated run before replacing historical reports.
 
 ![keel 1.3.0 Single-IR 4-Target Pipeline](./results/figures/00_architecture_pipeline.svg)
 
 ## Report Views
 
+- **Wave 6.5 3-Platform 19-Workload Report (`keel 1.4.0 @ cc1a789`, 576/576 OK, 0 Mismatches)**: [`results/wave6_5_report.md`](results/wave6_5_report.md) · Raw JSON: [`Windows`](results/wave6_5_windows_amd64_full.json) · [`Linux x64`](results/wave6_5_linux_x86_64_full.json) · [`macOS arm64`](results/wave6_5_darwin_arm64_full.json)
 - **Wave 6 Illustrated Markdown Report (16 SVGs + Time, RAM, Commit & CPU matrices)**: [`results/REPORT.md`](results/REPORT.md)
 - **Wave 6 Concise Run 1/Run 2 Summary**: [`results/wave6_report.md`](results/wave6_report.md)
 - **Wave 6 Illustrated Narrative HTML Report (standalone Light/Dark edition)**: [`results/wave6_illustrated_report.html`](results/wave6_illustrated_report.html)
@@ -15,7 +14,21 @@ Cross-language **Time, Runtime RAM & CPU** suite for **[Keel](https://github.com
 - **Wave 6 Raw Telemetry (Run 2)**: [`results/wave6_full_all_langs.json`](results/wave6_full_all_langs.json)
 - **Historical Archives**: [`results/wave5_illustrated_report.html`](results/wave5_illustrated_report.html) · [`results/wave5_full_benchmark_report.html`](results/wave5_full_benchmark_report.html) · [`results/wave5_full_all_langs.json`](results/wave5_full_all_langs.json) · [`results/wave4_illustrated_report.html`](results/wave4_illustrated_report.html) · [`results/dashboard.html`](results/dashboard.html) (`windows_amd64`, `darwin_arm64`, `linux_x86_64`)
 
-## Headline Results (`keel 1.3.0 @ 4875c6f` · Ryzen 7 7800X3D · 174/174 OK · 0 Parity Mismatches)
+## Wave 6.5 Headline Results (`keel 1.4.0 @ cc1a789` · 3 Platforms · 576/576 OK · 0 Parity Mismatches)
+
+| Platform | Backend | `01`–`11` vs C | `01`–`17` vs C | Pre-W6.5 (`eb52947`) → W6.5 (`cc1a789`) |
+| :--- | :--- | ---: | ---: | ---: |
+| **Windows (7800X3D, 16T)** | **Keel Native** | **`1.11×`** | **`1.23×`** | **`-29.7%` (`1.42×` faster)** |
+| **Windows (7800X3D, 16T)** | **Keel CLR** | **`1.54×`** | **`1.57×`** | **`-39.0%` (`1.64×` faster)** |
+| **Windows (7800X3D, 16T)** | **Keel JVM** | **`1.39×`** | **`1.91×`** | **`-25.2%` (`1.34×` faster)** |
+| **Windows (7800X3D, 16T)** | **Keel WASM (V8)** | **`4.55×`** | **`7.64×`** | **`-39.0%` (`1.64×` faster)** |
+| **Linux (i7-12700H, 20T)** | **Keel Native** | **`1.14×`** | **`1.27×`** | **`-22.7%` (`1.29×` faster)** |
+| **macOS (M4 Pro, 14T)** | **Keel Native** | **`0.98×`** | **`1.14×`** | **`-18.8%` (`1.23×` faster)** |
+| **macOS (M4 Pro, 14T)** | **Keel JVM** | **`0.82×`** | **`1.17×`** | **`-3.1%` (`1.03×` faster)** |
+
+See [`results/wave6_5_report.md`](results/wave6_5_report.md) for the full `01`–`19` 3-platform breakdown (including `19_compile_scale` 36/36 PASS on Windows).
+
+## Historical Archive: Wave 6 (`keel 1.3.0 @ 4875c6f` · Ryzen 7 7800X3D · 174/174 OK · 0 Parity Mismatches)
 
 ![Cross-Language Geomean Ranking](./results/figures/00_geomean_ranking.svg)
 
