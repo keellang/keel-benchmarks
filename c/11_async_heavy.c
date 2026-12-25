@@ -22,6 +22,9 @@ static void set_nonblock(sock_t s) {
   u_long one = 1;
   ioctlsocket(s, FIONBIO, &one);
 }
+static int last_sock_err(void) {
+  return WSAGetLastError();
+}
 static int is_wouldblock(void) {
   int e = WSAGetLastError();
   return e == WSAEWOULDBLOCK || e == WSAEINPROGRESS || e == WSAEINTR;
@@ -40,6 +43,7 @@ static uint64_t monotonic_ns(void) {
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #if defined(__APPLE__)
@@ -55,6 +59,9 @@ static void set_nonblock(sock_t s) {
   int fl = fcntl(s, F_GETFL, 0);
   if (fl >= 0) fcntl(s, F_SETFL, fl | O_NONBLOCK);
 }
+static int last_sock_err(void) {
+  return errno;
+}
 static int is_wouldblock(void) {
   return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS || errno == EINTR;
 }
@@ -62,6 +69,20 @@ static uint64_t monotonic_ns(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);
   return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+}
+static void raise_nofile_limit(int min_fds) {
+  struct rlimit rl;
+  if (getrlimit(RLIMIT_NOFILE, &rl) != 0) return;
+  rlim_t target = (rlim_t)(min_fds > 4096 ? min_fds : 4096);
+  if (rl.rlim_cur >= target) return;
+  if (rl.rlim_max != RLIM_INFINITY && target > rl.rlim_max) target = rl.rlim_max;
+  if (target <= rl.rlim_cur) return;
+  struct rlimit next = { target, rl.rlim_max };
+  if (setrlimit(RLIMIT_NOFILE, &next) != 0 && target > (rlim_t)min_fds) {
+    next.rlim_cur = (rlim_t)min_fds;
+    if (rl.rlim_max != RLIM_INFINITY && next.rlim_cur > rl.rlim_max) next.rlim_cur = rl.rlim_max;
+    (void)setrlimit(RLIMIT_NOFILE, &next);
+  }
 }
 #endif
 
@@ -260,6 +281,10 @@ static uint64_t run_once(int num_tasks) {
   /* Launch all sock_tasks non-blocking client connections simultaneously */
   for (int i = 0; i < sock_tasks; i++) {
     sock_t s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s == INVALID_SOCKET) {
+      fprintf(stderr, "11_async_heavy: socket() failed on client %d (err=%d)\n", i, last_sock_err());
+      exit(1);
+    }
     set_nodelay(s);
     set_nonblock(s);
     int rc = connect(s, (struct sockaddr *)&addr, sizeof(addr));
@@ -361,7 +386,13 @@ static uint64_t run_once(int num_tasks) {
       if (c->role == ROLE_LISTEN) {
         while (accepted < sock_tasks) {
           sock_t s = accept(listener, NULL, NULL);
-          if (s == INVALID_SOCKET) break;
+          if (s == INVALID_SOCKET) {
+            if (!is_wouldblock()) {
+              fprintf(stderr, "11_async_heavy: accept() failed at %d/%d (err=%d)\n", accepted, sock_tasks, last_sock_err());
+              exit(1);
+            }
+            break;
+          }
           set_nodelay(s);
           set_nonblock(s);
           conn_t *sc = &conns[1 + sock_tasks + accepted];
@@ -400,7 +431,13 @@ static uint64_t run_once(int num_tasks) {
       if (c->role == ROLE_LISTEN) {
         while (accepted < sock_tasks) {
           sock_t s = accept(listener, NULL, NULL);
-          if (s == INVALID_SOCKET) break;
+          if (s == INVALID_SOCKET) {
+            if (!is_wouldblock()) {
+              fprintf(stderr, "11_async_heavy: accept() failed at %d/%d (err=%d)\n", accepted, sock_tasks, last_sock_err());
+              exit(1);
+            }
+            break;
+          }
           set_nodelay(s);
           set_nonblock(s);
           conn_t *sc = &conns[1 + sock_tasks + accepted];
@@ -450,7 +487,13 @@ static uint64_t run_once(int num_tasks) {
       if (c->role == ROLE_LISTEN) {
         while (accepted < sock_tasks) {
           sock_t s = accept(listener, NULL, NULL);
-          if (s == INVALID_SOCKET) break;
+          if (s == INVALID_SOCKET) {
+            if (!is_wouldblock()) {
+              fprintf(stderr, "11_async_heavy: accept() failed at %d/%d (err=%d)\n", accepted, sock_tasks, last_sock_err());
+              exit(1);
+            }
+            break;
+          }
           set_nodelay(s);
           set_nonblock(s);
           conn_t *sc = &conns[1 + sock_tasks + accepted];
@@ -498,6 +541,9 @@ int main(int argc, char **argv) {
   int warmup = argc > 1 ? atoi(argv[1]) : 1;
   int runs = argc > 2 ? atoi(argv[2]) : 3;
   int num_tasks = argc > 3 ? atoi(argv[3]) : 64;
+#if !defined(_WIN32)
+  raise_nofile_limit((num_tasks / 4) * 2 + 64);
+#endif
   uint64_t last = 0;
   for (int w = 0; w < warmup; w++) last = run_once(num_tasks);
   for (int r = 0; r < runs; r++) {

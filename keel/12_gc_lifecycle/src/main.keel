@@ -1,0 +1,287 @@
+package bench_12_gc_lifecycle version "0.1.0"
+module main
+
+import package std
+
+const FNV_OFFSET: Int = -3750763034362895579
+const FNV_PRIME: Int = 1099511628211
+
+fn fnv_mix(h: Int, v: Int) -> Int / {} = (h ^ v).wrapping_mul(FNV_PRIME)
+
+fn splitmix64(x: Int) -> Int / {} {
+  let mut z = x.wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+record GraphNode(tag: Int, a: Int, b: Int, payload: Bytes, next: Option[GraphNode])
+
+fn make_blob(seed: Int, size_bytes: Int) -> Bytes / {} {
+  let n_words = size_bytes / 8
+  Bytes.build { b =>
+    let mut i = 0
+    while i < n_words {
+      let v = splitmix64(seed.wrapping_mul(131).wrapping_add(i))
+      b.push_byte(v & 255)
+      b.push_byte((v >>> 8) & 255)
+      b.push_byte((v >>> 16) & 255)
+      b.push_byte((v >>> 24) & 255)
+      b.push_byte((v >>> 32) & 255)
+      b.push_byte((v >>> 40) & 255)
+      b.push_byte((v >>> 48) & 255)
+      b.push_byte((v >>> 56) & 255)
+      i = i + 1
+    }
+  }
+}
+
+fn make_node_chain(seed: Int, depth: Int, blob_bytes: Int) -> GraphNode / {} {
+  let mut cur = GraphNode(seed & 0xFFFF, seed, seed.wrapping_mul(3), make_blob(seed, blob_bytes), .None)
+  let mut d = 1
+  while d < depth {
+    let s = seed.wrapping_add(d.wrapping_mul(17))
+    cur = GraphNode(s & 0xFFFF, s, d, make_blob(s, 64), .Some(cur))
+    d = d + 1
+  }
+  cur
+}
+
+fn hash_node(n: GraphNode) -> Int / {} {
+  let mut h = FNV_OFFSET
+  let mut cur: Option[GraphNode] = .Some(n)
+  while true {
+    match cur {
+      .None => break,
+      .Some(node) => {
+        h = fnv_mix(h, node.tag)
+        h = fnv_mix(h, node.a)
+        h = fnv_mix(h, node.payload.len)
+        if node.payload.len > 0 {
+          h = fnv_mix(h, node.payload.byte_at(0))
+          h = fnv_mix(h, node.payload.byte_at(node.payload.len - 1))
+        }
+        cur = node.next
+      }
+    }
+  }
+  h
+}
+
+fn survival_phase(rounds: Int, items_per_round: Int, survive_pct: Int, blob_bytes: Int) -> Int / Mut {
+  let ring_cap = 256
+  let ring = MutList[GraphNode].new()
+  let empty_node = GraphNode(0, 0, 0, Bytes.empty(), .None)
+  let mut init_i = 0
+  while init_i < ring_cap {
+    ring.push(empty_node)
+    init_i = init_i + 1
+  }
+  let mut keep_count = 0
+  let mut h = FNV_OFFSET
+  let mut r = 0
+  while r < rounds {
+    let mut i = 0
+    while i < items_per_round {
+      let seed = r.wrapping_mul(100003).wrapping_add(i.wrapping_mul(37)).wrapping_add(survive_pct)
+      let is_big = (i & 31) == 0
+      let bsz = if is_big { blob_bytes } else { 128 }
+      let node = make_node_chain(seed, 4, bsz)
+      if ((i * 29 + r * 13) % 100) < survive_pct {
+        let slot = keep_count & (ring_cap - 1)
+        ring.set(slot, node)
+        keep_count = keep_count + 1
+      } else {
+        h = fnv_mix(h, node.tag ^ node.payload.len)
+      }
+      i = i + 1
+    }
+    if (r & 3) == 3 {
+      let mut s = 0
+      while s < ring_cap {
+        if (s & 1) == 0 {
+          ring.set(s, empty_node)
+        }
+        s = s + 1
+      }
+    }
+    r = r + 1
+  }
+  let mut j = 0
+  while j < ring_cap {
+    h = fnv_mix(h, hash_node(ring[j]))
+    j = j + 1
+  }
+  fnv_mix(h, keep_count)
+}
+
+record Boxed(val: Int, tag: Int)
+
+fn major_gc_wave_phase(waves: Int, wave_blobs: Int, blob_bytes: Int) -> Int / Mut {
+  // Retain >64 MiB live across a minor GC so Keel Native crosses major_threshold,
+  // then drop and repeat to force real mark-sweep reclamation cycles.
+  let mut h = FNV_OFFSET
+  let mut w = 0
+  while w < waves {
+    let keep = MutList[Bytes].new()
+    let mut i = 0
+    while i < wave_blobs {
+      keep.push(make_blob(w.wrapping_mul(10007).wrapping_add(i), blob_bytes))
+      i = i + 1
+    }
+    let mut j = 0
+    while j < keep.len {
+      let bs = keep[j]
+      if bs.len > 0 {
+        h = fnv_mix(h, bs.byte_at(0) ^ bs.byte_at(bs.len - 1) ^ bs.len)
+      }
+      j = j + 1
+    }
+    w = w + 1
+  }
+  h
+}
+
+fn remset_phase(arr_len: Int, mut_rounds: Int) -> Int / Mut {
+  let table = MutList[Boxed].new()
+  let mut i = 0
+  while i < arr_len {
+    table.push(Boxed(i, i & 255))
+    i = i + 1
+  }
+  // Force promotion of table into old generation (requires >32 MiB nursery churn)
+  let mut p = 0
+  while p < 12 {
+    let tmp = make_blob(p + 999, 4194304 / 16)
+    if tmp.len < 0 { panic("unreachable") }
+    p = p + 1
+  }
+  let mut h = FNV_OFFSET
+  let mut r = 0
+  while r < mut_rounds {
+    let idx1 = (r * 997 + 17) % arr_len
+    let idx2 = (r * 1301 + 53) % arr_len
+    table.set(idx1, Boxed(r * 3 + 1, idx1 & 255))
+    table.set(idx2, Boxed(r * 5 + 2, idx2 & 255))
+    // Periodic nursery churn triggers minor GCs while large old table is dirty
+    let mut k = 0
+    while k < 32 {
+      let transient = make_node_chain(r * 1000 + k, 2, 16384)
+      h = fnv_mix(h, transient.tag)
+      k = k + 1
+    }
+    r = r + 1
+  }
+  let mut s = 0
+  while s < arr_len {
+    let item = table[s]
+    h = fnv_mix(h, item.val ^ item.tag)
+    s = s + 1
+  }
+  h
+}
+
+fn fat_handle_phase(churn_rounds: Int) -> Int / {} {
+  let buf = make_blob(424242, 16384)
+  use sl <- buf.with_slice(512..<4608)
+  let bias = sl.byte_at(0) + 7
+  let nested: fn(Int) -> Int / {} = x => {
+    let inner: fn(Int) -> Int / {} = y => y.wrapping_add(bias)
+    inner(x.wrapping_mul(3))
+  }
+  let mut acc = 0
+  let mut r = 0
+  while r < churn_rounds {
+    let tmp = List[Int].build { b =>
+      let mut j = 0
+      while j < 64 {
+        b.push(nested(r * 64 + j))
+        j = j + 1
+      }
+    }
+    acc = acc.wrapping_add(tmp.len + tmp[0])
+    r = r + 1
+  }
+  let mut h = fnv_mix(FNV_OFFSET, acc)
+  let mut i = 0
+  while i < sl.len {
+    h = fnv_mix(h, sl.byte_at(i).wrapping_add(i))
+    i = i + 8
+  }
+  h
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int(s, 0), .None => 0 }
+  let runs = match args.get(1) { .Some(s) => parse_int(s, 3), .None => 3 }
+  let rounds = match args.get(2) { .Some(s) => parse_int(s, 12), .None => 12 }
+  let items = match args.get(3) { .Some(s) => parse_int(s, 256), .None => 256 }
+  let blob_bytes = match args.get(4) { .Some(s) => parse_int(s, 65536), .None => 65536 }
+  let rem_len = match args.get(5) { .Some(s) => parse_int(s, 16384), .None => 16384 }
+  let major_waves = match args.get(6) { .Some(s) => parse_int(s, 4), .None => 4 }
+  let wave_blobs = match args.get(7) { .Some(s) => parse_int(s, 128), .None => 128 }
+  let wave_blob_bytes = match args.get(8) { .Some(s) => parse_int(s, 131072), .None => 131072 }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    let h1 = survival_phase(rounds, items, 1, blob_bytes)
+    let h2 = survival_phase(rounds, items, 25, blob_bytes)
+    let h3 = survival_phase(rounds, items, 75, blob_bytes)
+    let h4 = remset_phase(rem_len, 40)
+    let h5 = fat_handle_phase(200)
+    let h6 = major_gc_wave_phase(major_waves, wave_blobs, wave_blob_bytes)
+    last = fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(h1, h2), h3), h4), h5), h6)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    let t1a = io.monotonic_ns()
+    let h1 = survival_phase(rounds, items, 1, blob_bytes)
+    let h2 = survival_phase(rounds, items, 25, blob_bytes)
+    let h3 = survival_phase(rounds, items, 75, blob_bytes)
+    let t1b = io.monotonic_ns()
+    let h4 = remset_phase(rem_len, 40)
+    let t2b = io.monotonic_ns()
+    let h5 = fat_handle_phase(200)
+    let t3b = io.monotonic_ns()
+    let h6 = major_gc_wave_phase(major_waves, wave_blobs, wave_blob_bytes)
+    let t4b = io.monotonic_ns()
+    last = fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(h1, h2), h3), h4), h5), h6)
+    std.io.println("PHASE_MS=survival=${(t1b - t1a).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=remset=${(t2b - t1b).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=fat_handle=${(t3b - t2b).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=major_waves=${(t4b - t3b).to_float() / 1000000.0}")?
+    std.io.println("RUN_MS=${(t4b - t0).to_float() / 1000000.0}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}

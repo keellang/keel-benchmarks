@@ -1,11 +1,12 @@
-# keel-benchmarks (`keel 1.3.0 @ 4875c6f` · Wave 6)
+# keel-benchmarks (Wave 6.5 · 3-Platform 19-Workload Suite)
 
-Cross-language 11-workload **Time, Runtime RAM & CPU** suite for **[Keel](https://github.com/keellang/keel)**, evaluating **Keel Native (LLVM)**, **Keel CLR (.NET 11)**, **Keel JVM (JDK 21 / HotSpot 25)**, and **Keel WASM (Node V8)** against **C (Clang -O3)**, **Rust (-O3 & Wasmtime)**, **Go**, **Java 25 / GraalVM 25 (JIT & Native Image)**, **C# (.NET 11 JIT & NativeAOT)**, **OCaml 5.5**, **Haskell (GHC 9.14)**, and **Node.js V8**.
+Cross-language **Time, Runtime RAM & CPU** suite for **[Keel](https://github.com/keellang/keel)**, evaluating **Keel Native (LLVM)**, **Keel CLR (.NET 11)**, **Keel JVM (JDK 21 / HotSpot 25)**, and **Keel WASM (Node V8)** against **C (Clang -O3)**, **Rust (-O3 & Wasmtime)**, **Go**, **Java 25 / GraalVM 25 (JIT & Native Image)**, **C# (.NET 11 JIT & NativeAOT)**, **OCaml 5.5 (`01`–`11`)**, **Haskell (GHC 9.14, `01`–`11`)**, and **Node.js V8**.
 
 ![keel 1.3.0 Single-IR 4-Target Pipeline](./results/figures/00_architecture_pipeline.svg)
 
 ## Report Views
 
+- **Wave 6.5 3-Platform 19-Workload Report (`keel 1.4.0 @ cc1a789`, 576/576 OK, 0 Mismatches)**: [`results/wave6_5_report.md`](results/wave6_5_report.md) · Raw JSON: [`Windows`](results/wave6_5_windows_amd64_full.json) · [`Linux x64`](results/wave6_5_linux_x86_64_full.json) · [`macOS arm64`](results/wave6_5_darwin_arm64_full.json)
 - **Wave 6 Illustrated Markdown Report (16 SVGs + Time, RAM, Commit & CPU matrices)**: [`results/REPORT.md`](results/REPORT.md)
 - **Wave 6 Concise Run 1/Run 2 Summary**: [`results/wave6_report.md`](results/wave6_report.md)
 - **Wave 6 Illustrated Narrative HTML Report (standalone Light/Dark edition)**: [`results/wave6_illustrated_report.html`](results/wave6_illustrated_report.html)
@@ -13,7 +14,21 @@ Cross-language 11-workload **Time, Runtime RAM & CPU** suite for **[Keel](https:
 - **Wave 6 Raw Telemetry (Run 2)**: [`results/wave6_full_all_langs.json`](results/wave6_full_all_langs.json)
 - **Historical Archives**: [`results/wave5_illustrated_report.html`](results/wave5_illustrated_report.html) · [`results/wave5_full_benchmark_report.html`](results/wave5_full_benchmark_report.html) · [`results/wave5_full_all_langs.json`](results/wave5_full_all_langs.json) · [`results/wave4_illustrated_report.html`](results/wave4_illustrated_report.html) · [`results/dashboard.html`](results/dashboard.html) (`windows_amd64`, `darwin_arm64`, `linux_x86_64`)
 
-## Headline Results (`keel 1.3.0 @ 4875c6f` · Ryzen 7 7800X3D · 174/174 OK · 0 Parity Mismatches)
+## Wave 6.5 Headline Results (`keel 1.4.0 @ cc1a789` · 3 Platforms · 576/576 OK · 0 Parity Mismatches)
+
+| Platform | Backend | `01`–`11` vs C | `01`–`17` vs C | Pre-W6.5 (`eb52947`) → W6.5 (`cc1a789`) |
+| :--- | :--- | ---: | ---: | ---: |
+| **Windows (7800X3D, 16T)** | **Keel Native** | **`1.11×`** | **`1.23×`** | **`-29.7%` (`1.42×` faster)** |
+| **Windows (7800X3D, 16T)** | **Keel CLR** | **`1.54×`** | **`1.57×`** | **`-39.0%` (`1.64×` faster)** |
+| **Windows (7800X3D, 16T)** | **Keel JVM** | **`1.39×`** | **`1.91×`** | **`-25.2%` (`1.34×` faster)** |
+| **Windows (7800X3D, 16T)** | **Keel WASM (V8)** | **`4.55×`** | **`7.64×`** | **`-39.0%` (`1.64×` faster)** |
+| **Linux (i7-12700H, 20T)** | **Keel Native** | **`1.14×`** | **`1.27×`** | **`-22.7%` (`1.29×` faster)** |
+| **macOS (M4 Pro, 14T)** | **Keel Native** | **`0.98×`** | **`1.14×`** | **`-18.8%` (`1.23×` faster)** |
+| **macOS (M4 Pro, 14T)** | **Keel JVM** | **`0.82×`** | **`1.17×`** | **`-3.1%` (`1.03×` faster)** |
+
+See [`results/wave6_5_report.md`](results/wave6_5_report.md) for the full `01`–`19` 3-platform breakdown (including `19_compile_scale` 36/36 PASS on Windows).
+
+## Historical Archive: Wave 6 (`keel 1.3.0 @ 4875c6f` · Ryzen 7 7800X3D · 174/174 OK · 0 Parity Mismatches)
 
 ![Cross-Language Geomean Ranking](./results/figures/00_geomean_ranking.svg)
 
@@ -40,32 +55,58 @@ Cross-language 11-workload **Time, Runtime RAM & CPU** suite for **[Keel](https:
 
 **Reference Peer `W5/W6` Drift**: C `1.020×`, Go `0.970×`, Java 25 `1.108×`, .NET 11 `0.950×`, Node V8 `0.814×` (see [`results/REPORT.md`](results/REPORT.md)).
 
-## Workload Suite (`01`–`11`)
+## Workload Suite (`01`–`19`)
 
-| ID | Workload | What It Exercises |
-| :---: | :--- | :--- |
-| `01` | `01_scalar_hash` | BLAKE2b-256 over 4 MiB + 1M scalar 64-bit mixing iterations (`rotr64`, unboxed byte/i64 views) |
-| `02` | `02_gc_trees_barriers` | Depth-14 binary trees + 120 mutation rounds (dual heap `malloc`/`Box` vs bump-arena rows for C/Rust) |
-| `03` | `03_json_ast_utf8` | Recursive JSON AST construction, strict UTF-8 byte DFA validation, 10k `Bounce` closure trampoline |
-| `04` | `04_async_concurrency` | Structured `async.scope`, 20k channel messages, 100 LIFO `defer` cancellation waves |
-| `05` | `05_nbody_f64` | CLBG 5-body gravitational simulation, 100k steps in strict non-FMA IEEE-754 `Float64` |
-| `06` | `06_fannkuch_redux` | CLBG `N=9` in-place slice permutation flips & tight bounds-checked integer loops |
-| `07` | `07_ds_dijkstra_sort` | 200k Sieve + 65k MergeSort + 4×2,048-node binary-heap Dijkstra shortest paths |
-| `08` | `08_cpu_parallel_simd` | Multi-core `par.map` + 128-bit `I64x2`/`F64x2` SIMD (`SSE2`/`NEON`, `Vector128`, ForkJoin, WASM `worker_threads`) |
-| `09` | `09_concurrent_heavy` | Contended MPMC channel + `Mutex` + `Atomic` work queue + barrier waves (25k items/producer) |
-| `10` | `10_io_bound_net_fs` | 16 loopback TCP connections × 256 echo frames + 128×4 KiB two-phase batch filesystem write/read |
-| `11` | `11_async_heavy` | 512 concurrent async tasks (128 non-blocking TCP streams + 384 timers & fan-in channels) |
+Workloads are grouped by **track** so sentinel/diagnostic/architectural probes never skew the `matched_semantics` cross-language leaderboard:
+- `matched_semantics`: `02`–`08`, `10`–`17`
+- `recognizer_sentinel`: `01`
+- `architectural_comparison`: `09` (coop scheduler vs multi-core MPMC)
+- `keel_diagnostic`: `18` (`std.http` + UTF-8 + stdlib across the 4 Keel backends)
+- `toolchain`: `19` (`bench_compile_scale.py`, clean build time/RSS/size/cold startup)
+
+| ID | Workload | Track | What It Exercises |
+| :---: | :--- | :--- | :--- |
+| `01` | `01_scalar_hash` | `recognizer_sentinel` | BLAKE2b-256 over 4 MiB + 1M scalar 64-bit mixing iterations (`rotr64`, unboxed byte/i64 views) |
+| `02` | `02_gc_trees_barriers` | `matched_semantics` | Depth-14 binary trees + 120 mutation rounds (dual heap `malloc`/`Box` vs bump-arena rows for C/Rust) |
+| `03` | `03_json_ast_utf8` | `matched_semantics` | Recursive JSON AST construction, strict UTF-8 byte DFA validation, 10k `Bounce` closure trampoline |
+| `04` | `04_async_concurrency` | `matched_semantics` | Structured `async.scope`, 20k channel messages, 100 LIFO `defer` cancellation waves |
+| `05` | `05_nbody_f64` | `matched_semantics` | CLBG 5-body gravitational simulation, 100k steps in strict non-FMA IEEE-754 `Float64` (renamed from `keel/08_nbody_f64`) |
+| `06` | `06_fannkuch_redux` | `matched_semantics` | CLBG `N=9` in-place slice permutation flips & tight bounds-checked integer loops (renamed from `keel/09_fannkuch_redux`) |
+| `07` | `07_ds_dijkstra_sort` | `matched_semantics` | 200k Sieve + 65k MergeSort + 4×2,048-node binary-heap Dijkstra shortest paths (renamed from `keel/10_ds_dijkstra_sort`) |
+| `08` | `08_cpu_parallel_simd` | `matched_semantics` | Multi-core `par.map` + 128-bit SIMD with tunable `rounds` (`4096×2048` full; Java `jdk.incubator.vector`, C# `Vector128`, Go persistent worker pool) |
+| `09` | `09_concurrent_heavy` | `architectural_comparison` | Contended MPMC channel + `Mutex` + `Atomic` work queue + barrier waves (25k items/producer; `DOTNET_gcServer=1` aligned on Keel CLR & .NET 11) |
+| `10` | `10_io_bound_net_fs` | `matched_semantics` | 16 loopback TCP connections × 256 echo frames + 128×4 KiB two-phase batch filesystem write/read (sync FS `defer` cleanup) |
+| `11` | `11_async_heavy` | `matched_semantics` | 512 concurrent async tasks (128 non-blocking TCP streams + 384 timers & fan-in channels) |
+| `12` | `12_gc_lifecycle` | `matched_semantics` | 1%/25%/75% survival curves, remembered-set write barriers, fat-handle `with_slice` closures, and >64 MiB major-GC waves |
+| `13` | `13_table_churn` | `matched_semantics` | Insertion-ordered delete/reinsert churn, hit/miss string lookup, `snapshot()` CoW, and tuple + nominal `Eq, Hashable` keys |
+| `14` | `14_async_pipeline` | `matched_semantics` | Credit-window backpressure pipeline (balanced & slow-consumer), non-XOR count+sum+sum² parity, and `async.scope` cancel storm |
+| `15` | `15_loop_matrix` | `matched_semantics` | Forward/reverse/stride-2/offset/conditional/flat-2D LoopGuard matrix + streaming `U8x16` saturating-add SIMD reduction |
+| `16` | `16_parallel_skew` | `matched_semantics` | Equal-work uniform / moderate-skew / heavy-skew `par.map` + nested `par.map` (`g_par_pool.busy` serialization probe) |
+| `17` | `17_dispatch_cleanup` | `matched_semantics` | Direct call, escaping closure, 8-way megamorphic table, `defer`+`recover` cleanup, and mutual recursion |
+| `18` | `18_http_utf8_stream` | `keel_diagnostic` | `std.http` parse/serialize/query/header/json + UTF-8 emoji/split-codepoint validation + `std.path`/`std.cli` |
+| `19` | `19_compile_scale` | `toolchain` | Synthetic module count, generic instantiation count, and `max_caller_instrs` scaling via `bench_compile_scale.py` |
+
+## Harness Alignment & Controls (`run_bench.py`)
+
+- **`DOTNET_gcServer=1` parity**: Applied identically to **Keel CLR**, **.NET 11 (JIT)**, and **.NET 11 (NativeAOT)** on `08`, `09`, `10`, `11`, `14`, and `16`.
+- **No silent checksum fallback**: Benchmarks without a pinned `canonical_checksums` entry report `UNVALIDATED` (or `NON_DETERMINISTIC`), never adopting the first target's hash.
+- **Split memory & phase telemetry**: Records `cold_peak_rss_mb`, `warm_peak_rss_mb`, `cold_peak_commit_mb`, `warm_peak_commit_mb`, `build_time_ms`, `env_flags`, `process_medians_ms`, `phases_median_ms` (`PHASE_MS=`), and stationarity flags (`warm_cv_pct`, `warm_iqr_ms`, `warm_mad_ms`, `non_stationary`, `non_stationary_reason`).
+- **New CLI flags**: `--track`, `--processes N`, `--interleave`, `--adaptive-warmup`, `--include-compile-scale`.
 
 ## Reproducing Reports & Benchmarks
 
 ```sh
-# 1. Run the full benchmark matrix (matching Wave 6 flags and output path)
-python run_bench.py --keel-repo /path/to/keel-lang --scale full --keel-vm-reps jit --out results/wave6_full_all_langs.json
+# 1. Run smoke verification on the matched_semantics track (with interleaved multi-process sampling)
+python run_bench.py --keel-repo /path/to/keel-lang --scale smoke --track matched_semantics --processes 2 --interleave --adaptive-warmup --out build/smoke.json
 
-# 2. Regenerate the interactive Wave 6 HTML explorer
+# 2. Run the full benchmark matrix (separate output from historical Wave 6 archive)
+python run_bench.py --keel-repo /path/to/keel-lang --scale full --keel-vm-reps jit --include-compile-scale --out results/wave64_full_all_langs.json
+
+# 3. Run 19_compile_scale standalone
+python bench_compile_scale.py --keel-repo /path/to/keel-lang --scale full --out results/compile_scale_full.json
+
+# 4. Regenerate historical Wave 6 reports from the archived JSON
 python generate_wave4_report.py --wave6 results/wave6_full_all_langs.json --out results/wave6_full_benchmark_report.html
-
-# 3. Regenerate all 16 SVG charts, results/REPORT.md, README.md, and results/wave6_illustrated_report.html
 python generate_illustrated_report.py --wave6 results/wave6_full_all_langs.json
 ```
 

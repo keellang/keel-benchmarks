@@ -103,6 +103,62 @@ fn xor_frame_words(frame: Bytes) -> Int / {} {
   acc
 }
 
+fn cleanup_bench_dir(dir: String, num_files: Int) -> Unit / IO {
+  let mut i = 0
+  while i < num_files {
+    ignore(io.remove_file("${dir}/f_${i}.bin"))
+    i = i + 1
+  }
+  ignore(io.remove_dir(dir))
+}
+
+fn run_fs_phase(dir: String, num_files: Int) -> Int / IO {
+  ignore(io.create_dir(dir))
+  let mut cleaned = false
+  defer {
+    if !cleaned {
+      cleanup_bench_dir(dir, num_files)
+    }
+  }
+  let mut f = 0
+  while f < num_files {
+    let path = "${dir}/f_${f}.bin"
+    let page = Bytes.build { b =>
+      let mut w = 0
+      while w < 512 {
+        let v = splitmix64((f << 16) ^ w ^ 0x1234)
+        push_u64_le(b, v)
+        w = w + 1
+      }
+    }
+    match io.write_file_bytes(path, page) {
+      .Ok(_) => unit,
+      .Err(e) => panic("write_file_bytes: ${e}")
+    }
+    f = f + 1
+  }
+
+  let mut fs_xor = 0
+  let mut rf = 0
+  while rf < num_files {
+    let path = "${dir}/f_${rf}.bin"
+    let raw = match io.read_file_bytes(path) {
+      .Ok(b) => b,
+      .Err(e) => panic("read_file_bytes: ${e}")
+    }
+    let mut w = 0
+    while w < 512 {
+      fs_xor = fs_xor ^ splitmix64(read_u64_le(raw, w * 8))
+      w = w + 1
+    }
+    ignore(io.remove_file(path))
+    rf = rf + 1
+  }
+  ignore(io.remove_dir(dir))
+  cleaned = true
+  fs_xor
+}
+
 fn run_once(conns: Int, reqs: Int, num_files: Int) -> Int / {IO, Async, Mut} {
   let listener = match await snet.listen("127.0.0.1", 0) {
     .Ok(l) => l,
@@ -200,44 +256,9 @@ fn run_once(conns: Int, reqs: Int, num_files: Int) -> Int / {IO, Async, Mut} {
   match await srv.join() { .Ok(_) => unit, .Err(f) => panic(f.primary) }
   ignore(listener.close())
 
-  // Part B: Real batch file I/O
+  // Part B: Real batch file I/O (with defer cleanup inside sync helper to preserve async JIT)
   let dir = "keel_bench10_${io.pid()}"
-  ignore(io.create_dir(dir))
-  let mut f = 0
-  while f < num_files {
-    let path = "${dir}/f_${f}.bin"
-    let page = Bytes.build { b =>
-      let mut w = 0
-      while w < 512 {
-        let v = splitmix64((f << 16) ^ w ^ 0x1234)
-        push_u64_le(b, v)
-        w = w + 1
-      }
-    }
-    match io.write_file_bytes(path, page) {
-      .Ok(_) => unit,
-      .Err(e) => panic("write_file_bytes: ${e}")
-    }
-    f = f + 1
-  }
-
-  let mut fs_xor = 0
-  let mut rf = 0
-  while rf < num_files {
-    let path = "${dir}/f_${rf}.bin"
-    let raw = match io.read_file_bytes(path) {
-      .Ok(b) => b,
-      .Err(e) => panic("read_file_bytes: ${e}")
-    }
-    let mut w = 0
-    while w < 512 {
-      fs_xor = fs_xor ^ splitmix64(read_u64_le(raw, w * 8))
-      w = w + 1
-    }
-    ignore(io.remove_file(path))
-    rf = rf + 1
-  }
-  ignore(io.remove_dir(dir))
+  let fs_xor = run_fs_phase(dir, num_files)
 
   net_xor ^ fs_xor ^ splitmix64(conns * 1000003 + reqs * 1009 + num_files)
 }

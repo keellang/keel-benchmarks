@@ -824,14 +824,14 @@ sm64H !x =
       !z2 = (z1 `xor` (z1 `shiftR` 27)) * 0x94d049bb133111eb
   in z2 `xor` (z2 `shiftR` 31)
 
-ck08 :: Word64 -> Word64
-ck08 !c = go 0 (sm64H (c * 2 + 1)) (sm64H (c * 2 + 2))
+ck08 :: Word64 -> Int -> Word64
+ck08 !c !rounds = go 0 (sm64H (c * 2 + 1)) (sm64H (c * 2 + 2))
                (0.5 + fromIntegral (c `mod` 17) * 0.125)
                (1.0 + fromIntegral (c `mod` 13) * 0.25)
   where
     go :: Int -> Word64 -> Word64 -> Double -> Double -> Word64
     go !r !a !b !x !y
-      | r >= 256 = sm64H (a `xor` b `xor` castDoubleToWord64 x `xor` castDoubleToWord64 y `xor` c)
+      | r >= rounds = sm64H (a `xor` b `xor` castDoubleToWord64 x `xor` castDoubleToWord64 y `xor` c)
       | otherwise =
           let !ri = fromIntegral r
               !a' = (a + 0x9e3779b97f4a7c15) `xor` ri
@@ -840,8 +840,8 @@ ck08 !c = go 0 (sm64H (c * 2 + 1)) (sm64H (c * 2 + 2))
               !y' = y * 0.9998779296875 - 0.00390625
           in go (r + 1) a' b' x' y'
 
-run08Once :: Int -> IO Word64
-run08Once !n = do
+run08Once :: Int -> Int -> IO Word64
+run08Once !n !rounds = do
   dones <- mapM (\k -> do
     mv <- newEmptyMVar
     let !lo = n * k `div` 4
@@ -849,7 +849,7 @@ run08Once !n = do
     _ <- forkIO $ do
       let loop !c !acc
             | c >= hi = putMVar mv acc
-            | otherwise = loop (c + 1) (acc `xor` ck08 (fromIntegral c))
+            | otherwise = loop (c + 1) (acc `xor` ck08 (fromIntegral c) rounds)
       loop lo 0
     pure mv) [0..3 :: Int]
   vals <- mapM takeMVar dones
@@ -1131,7 +1131,7 @@ main = do
     ("07":rest) ->
       runTimed (argInt rest 0 1) (argInt rest 1 5) (\_ -> run07Once)
     ("08":rest) ->
-      runTimed (argInt rest 0 1) (argInt rest 1 3) (\_ -> run08Once (argInt rest 2 4096))
+      runTimed (argInt rest 0 1) (argInt rest 1 3) (\_ -> run08Once (argInt rest 2 4096) (argInt rest 3 256))
     ("09":rest) ->
       runTimed (argInt rest 0 1) (argInt rest 1 3) (\_ -> run09Once (argInt rest 2 25000))
     ("10":rest) ->

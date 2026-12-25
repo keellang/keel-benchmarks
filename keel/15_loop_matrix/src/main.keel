@@ -1,0 +1,230 @@
+package bench_15_loop_matrix version "0.1.0"
+module main
+
+import package std
+import package std module simd
+
+const FNV_OFFSET: Int = -3750763034362895579
+const FNV_PRIME: Int = 1099511628211
+
+fn fnv_mix(h: Int, v: Int) -> Int / {} = (h ^ v).wrapping_mul(FNV_PRIME)
+
+fn splitmix64(x: Int) -> Int / {} {
+  let mut z = x.wrapping_add(-7046029254386353131)
+  z = (z ^ (z >>> 30)).wrapping_mul(-4658895280553007687)
+  z = (z ^ (z >>> 27)).wrapping_mul(-7723592293110705685)
+  z ^ (z >>> 31)
+}
+
+fn fill_ints(n: Int, seed: Int) -> MutList[Int] / Mut {
+  let xs = MutList[Int].new()
+  let mut i = 0
+  while i < n {
+    xs.push(splitmix64(seed.wrapping_add(i)) & 0xFFFF)
+    i = i + 1
+  }
+  xs
+}
+
+// 1. Forward bare index (LoopGuard baseline fast path)
+fn k_forward(a: MutList[Int], b: MutList[Int], n: Int) -> Int / Mut {
+  let mut i = 0
+  let mut acc = 0
+  while i < n {
+    let v = a[i].wrapping_add(b[i])
+    acc = acc.wrapping_add(v)
+    i = i + 1
+  }
+  acc
+}
+
+// 2. Reverse loop (tests decrement LoopGuard bailout)
+fn k_reverse(a: MutList[Int], b: MutList[Int], n: Int) -> Int / Mut {
+  let mut i = n - 1
+  let mut acc = 0
+  while i >= 0 {
+    let v = a[i].wrapping_add(b[i])
+    acc = acc.wrapping_add(v)
+    i = i - 1
+  }
+  acc
+}
+
+// 3. Literal stride-2 loop (tests Lit(1) restriction in LoopGuard)
+fn k_stride2(a: MutList[Int], b: MutList[Int], n: Int) -> Int / Mut {
+  let mut i = 0
+  let mut acc = 0
+  while i < n {
+    let v = a[i].wrapping_add(b[i])
+    acc = acc.wrapping_add(v)
+    i = i + 2
+  }
+  acc
+}
+
+// 4. Offset index a[i+1] (tests bare-index restriction)
+fn k_offset(a: MutList[Int], b: MutList[Int], n: Int) -> Int / Mut {
+  let limit = n - 1
+  let mut i = 0
+  let mut acc = 0
+  while i < limit {
+    let v = a[i + 1].wrapping_sub(b[i])
+    acc = acc.wrapping_add(v)
+    i = i + 1
+  }
+  acc
+}
+
+// 5. Branch inside loop body (tests single-block Goto restriction)
+fn k_conditional(a: MutList[Int], b: MutList[Int], n: Int) -> Int / Mut {
+  let mut i = 0
+  let mut acc = 0
+  while i < n {
+    let av = a[i]
+    let bv = b[i]
+    if av > bv {
+      acc = acc.wrapping_add(av - bv)
+    } else {
+      acc = acc.wrapping_add(bv - av)
+    }
+    i = i + 1
+  }
+  acc
+}
+
+// 6. Flattened 2D index a[r * cols + c] (tests non-linear / stride indexing)
+fn k_flat2d(a: MutList[Int], rows: Int, cols: Int) -> Int / Mut {
+  let mut r = 0
+  let mut acc = 0
+  while r < rows {
+    let base = r * cols
+    let mut c = 0
+    while c < cols {
+      acc = acc.wrapping_add(a[base + c].wrapping_mul(r + 1))
+      c = c + 1
+    }
+    r = r + 1
+  }
+  acc
+}
+
+// 7. Streaming Bytes U8x16 SIMD reduction (sum_u64 + sat_add)
+fn k_simd_stream(buf: Bytes) -> Int / {} {
+  let n = buf.len
+  let mut off = 0
+  let bias = U8x16.splat(3)
+  let mut acc = 0
+  while off + 16 <= n {
+    let v = U8x16.load_bytes(buf, off).sat_add(bias)
+    acc = acc.wrapping_add(v.sum_u64())
+    off = off + 16
+  }
+  acc
+}
+
+fn hex64(v: Int) -> String / {} {
+  let digits = "0123456789abcdef".bytes()
+  let raw = Bytes.build { out =>
+    let mut i = 15
+    while i >= 0 {
+      out.push_byte(digits.byte_at((v >>> (i * 4)) & 15))
+      i = i - 1
+    }
+  }
+  match raw.to_string() { .Ok(s) => s, .Err(e) => panic(e) }
+}
+
+fn parse_int(s: String, fallback: Int) -> Int / {} {
+  let raw = s.bytes()
+  if raw.len == 0 { return fallback }
+  let mut n = 0
+  let mut i = 0
+  while i < raw.len {
+    let c = raw.byte_at(i)
+    if c < 48 || c > 57 { return fallback }
+    n = n * 10 + (c - 48)
+    i = i + 1
+  }
+  n
+}
+
+fn main(args: List[String]) -> Result[Unit, String] / {IO, Mut} {
+  let warmup = match args.get(0) { .Some(s) => parse_int(s, 1), .None => 1 }
+  let runs = match args.get(1) { .Some(s) => parse_int(s, 3), .None => 3 }
+  let n = match args.get(2) { .Some(s) => parse_int(s, 65536), .None => 65536 }
+  let reps = match args.get(3) { .Some(s) => parse_int(s, 8), .None => 8 }
+  let cols = 64
+  let rows = n / cols
+  let a = fill_ints(n, 101)
+  let b = fill_ints(n, 202)
+  let stream_bytes = Bytes.build { out =>
+    let mut i = 0
+    while i < n {
+      out.push_byte(splitmix64(i) & 255)
+      i = i + 1
+    }
+  }
+
+  let run_suite: fn() -> (Int, Int, Int, Int, Int, Int, Int) / Mut = () => {
+    let mut s1 = 0
+    let mut s2 = 0
+    let mut s3 = 0
+    let mut s4 = 0
+    let mut s5 = 0
+    let mut s6 = 0
+    let mut s7 = 0
+    let mut k = 0
+    while k < reps {
+      s1 = s1.wrapping_add(k_forward(a, b, n))
+      s2 = s2.wrapping_add(k_reverse(a, b, n))
+      s3 = s3.wrapping_add(k_stride2(a, b, n))
+      s4 = s4.wrapping_add(k_offset(a, b, n))
+      s5 = s5.wrapping_add(k_conditional(a, b, n))
+      s6 = s6.wrapping_add(k_flat2d(a, rows, cols))
+      s7 = s7.wrapping_add(k_simd_stream(stream_bytes))
+      k = k + 1
+    }
+    (s1, s2, s3, s4, s5, s6, s7)
+  }
+
+  let mut w = 0
+  let mut last = 0
+  while w < warmup {
+    let (s1, s2, s3, s4, s5, s6, s7) = run_suite()
+    last = fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(FNV_OFFSET, s1), s2), s3), s4), s5), s6), s7)
+    w = w + 1
+  }
+  let mut r = 0
+  while r < runs {
+    let t0 = io.monotonic_ns()
+    let mut k = 0
+    let mut s1 = 0; let mut s2 = 0; let mut s3 = 0; let mut s4 = 0; let mut s5 = 0; let mut s6 = 0; let mut s7 = 0
+    let tf0 = io.monotonic_ns()
+    while k < reps { s1 = s1.wrapping_add(k_forward(a, b, n)); k = k + 1 }
+    let tf1 = io.monotonic_ns(); k = 0
+    while k < reps { s2 = s2.wrapping_add(k_reverse(a, b, n)); k = k + 1 }
+    let tf2 = io.monotonic_ns(); k = 0
+    while k < reps { s3 = s3.wrapping_add(k_stride2(a, b, n)); k = k + 1 }
+    let tf3 = io.monotonic_ns(); k = 0
+    while k < reps { s4 = s4.wrapping_add(k_offset(a, b, n)); k = k + 1 }
+    let tf4 = io.monotonic_ns(); k = 0
+    while k < reps { s5 = s5.wrapping_add(k_conditional(a, b, n)); k = k + 1 }
+    let tf5 = io.monotonic_ns(); k = 0
+    while k < reps { s6 = s6.wrapping_add(k_flat2d(a, rows, cols)); k = k + 1 }
+    let tf6 = io.monotonic_ns(); k = 0
+    while k < reps { s7 = s7.wrapping_add(k_simd_stream(stream_bytes)); k = k + 1 }
+    let tf7 = io.monotonic_ns()
+    last = fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(fnv_mix(FNV_OFFSET, s1), s2), s3), s4), s5), s6), s7)
+    std.io.println("PHASE_MS=forward=${(tf1 - tf0).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=reverse=${(tf2 - tf1).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=stride2=${(tf3 - tf2).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=offset=${(tf4 - tf3).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=conditional=${(tf5 - tf4).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=flat2d=${(tf6 - tf5).to_float() / 1000000.0}")?
+    std.io.println("PHASE_MS=simd_stream=${(tf7 - tf6).to_float() / 1000000.0}")?
+    std.io.println("RUN_MS=${(tf7 - t0).to_float() / 1000000.0}")?
+    r = r + 1
+  }
+  std.io.println("CHECKSUM=${hex64(last)}")?
+  .Ok(unit)
+}
