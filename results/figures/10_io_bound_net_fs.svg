@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 547" width="1080" height="547" role="img" aria-label="[10] I/O-Bound Network &amp; FS — 16 TCP Conns × 256 Reqs + 128×4 KiB Batch FS">
   <rect x="1" y="1" width="1078" height="545" rx="14" fill="#121a27" stroke="#243249" stroke-width="2"/>
   <text x="24" y="34" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="700">[10] I/O-Bound Network &amp; FS — 16 TCP Conns × 256 Reqs + 128×4 KiB Batch FS</text>
-  <text x="24" y="54" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12">Checksum 38150853ec9246ac · 15 OK toolchains · Fastest: .NET 11 (NativeAOT) (90.76 ms)</text>
+  <text x="24" y="54" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12">Checksum 38150853ec9246ac · 15 OK toolchains · Fastest positive: .NET 11 (JIT) (80.56 ms)</text>
   <line x1="24" y1="66" x2="1056" y2="66" stroke="#243249" stroke-width="1"/>
   <rect x="24" y="76" width="648" height="453" rx="10" fill="#182233" stroke="#243249"/>
-  <text x="222" y="94" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11">Warm Median Latency (ms, log scale · C/2/3/4 = Keel prior waves)</text>
+  <text x="222" y="94" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11">Warm Median Latency (ms, log scale · C/2/3/4/5 = Keel prior waves)</text>
   <line x1="282.3" y1="100" x2="282.3" y2="511" stroke="#223047" stroke-dasharray="2,3"/>
   <text x="282.3" y="525" text-anchor="middle" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">0.2</text>
   <line x1="311.9" y1="100" x2="311.9" y2="511" stroke="#223047" stroke-dasharray="2,3"/>
@@ -27,112 +27,121 @@
   <text x="541.3" y="525" text-anchor="middle" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">250</text>
   <line x1="567.0" y1="100" x2="567.0" y2="511" stroke="#223047" stroke-dasharray="2,3"/>
   <text x="567.0" y="525" text-anchor="middle" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">500</text>
-  <text x="214" y="120" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">.NET 11 (NativeAOT)</text>
-  <rect x="222" y="108" width="281.4" height="15" rx="3.5" fill="#c084fc" opacity="0.80"/>
-  <text x="509.4" y="120" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">90.76ms (1.00×)</text>
-  <text x="214" y="147" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">.NET 11 (JIT)</text>
-  <rect x="222" y="135" width="281.6" height="15" rx="3.5" fill="#c084fc" opacity="0.80"/>
-  <text x="509.6" y="147" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">91.44ms (1.01×)</text>
+  <text x="214" y="120" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">.NET 11 (JIT)</text>
+  <rect x="222" y="108" width="276.9" height="15" rx="3.5" fill="#c084fc" opacity="0.80"/>
+  <text x="504.9" y="120" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">80.56ms (1.00×)</text>
+  <text x="214" y="147" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">.NET 11 (NativeAOT)</text>
+  <rect x="222" y="135" width="278.1" height="15" rx="3.5" fill="#c084fc" opacity="0.80"/>
+  <text x="506.1" y="147" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">83.09ms (1.03×)</text>
   <text x="214" y="174" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">GraalVM 25 Native</text>
-  <rect x="222" y="162" width="289.1" height="15" rx="3.5" fill="#fbbf24" opacity="0.80"/>
-  <text x="517.1" y="174" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">111.55ms (1.23×)</text>
-  <text x="214" y="201" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Haskell (GHC -O2)</text>
-  <rect x="222" y="189" width="295.6" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
-  <text x="523.6" y="201" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">132.84ms (1.46×)</text>
-  <text x="214" y="228" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Rust (-O3)</text>
-  <rect x="222" y="216" width="297.4" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
-  <text x="525.4" y="228" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">139.31ms (1.53×)</text>
-  <text x="214" y="255" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Go</text>
-  <rect x="222" y="243" width="298.5" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
-  <text x="526.5" y="255" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">143.49ms (1.58×)</text>
-  <text x="214" y="282" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">C (Clang -O3)</text>
-  <rect x="222" y="270" width="299.4" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
-  <text x="527.4" y="282" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">146.72ms (1.62×)</text>
-  <text x="214" y="309" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">OCaml 5.5</text>
-  <rect x="222" y="297" width="303.0" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
-  <text x="531.0" y="309" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">161.70ms (1.78×)</text>
-  <rect x="30" y="319" width="636" height="25" rx="4" fill="#121a27" opacity="0.8"/>
-  <text x="214" y="336" text-anchor="end" fill="#22d3ee" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700">Keel Native</text>
-  <rect x="222" y="324" width="306.0" height="15" rx="3.5" fill="#22d3ee" opacity="1.0"/>
-  <line x1="539.2" y1="323" x2="539.2" y2="340" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
-  <line x1="529.2" y1="323" x2="529.2" y2="340" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
-  <text x="534.0" y="336" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">175.06ms (1.93×)</text>
-  <text x="214" y="363" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">GraalVM 25 (JIT)</text>
-  <rect x="222" y="351" width="306.9" height="15" rx="3.5" fill="#fbbf24" opacity="0.80"/>
-  <text x="534.9" y="363" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">179.25ms (1.97×)</text>
-  <text x="214" y="390" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Java 25 (HotSpot JIT)</text>
-  <rect x="222" y="378" width="308.0" height="15" rx="3.5" fill="#fbbf24" opacity="0.80"/>
-  <text x="536.0" y="390" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">184.48ms (2.03×)</text>
-  <text x="214" y="417" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Node V8 (JS)</text>
-  <rect x="222" y="405" width="316.6" height="15" rx="3.5" fill="#f472b6" opacity="0.80"/>
-  <text x="544.6" y="417" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">232.59ms (2.56×)</text>
+  <rect x="222" y="162" width="283.3" height="15" rx="3.5" fill="#fbbf24" opacity="0.80"/>
+  <text x="511.3" y="174" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">95.68ms (1.19×)</text>
+  <text x="214" y="201" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">C (Clang -O3)</text>
+  <rect x="222" y="189" width="293.0" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
+  <text x="521.0" y="201" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">123.94ms (1.54×)</text>
+  <text x="214" y="228" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Haskell (GHC -O2)</text>
+  <rect x="222" y="216" width="293.7" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
+  <text x="521.7" y="228" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">126.21ms (1.57×)</text>
+  <text x="214" y="255" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">OCaml 5.5</text>
+  <rect x="222" y="243" width="301.2" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
+  <text x="529.2" y="255" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">154.11ms (1.91×)</text>
+  <text x="214" y="282" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Java 25 (HotSpot JIT)</text>
+  <rect x="222" y="270" width="301.4" height="15" rx="3.5" fill="#fbbf24" opacity="0.80"/>
+  <text x="529.4" y="282" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">154.86ms (1.92×)</text>
+  <text x="214" y="309" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">GraalVM 25 (JIT)</text>
+  <rect x="222" y="297" width="301.4" height="15" rx="3.5" fill="#fbbf24" opacity="0.80"/>
+  <text x="529.4" y="309" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">154.99ms (1.92×)</text>
+  <text x="214" y="336" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Go</text>
+  <rect x="222" y="324" width="303.1" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
+  <text x="531.1" y="336" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">162.30ms (2.01×)</text>
+  <text x="214" y="363" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Rust (-O3)</text>
+  <rect x="222" y="351" width="303.2" height="15" rx="3.5" fill="#34d399" opacity="0.80"/>
+  <text x="531.2" y="363" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">162.47ms (2.02×)</text>
+  <rect x="30" y="373" width="636" height="25" rx="4" fill="#121a27" opacity="0.8"/>
+  <text x="214" y="390" text-anchor="end" fill="#22d3ee" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700">Keel Native</text>
+  <rect x="222" y="378" width="310.4" height="15" rx="3.5" fill="#22d3ee" opacity="1.0"/>
+  <line x1="539.2" y1="377" x2="539.2" y2="394" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <line x1="529.2" y1="377" x2="529.2" y2="394" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <line x1="528.0" y1="377" x2="528.0" y2="394" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <text x="538.4" y="390" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">196.86ms (2.44×)</text>
+  <rect x="30" y="400" width="636" height="25" rx="4" fill="#121a27" opacity="0.8"/>
+  <text x="214" y="417" text-anchor="end" fill="#a78bfa" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700">Keel CLR</text>
+  <rect x="222" y="405" width="315.7" height="15" rx="3.5" fill="#a78bfa" opacity="1.0"/>
+  <line x1="538.5" y1="404" x2="538.5" y2="421" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <line x1="538.7" y1="404" x2="538.7" y2="421" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <text x="543.7" y="417" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">226.96ms (2.82×)</text>
   <rect x="30" y="427" width="636" height="25" rx="4" fill="#121a27" opacity="0.8"/>
-  <text x="214" y="444" text-anchor="end" fill="#a78bfa" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700">Keel CLR</text>
-  <rect x="222" y="432" width="316.7" height="15" rx="3.5" fill="#a78bfa" opacity="1.0"/>
-  <line x1="538.5" y1="431" x2="538.5" y2="448" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
-  <text x="544.7" y="444" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">233.12ms (2.57×)</text>
-  <rect x="30" y="454" width="636" height="25" rx="4" fill="#121a27" opacity="0.8"/>
-  <text x="214" y="471" text-anchor="end" fill="#f59e0b" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700">Keel JVM</text>
-  <rect x="222" y="459" width="325.8" height="15" rx="3.5" fill="#f59e0b" opacity="1.0"/>
-  <line x1="543.7" y1="458" x2="543.7" y2="475" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
-  <text x="553.8" y="471" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">297.00ms (3.27×)</text>
+  <text x="214" y="444" text-anchor="end" fill="#f59e0b" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700">Keel JVM</text>
+  <rect x="222" y="432" width="320.5" height="15" rx="3.5" fill="#f59e0b" opacity="1.0"/>
+  <line x1="543.7" y1="431" x2="543.7" y2="448" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <line x1="547.8" y1="431" x2="547.8" y2="448" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <text x="548.5" y="444" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">258.15ms (3.20×)</text>
+  <text x="214" y="471" text-anchor="end" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="400">Node V8 (JS)</text>
+  <rect x="222" y="459" width="322.9" height="15" rx="3.5" fill="#f472b6" opacity="0.80"/>
+  <text x="550.9" y="471" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400">274.93ms (3.41×)</text>
   <rect x="30" y="481" width="636" height="25" rx="4" fill="#121a27" opacity="0.8"/>
   <text x="214" y="498" text-anchor="end" fill="#fb7185" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700">Keel WASM (V8)</text>
-  <rect x="222" y="486" width="344.3" height="15" rx="3.5" fill="#fb7185" opacity="1.0"/>
+  <rect x="222" y="486" width="342.6" height="15" rx="3.5" fill="#fb7185" opacity="1.0"/>
   <line x1="567.0" y1="485" x2="567.0" y2="502" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
-  <text x="572.3" y="498" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">486.90ms (5.36×)</text>
+  <line x1="566.3" y1="485" x2="566.3" y2="502" stroke="#93a4bd" stroke-width="1.3" stroke-dasharray="2,2"/>
+  <text x="570.6" y="498" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">464.60ms (5.77×)</text>
   <rect x="686" y="76" width="370" height="453" rx="10" fill="#182233" stroke="#243249"/>
-  <text x="702" y="97" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700">Keel 5-Wave Trajectory (4 Targets)</text>
+  <text x="702" y="97" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700">Keel 6-Wave Trajectory (4 Targets)</text>
   <line x1="742" y1="197.0" x2="1036" y2="197.0" stroke="#223047" stroke-dasharray="2,3"/>
   <text x="736" y="201.0" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">250</text>
   <line x1="742" y1="135.2" x2="1036" y2="135.2" stroke="#223047" stroke-dasharray="2,3"/>
   <text x="736" y="139.2" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">500</text>
   <text x="742.0" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">Ctrl</text>
-  <text x="815.5" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W2</text>
-  <text x="889.0" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W3</text>
-  <text x="962.5" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W4</text>
-  <text x="1036.0" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W5</text>
-  <path d="M889.0,202.1 L962.5,225.8 L1036.0,228.7" fill="none" stroke="#22d3ee" stroke-width="2.2"/>
-  <circle cx="889.0" cy="202.1" r="3.8" fill="#22d3ee"/>
-  <circle cx="962.5" cy="225.8" r="3.8" fill="#22d3ee"/>
-  <circle cx="1036.0" cy="228.7" r="3.8" fill="#22d3ee"/>
-  <path d="M962.5,191.3 L1036.0,181.6" fill="none" stroke="#f59e0b" stroke-width="2.2"/>
-  <circle cx="962.5" cy="191.3" r="3.8" fill="#f59e0b"/>
-  <circle cx="1036.0" cy="181.6" r="3.8" fill="#f59e0b"/>
-  <path d="M962.5,203.7 L1036.0,203.2" fill="none" stroke="#a78bfa" stroke-width="2.2"/>
-  <circle cx="962.5" cy="203.7" r="3.8" fill="#a78bfa"/>
-  <circle cx="1036.0" cy="203.2" r="3.8" fill="#a78bfa"/>
-  <path d="M962.5,136.0 L1036.0,137.6" fill="none" stroke="#fb7185" stroke-width="2.2"/>
-  <circle cx="962.5" cy="136.0" r="3.8" fill="#fb7185"/>
-  <circle cx="1036.0" cy="137.6" r="3.8" fill="#fb7185"/>
+  <text x="800.8" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W2</text>
+  <text x="859.6" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W3</text>
+  <text x="918.4" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W4</text>
+  <text x="977.2" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W5</text>
+  <text x="1036.0" y="274" text-anchor="middle" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">W6</text>
+  <path d="M859.6,202.1 L918.4,225.8 L977.2,228.7 L1036.0,218.3" fill="none" stroke="#22d3ee" stroke-width="2.2"/>
+  <circle cx="859.6" cy="202.1" r="3.8" fill="#22d3ee"/>
+  <circle cx="918.4" cy="225.8" r="3.8" fill="#22d3ee"/>
+  <circle cx="977.2" cy="228.7" r="3.8" fill="#22d3ee"/>
+  <circle cx="1036.0" cy="218.3" r="3.8" fill="#22d3ee"/>
+  <path d="M918.4,191.3 L977.2,181.6 L1036.0,194.1" fill="none" stroke="#f59e0b" stroke-width="2.2"/>
+  <circle cx="918.4" cy="191.3" r="3.8" fill="#f59e0b"/>
+  <circle cx="977.2" cy="181.6" r="3.8" fill="#f59e0b"/>
+  <circle cx="1036.0" cy="194.1" r="3.8" fill="#f59e0b"/>
+  <path d="M918.4,203.7 L977.2,203.2 L1036.0,205.6" fill="none" stroke="#a78bfa" stroke-width="2.2"/>
+  <circle cx="918.4" cy="203.7" r="3.8" fill="#a78bfa"/>
+  <circle cx="977.2" cy="203.2" r="3.8" fill="#a78bfa"/>
+  <circle cx="1036.0" cy="205.6" r="3.8" fill="#a78bfa"/>
+  <path d="M918.4,136.0 L977.2,137.6 L1036.0,141.8" fill="none" stroke="#fb7185" stroke-width="2.2"/>
+  <circle cx="918.4" cy="136.0" r="3.8" fill="#fb7185"/>
+  <circle cx="977.2" cy="137.6" r="3.8" fill="#fb7185"/>
+  <circle cx="1036.0" cy="141.8" r="3.8" fill="#fb7185"/>
   <line x1="702" y1="286" x2="1040" y2="286" stroke="#243249"/>
-  <text x="702" y="304" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">Keel Target</text>
-  <text x="848" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">W5</text>
-  <text x="920" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">vs W4</text>
-  <text x="988" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">vs Ctrl</text>
-  <text x="1040" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">RAM</text>
+  <text x="702" y="304" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.2" font-weight="600">Keel Target</text>
+  <text x="832" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.2" font-weight="600">W6</text>
+  <text x="894" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.2" font-weight="600">vs W5</text>
+  <text x="954" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.2" font-weight="600">RSS</text>
+  <text x="1040" y="304" text-anchor="end" fill="#93a4bd" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.2" font-weight="600">CPU/it</text>
   <rect x="702" y="317" width="8" height="8" rx="2" fill="#22d3ee"/>
-  <text x="716" y="326" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600">Native</text>
-  <text x="848" y="326" text-anchor="end" fill="#22d3ee" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">175.06ms</text>
-  <text x="920" y="326" text-anchor="end" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">1.03×</text>
-  <text x="988" y="326" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">—</text>
-  <text x="1040" y="326" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">38M</text>
+  <text x="716" y="326" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.2" font-weight="600">Native</text>
+  <text x="832" y="326" text-anchor="end" fill="#22d3ee" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">196.86ms</text>
+  <text x="894" y="326" text-anchor="end" fill="#fbbf24" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">0.89×</text>
+  <text x="954" y="326" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">38M</text>
+  <text x="1040" y="326" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">140.6ms</text>
   <rect x="702" y="343" width="8" height="8" rx="2" fill="#f59e0b"/>
-  <text x="716" y="352" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600">JVM</text>
-  <text x="848" y="352" text-anchor="end" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">297.00ms</text>
-  <text x="920" y="352" text-anchor="end" fill="#fbbf24" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">0.90×</text>
-  <text x="988" y="352" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">—</text>
-  <text x="1040" y="352" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">164M</text>
+  <text x="716" y="352" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.2" font-weight="600">JVM</text>
+  <text x="832" y="352" text-anchor="end" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">258.15ms</text>
+  <text x="894" y="352" text-anchor="end" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.15×</text>
+  <text x="954" y="352" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">268M</text>
+  <text x="1040" y="352" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">384.8ms</text>
   <rect x="702" y="369" width="8" height="8" rx="2" fill="#a78bfa"/>
-  <text x="716" y="378" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600">CLR</text>
-  <text x="848" y="378" text-anchor="end" fill="#a78bfa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">233.12ms</text>
-  <text x="920" y="378" text-anchor="end" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">0.99×</text>
-  <text x="988" y="378" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">—</text>
-  <text x="1040" y="378" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">101M</text>
+  <text x="716" y="378" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.2" font-weight="600">CLR</text>
+  <text x="832" y="378" text-anchor="end" fill="#a78bfa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">226.96ms</text>
+  <text x="894" y="378" text-anchor="end" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.03×</text>
+  <text x="954" y="378" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">102M</text>
+  <text x="1040" y="378" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">488.3ms</text>
   <rect x="702" y="395" width="8" height="8" rx="2" fill="#fb7185"/>
-  <text x="716" y="404" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600">WASM</text>
-  <text x="848" y="404" text-anchor="end" fill="#fb7185" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">486.90ms</text>
-  <text x="920" y="404" text-anchor="end" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">1.02×</text>
-  <text x="988" y="404" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">—</text>
-  <text x="1040" y="404" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">178M</text>
+  <text x="716" y="404" fill="#e7eef8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.2" font-weight="600">WASM</text>
+  <text x="832" y="404" text-anchor="end" fill="#fb7185" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">464.60ms</text>
+  <text x="894" y="404" text-anchor="end" fill="#e7eef8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.05×</text>
+  <text x="954" y="404" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">179M</text>
+  <text x="1040" y="404" text-anchor="end" fill="#93a4bd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">781.2ms</text>
 </svg>
