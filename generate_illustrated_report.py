@@ -687,7 +687,7 @@ def build_svg_architecture(payload: dict, wave_summary: list[dict]) -> str:
     ws_map = {s["target"]: s for s in wave_summary}
     total_ok = sum(1 for b in bs for r in b["rows"] if r["status"] == "OK")
     total_exp = sum(1 for b in bs for r in b["rows"] if not r["status"].startswith("UNSUPPORTED"))
-    mismatches = sum(1 for b in bs for r in b["rows"] if r["status"] == "OK" and not r["parity_ok"])
+    mismatches = sum(1 for b in bs for r in b["rows"] if r["status"].startswith("CHECKSUM_MISMATCH") or (r["status"] == "OK" and not r["parity_ok"]))
 
     if is_w6:
         ir_sub1 = "Wave 6 + Phase 3 (PR #54–#59, #61)"
@@ -1292,7 +1292,7 @@ def build_report_markdown(
 
     total_ok = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"] == "OK")
     total_exp = sum(1 for b in payload["benchmarks"] for r in b["rows"] if not r["status"].startswith("UNSUPPORTED"))
-    mismatches = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"] == "OK" and not r["parity_ok"])
+    mismatches = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"].startswith("CHECKSUM_MISMATCH") or (r["status"] == "OK" and not r["parity_ok"]))
 
     zero_gc = sum(1 for g in gc_rows if g["gc_ms"] == 0)
     maj_gc = sum(g["major_gcs"] for g in gc_rows)
@@ -1658,7 +1658,7 @@ def build_readme_markdown(all_gm: list[dict], wave_summary: list[dict], payload:
     res_map = {r["name"]: r for r in (res_rows or [])}
     total_ok = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"] == "OK")
     total_exp = sum(1 for b in payload["benchmarks"] for r in b["rows"] if not r["status"].startswith("UNSUPPORTED"))
-    mismatches = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"] == "OK" and not r["parity_ok"])
+    mismatches = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"].startswith("CHECKSUM_MISMATCH") or (r["status"] == "OK" and not r["parity_ok"]))
 
     bs = payload["benchmarks"]
     m = {bid: _bench_row_map(bs, bid) for bid in ("01", "07", "08", "09", "10", "11")}
@@ -1986,7 +1986,7 @@ def build_illustrated_html(
 
     total_ok = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"] == "OK")
     total_exp = sum(1 for b in payload["benchmarks"] for r in b["rows"] if not r["status"].startswith("UNSUPPORTED"))
-    mismatches = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"] == "OK" and not r["parity_ok"])
+    mismatches = sum(1 for b in payload["benchmarks"] for r in b["rows"] if r["status"].startswith("CHECKSUM_MISMATCH") or (r["status"] == "OK" and not r["parity_ok"]))
 
     gm_map = {r["name"]: r for r in all_gm}
     core_map = {r["name"]: r for r in core_gm}

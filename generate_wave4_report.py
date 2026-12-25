@@ -620,7 +620,7 @@ function renderKPIs() {
   for (const b of DATA.benchmarks) {
     for (const r of b.rows) {
       if (r.status === "OK") { totalOk++; totalExpected++; if (!r.parity_ok) totalMismatch++; }
-      else if (!r.status.startsWith("UNSUPPORTED")) totalExpected++;
+      else if (!r.status.startsWith("UNSUPPORTED")) { totalExpected++; if (r.status.startsWith("CHECKSUM_MISMATCH")) totalMismatch++; }
     }
   }
   const cards = DATA.keel_targets.map(kt => {
