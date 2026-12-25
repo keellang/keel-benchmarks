@@ -832,7 +832,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             for stale in ("ocaml_ext.o", "ocaml_ext.obj"):
                 if (ml_dir / stale).is_file():
                     (ml_dir / stale).unlink()
-            rc_c = subprocess.run(oc_prefix + ["-c", "-ccopt", "-O3", "ocaml_ext.c"], cwd=str(ml_dir), capture_output=True, text=True)
+            rc_c = subprocess.run(oc_prefix + ["-c", "-ccopt", "-O3", "-ccopt", "-ffp-contract=off", "ocaml_ext.c"], cwd=str(ml_dir), capture_output=True, text=True)
             if rc_c.returncode != 0:
                 c_ok = False
                 r = rc_c
@@ -858,8 +858,8 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         hs_exe = str(hs_dir / f"bench{exe_ext}")
         hs_src = str(ROOT / "haskell/Bench.hs")
         hs_net = str(ROOT / "haskell/hs_net.c")
-        print("[build] Haskell (GHC -O2 -optc-O3 -threaded -rtsopts)...", flush=True)
-        ghc_cmd = [tools["ghc"], "-O2", "-optc-O3", "-threaded", "-rtsopts", "-outputdir", str(hs_dir), hs_src]
+        print("[build] Haskell (GHC -O2 -optc-O3 -optc-ffp-contract=off -threaded -rtsopts)...", flush=True)
+        ghc_cmd = [tools["ghc"], "-O2", "-optc-O3", "-optc-ffp-contract=off", "-threaded", "-rtsopts", "-outputdir", str(hs_dir), hs_src]
         if pathlib.Path(hs_net).is_file():
             ghc_cmd.append(hs_net)
             if IS_WIN:
