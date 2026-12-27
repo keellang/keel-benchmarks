@@ -6,7 +6,7 @@
   - Windows amd64 (Ryzen 7 7800X3D): `472037573` B, SHA-256 `124e9b18ac5578d6d0558b1dada73fe76b5541857dd92cb32cd3e697b35a6369` (`246.62s`, 68 JVM `.class`)
   - Linux x86_64 (Intel i7-12700H): `472037561` B, SHA-256 `b50dd60ecf63b6e61606e4a646c2e6ba1d3f771f484d4ce050f74e83f8774050` (`240.75s`, 68 JVM `.class`, post-reboot thermals `51–54°C`)
   - macOS arm64 (Apple M4 Pro): `472037561` B, SHA-256 `b50dd60ecf63b6e61606e4a646c2e6ba1d3f771f484d4ce050f74e83f8774050` (`129.08s`, 68 JVM `.class`, byte-for-byte identical IR to Linux)
-- **Cross-Platform Parity**: **622 / 622 runnable rows OK, 0 checksum mismatches**, `keel_dirty: false` on all 3 OSes:
+- **Cross-Platform Parity**: **622 / 623 runnable rows OK, 0 checksum mismatches**, `keel_dirty: false` on all 3 OSes:
   - Windows amd64 (Ryzen 7 7800X3D, 16T): **239 / 239 OK** (clean idle; peer drift vs W7.5: `C 1.033×`, `Rust 1.034×`, `Node V8 1.035×`, `Java 25 1.060×`, `.NET 11 1.059×`)
   - Linux x86_64 (Intel i7-12700H, 20T): **197 / 204 OK** (after XPS toolchain repair: `node v26.15.1`, `ghc 9.14.2`, `opam ocamlopt 5.5.2` all active; only `7` expected `Rust WASM` `BUILD_ERR`: `wasm32-wasip1` absent; peer drift vs W7.5: `C 1.121×`, `Rust 1.155×`, `Java 25 1.130×`)
   - macOS arm64 (Apple M4 Pro, 14T): **186 / 205 OK** (`18` expected `Keel CLR` `BUILD_ERR`: `ilasm` absent; `1` `Java 25` `11_async_heavy` `TIMEOUT` matching W6.5; peer drift vs W7.5: `C 1.027×`, `Go 0.997×`, `.NET 11 0.996×`, `Java 25 0.970×`, `Node V8 1.048×`)
@@ -94,14 +94,14 @@ All ratios are geometric mean warm median wall time relative to **C (`Clang -O3`
 ## 5. High-ROI Wave 8.5 / Wave 9 Tuning Roadmap (No FFI/Interop)
 
 1. **WASM Sync `defer`/`recover` JIT** (`runtime/wasm_host/jit_compiler.mjs:274-281`): `Defer_push`/`Defer_run` unconditionally set `maySuspend = true`, forcing `17_dispatch_cleanup` (`63.1ms` Win / `68.8ms` Linux / `40.1ms` Mac) onto the async generator VM. Allow sync JIT when the deferred callback is `!canSuspend`.
-2. **WASM `03_json_ast_utf8` (`7.04×–26.15× C`, `6.90×–8.11× V8`) & `13_table_churn` residual (`1.73×–2.37× V8`)**: reduce host string/variant alloc churn on `03`; bypass CoW overlay indirection on unshared tables in `13`.
+2. **WASM `03_json_ast_utf8` (`7.04×–26.15× C`, `5.45×–8.07× V8`) & `13_table_churn` residual (`1.73×–2.37× V8`)**: reduce host string/variant alloc churn on `03`; bypass CoW overlay indirection on unshared tables in `13`.
 3. **Native `03_json_ast_utf8` (`1.48× Win / 3.34× Linux / 1.70× Mac` vs C; `2.61×–4.94×` vs Rust)**: `360.6K` young allocs (`parse_value 31%`, `write_json 16%`, `parse_str 10%` / `120K` allocs) — fast ASCII string build / slice reuse.
 4. **Native `10_io_bound_net_fs` (`1.09× Win / 3.89× Linux / 1.35× Mac` vs C)**: `std.net.TcpStream.write_all` (`29.8%`, `24,576` allocs for `8,192` calls) + `push_u64_le` (`8.8%`) — eliminate per-`write_all` heap allocations.
 5. **Native `15_loop_matrix` (`1.34×–1.63× C`)**: extend `LoopGuard` in `compiler/llvm/llvm_loop_opt.keel` beyond single-block forward `i + 1` loops to cover decrement (`k_reverse`), in-loop branch (`k_conditional`), stride-2/offset, and affine 2D (`k_flat2d`).
 6. **Native `07_ds_dijkstra_sort` (`1.32×–1.57× C`)**: `heap_pop` allocates `12,926` objects for `12,926` calls (boxed `Option[(Int,Int)]`) — unbox multi-word/`Option` returns in `llvm_unbox` + optimize `run_mergesort` (`39%`).
 7. **Native `17_dispatch_cleanup` (`1.23×–2.30× C`) & `18_http_utf8_stream`**: `even_f`/`odd_f` capture-flattening / small mutual SCC inlining; zero-alloc no-op fast paths in `std.http` (`ascii_lower` / `percent_decode` / `bytes_slice`).
-8. **CLR `02`/`04`/`11`/`14` (`1.437× C` Win)**: investigate `CLR 02` (`41.82 → 65.86ms`), `CLR 04` (`4.47 → 5.34ms`), and narrow `CLR 14` (`3.88× .NET 11`) / `11` (`1.92× C`).
-9. **JVM `01`/`02`/`13`/`17` (`1.383× C` Win, `1.478× C` Linux, `0.796× C` Mac)**: check `JVM 02` (`22.20 → 29.23ms` Win / `1.63× Java 25` Linux), Linux `JVM 13` (`9.86 → 20.13ms`, `2.52× Java 25` vs Win `8.46ms` / Mac `6.73ms`), plus `JVM 17` (`2.65×–3.42× Java 25`) & `08` (`1.58×–2.10× Java 25`).
+8. **CLR `02`/`04`/`11`/`14` (`1.437× C` Win)**: investigate `CLR 02` (`41.82 → 65.86ms`), `CLR 04` (`4.47 → 5.34ms`), and narrow `CLR 14` (`2.95× .NET 11`) / `11` (`1.92× C`).
+9. **JVM `01`/`02`/`13`/`17` (`1.383× C` Win, `1.478× C` Linux, `0.796× C` Mac)**: check `JVM 02` (`22.20 → 29.23ms` Win / `1.63× Java 25` Linux), Linux `JVM 13` (`9.86 → 20.13ms`, `2.52× Java 25` vs Win `8.46ms` / Mac `6.73ms`), plus `JVM 17` (`1.97×–3.42× Java 25`) & `08` (`1.58×–2.47× Java 25`).
 
 ---
 
