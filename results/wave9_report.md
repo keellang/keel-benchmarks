@@ -6,7 +6,7 @@
   - Windows amd64 (Ryzen 7 7800X3D): `475,459,625` B, SHA-256 `fb3d0a0c9e1a4087044c5f55dcd8a21408f935a00237a4bf4734f6478cd88868` (`246.05s`, 68 JVM `.class`)
   - Linux x86_64 (Intel i7-12700H): `475,459,613` B, SHA-256 `068bbd245a555a08271bd5c173580fc24ea89e938c16a1871afff66ce864ef96` (`234.34s`, 68 JVM `.class`)
   - macOS arm64 (Apple M4 Pro): `475,459,613` B, SHA-256 `068bbd245a555a08271bd5c173580fc24ea89e938c16a1871afff66ce864ef96` (`129.49s`, 68 JVM `.class`, byte-for-byte identical IR to Linux)
-- **Cross-Platform Parity**: **622 / 622 runnable rows OK, 0 checksum mismatches**, `keel_dirty: false` on all 3 OSes:
+- **Cross-Platform Parity**: **622 / 623 runnable rows OK, 0 checksum mismatches**, `keel_dirty: false` on all 3 OSes:
   - Windows amd64 (Ryzen 7 7800X3D, 16T): **239 / 239 OK** (re-run after stopping desktop launchers; peer drift vs W8: `C 0.986×`, `Rust 1.055×`, `Go 1.012×`, `.NET 11 1.071×`, `Java 25 1.125×`, `Node V8 1.156×` — managed/JIT runtimes still ran slower under Balanced power plan / IDE load than the W8 session)
   - Linux x86_64 (Intel i7-12700H, 20T): **197 / 222 OK** (only `18` expected `Keel CLR` `BUILD_ERR`: `ilasm` absent, and `7` expected `Rust WASM` `BUILD_ERR`: `wasm32-wasip1` absent; peer drift vs W8: `C 1.032×`, `Rust 1.033×`, `Go 1.011×`, `Java 25 1.026×`, `.NET 11 0.909×`, `Node V8 1.118×`)
   - macOS arm64 (Apple M4 Pro, 14T): **186 / 205 OK** (`18` expected `Keel CLR` `BUILD_ERR`: `ilasm` absent; `1` `Java 25` `11_async_heavy` `TIMEOUT` matching W8; peer drift vs W8: `C 0.927×`, `Rust 0.929×`, `Go 0.744×`, `Java 25 1.007×`, `.NET 11 0.989×`, `Node V8 0.989×`)
