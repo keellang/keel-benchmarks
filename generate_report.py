@@ -180,7 +180,7 @@ def build_report_md(all_data):
                         par_s = "OK"
                     else:
                         ck = r.get("checksum", "?")
-                        par_s = f"FMA (`{ck}`)" if (os_key == "darwin" and bid == "05" and "OCaml" in r["name"]) else f"MISMATCH (`{ck}`)"
+                        par_s = f"MISMATCH (`{ck}`)"
                 bin_s = fmt_1(r.get("bin_kb"))
                 lines.append(f"| {r['name']} | {warm_s} | {cold_s} | {cpu_s} | {ram_s} | {bin_s} | {par_s} |")
             lines.append("")

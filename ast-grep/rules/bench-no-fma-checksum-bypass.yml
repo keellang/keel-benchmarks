@@ -6,4 +6,4 @@ files:
 message: "Hardcoded OS/toolchain FMA checksum bypass hides real numeric drift (use -ffp-contract=off in harness instead)"
 rule:
   kind: string
-  regex: "arm64 FMA"
+  regex: "(?:arm64 FMA|FMA \\()"

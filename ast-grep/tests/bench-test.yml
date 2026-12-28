@@ -5,9 +5,11 @@ valid:
 invalid:
   - count = sum(1 for r in rows if r["status"] == "OK" and not r["parity_ok"])
   - count = sum(1 for r in rows if not parity_ok and status == 'OK')
+  - count = sum(1 for r in rows if r["status"] == "OK" and not r["parity_ok"] and r["status"] != "CHECKSUM_MISMATCH")
 ---
 id: bench-no-fma-checksum-bypass
 valid:
   - note = "compiled with -ffp-contract=off"
 invalid:
   - note = "ignored arm64 FMA drift"
+  - par_s = f"FMA (`{ck}`)"

@@ -3,7 +3,7 @@ language: python
 severity: error
 files:
   - "generate*.py"
-message: "Mismatch counter checks `status == 'OK' and not parity_ok` without also counting `CHECKSUM_MISMATCH` status"
+message: "Mismatch counter checks `status == 'OK' and not parity_ok` without also counting `CHECKSUM_MISMATCH` via `or`"
 rule:
   any:
     - pattern: $A == "OK" and not $B
@@ -13,7 +13,7 @@ rule:
   not:
     inside:
       kind: boolean_operator
-      regex: "CHECKSUM_MISMATCH"
+      regex: "(?:startswith\\(['\"]CHECKSUM_MISMATCH|==\\s*['\"]CHECKSUM_MISMATCH)[^\\r\\n]*\\bor\\b|\\bor\\b[^\\r\\n]*(?:startswith\\(['\"]CHECKSUM_MISMATCH|==\\s*['\"]CHECKSUM_MISMATCH)"
       stopBy: end
 constraints:
   A:
