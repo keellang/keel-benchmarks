@@ -484,7 +484,7 @@ function renderKPIs() {{
     {{ lbl: "01 Scalar Hash Speedup", val: sp01, sub: `Win 3738ms → ${{w01?.toFixed(0)}}ms · Mac 5.13× · Linux 5.44×` }},
     {{ lbl: "02 GC Trees Speedup", val: sp02, sub: `Win 1572ms → ${{w02?.toFixed(0)}}ms · Mac 2.06× · Linux 2.21×` }},
     {{ lbl: "04 Async Concurrency", val: `${{l04?.warm_median_ms?.toFixed(2)}}ms / ${{l04?.peak_rss_mb?.toFixed(1)}}MB`, sub: `Linux XPS · Mac ${{m04?.warm_median_ms?.toFixed(2)}}ms / ${{m04?.peak_rss_mb?.toFixed(1)}}MB (beats Rust/JVM/.NET)` }},
-    {{ lbl: "Cross-OS Checksum Parity", val: `${{parOk}} / ${{parTot}}*`, sub: "Bit-exact 64-bit hashes (*OCaml arm64 FMA on 05)" }},
+    {{ lbl: "Cross-OS Checksum Parity", val: `${{parOk}} / ${{parTot}}`, sub: "Bit-exact 64-bit hashes across all platforms" }},
   ];
   document.getElementById("kpis").innerHTML = items.map(x => `
     <div class="kpi"><div class="lbl">${{x.lbl}}</div><div class="val">${{x.val}}</div><div class="sub">${{x.sub}}</div></div>
@@ -574,7 +574,6 @@ function renderView() {{
     let par = "—";
     if (ok) {{
       if (r.parity_ok) par = `<span class="ok">OK</span>`;
-      else if (state.os === "darwin" && state.bench === "05" && r.name.includes("OCaml")) par = `<span class="fma" title="${{r.checksum}}">arm64 FMA</span>`;
       else par = `<span class="fma">${{r.checksum}}</span>`;
     }}
     return `<tr class="${{isK ? 'keel-row' : ''}}">

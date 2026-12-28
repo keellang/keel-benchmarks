@@ -55,7 +55,7 @@ if IS_WIN:
         if env:
             e.update(env)
         t0 = time.perf_counter()
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=e, cwd=cwd)
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=e, cwd=cwd)
         try:
             stdout, stderr = p.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -115,7 +115,7 @@ else:
             "}\n",
             encoding="utf-8",
         )
-        r = subprocess.run([clang, "-O2", str(src), "-o", str(helper)], capture_output=True)
+        r = subprocess.run([clang, "-O2", str(src), "-o", str(helper)], capture_output=True, timeout=60)
         return str(helper) if (r.returncode == 0 and helper.is_file()) else None
 
     def run_measured(cmd, env=None, timeout=180, cwd=None):
@@ -157,7 +157,7 @@ else:
             rss_bytes = rusage.ru_maxrss if IS_MAC else rusage.ru_maxrss * 1024
             if rss_file and pathlib.Path(rss_file).is_file():
                 try:
-                    raw = pathlib.Path(rss_file).read_text().strip().splitlines()
+                    raw = pathlib.Path(rss_file).read_text(encoding="utf-8").strip().splitlines()
                     if raw:
                         rss_bytes = int(raw[-1].strip()) * 1024
                 except Exception:
@@ -333,7 +333,7 @@ def _compute_stats(vals):
 
 def _cmd_first_line(cmd, timeout=10):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         out = (r.stdout or r.stderr or "").strip().splitlines()
         return out[0].strip() if out else None
     except Exception:
@@ -369,7 +369,7 @@ def collect_metadata(tools, keel_repo_arg):
     git_short = _cmd_first_line(["git", "-C", str(keel_repo), "rev-parse", "--short", "HEAD"])
     git_dirty = False
     try:
-        st = subprocess.run(["git", "-C", str(keel_repo), "status", "--porcelain"], capture_output=True, text=True, timeout=10)
+        st = subprocess.run(["git", "-C", str(keel_repo), "status", "--porcelain"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
         git_dirty = bool(st.stdout.strip())
     except Exception:
         pass
@@ -543,7 +543,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                 print(f"[build] Keel Native {bname} (--release --opt --no-cache)...", flush=True)
                 try:
                     tb0 = time.perf_counter()
-                    r = subprocess.run([tools["keel"], "build", "--release", "--opt", "--no-cache", "-p", proj, "-o", exe], env=nat_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    r = subprocess.run([tools["keel"], "build", "--release", "--opt", "--no-cache", "-p", proj, "-o", exe], env=nat_env, cwd=str(out_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
                     bms = (time.perf_counter() - tb0) * 1000.0
                     if r.returncode == 0 and pathlib.Path(exe).is_file():
                         add(bid, "Keel Native", [exe], lambda a: a, lambda a: a, bin_path=exe, category="keel", build_time_ms=round(bms, 2))
@@ -560,7 +560,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                 print(f"[build] Keel WASM {bname} (--opt --emit-wasm)...", flush=True)
                 try:
                     tb0 = time.perf_counter()
-                    rw = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-wasm", wasm], env=nat_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    rw = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-wasm", wasm], env=nat_env, cwd=str(out_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
                     bms = (time.perf_counter() - tb0) * 1000.0
                     if rw.returncode == 0 and pathlib.Path(wasm).is_file():
                         add(bid, "Keel WASM (V8)", [tools["node"], tools["wasm_host"], wasm],
@@ -577,7 +577,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                 print(f"[build] Keel JVM {bname} (--opt --emit-jvm)...", flush=True)
                 try:
                     tb0 = time.perf_counter()
-                    rj = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-jvm", jar], env=jvm_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    rj = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-jvm", jar], env=jvm_env, cwd=str(out_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
                     bms = (time.perf_counter() - tb0) * 1000.0
                     if rj.returncode == 0 and pathlib.Path(jar).is_file():
                         add(bid, "Keel JVM", [tools["java25"], "-jar", jar],
@@ -594,7 +594,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                 print(f"[build] Keel CLR {bname} (--opt --emit-clr)...", flush=True)
                 try:
                     tb0 = time.perf_counter()
-                    rc = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-clr", clr_dll], env=clr_env, cwd=str(out_dir), capture_output=True, text=True, timeout=180)
+                    rc = subprocess.run([tools["keel"], "--project", proj, "--opt", "--emit-clr", clr_dll], env=clr_env, cwd=str(out_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
                     bms = (time.perf_counter() - tb0) * 1000.0
                     if rc.returncode == 0 and pathlib.Path(clr_dll).is_file():
                         clr_run_env = {"DOTNET_gcServer": "1"} if bid in gc_server_bids else {}
@@ -633,7 +633,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                 if bid in ("04", "08", "09", "10", "11", "14", "16"):
                     c_cmd += ["-lws2_32"] if (IS_WIN and bid in ("10", "11")) else ([] if IS_WIN else ["-pthread"])
                 tb0 = time.perf_counter()
-                r = subprocess.run(c_cmd, capture_output=True, text=True)
+                r = subprocess.run(c_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
                 bms = (time.perf_counter() - tb0) * 1000.0
                 if r.returncode == 0:
                     add(bid, disp_name, [exe], lambda a: a, lambda a: a, bin_path=exe, category="native", build_time_ms=round(bms, 2))
@@ -661,7 +661,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                 r = subprocess.run(
                     [tools["rustc"], "--edition", "2021", "-C", "opt-level=3", "-C", "codegen-units=1", "-C", "lto=thin", "-C", "panic=abort"]
                     + extra_flags + [src, "-o", exe],
-                    capture_output=True, text=True,
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
                 )
                 bms = (time.perf_counter() - tb0) * 1000.0
                 if r.returncode == 0:
@@ -674,7 +674,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                     rw = subprocess.run(
                         [tools["rustc"], "--edition", "2021", "--target", "wasm32-wasip1", "-C", "opt-level=3", "-C", "codegen-units=1", "-C", "lto=fat", "-C", "panic=abort"]
                         + extra_flags + [src, "-o", wasm],
-                        capture_output=True, text=True,
+                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
                     )
                     if rw.returncode == 0:
                         add(bid, wasm_name, [tools["wasmtime"], wasm], lambda a: a, lambda a: a, bin_path=wasm, category="wasm")
@@ -695,7 +695,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             exe = str(go_dir / f"{bname}{exe_ext}")
             print(f"[build] Go {bname}...", flush=True)
             tb0 = time.perf_counter()
-            r = subprocess.run([tools["go"], "build", "-trimpath", "-o", exe, src], capture_output=True, text=True)
+            r = subprocess.run([tools["go"], "build", "-trimpath", "-o", exe, src], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
             bms = (time.perf_counter() - tb0) * 1000.0
             if r.returncode == 0:
                 add(bid, "Go", [exe], lambda a: a, lambda a: a, bin_path=exe, category="native", build_time_ms=round(bms, 2))
@@ -730,7 +730,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         srcs = [str(ROOT / "java" / f"{cls}.java") for _, cls in java_classes]
         print("[build] Java 25 classes (--release 25 --add-modules jdk.incubator.vector)...", flush=True)
         tb0 = time.perf_counter()
-        r = subprocess.run([tools["javac25"], "--release", "25", "--add-modules", "jdk.incubator.vector", "-d", str(j_dir)] + srcs, capture_output=True, text=True)
+        r = subprocess.run([tools["javac25"], "--release", "25", "--add-modules", "jdk.incubator.vector", "-d", str(j_dir)] + srcs, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         j_bms = (time.perf_counter() - tb0) * 1000.0
         if r.returncode == 0:
             for bid, cls in java_classes:
@@ -753,11 +753,11 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                         vcvars = find_vcvars64()
                         if vcvars:
                             extra_s = " ".join(ni_extra)
-                            rni = subprocess.run(f'cmd /c ""{vcvars}" >nul && "{tools["native_image"]}" --no-fallback -O2 {extra_s} -cp "{j_dir}" {cls} -o "{ni_dir / cls}""', shell=True, capture_output=True, text=True)
+                            rni = subprocess.run(f'cmd /c ""{vcvars}" >nul && "{tools["native_image"]}" --no-fallback -O2 {extra_s} -cp "{j_dir}" {cls} -o "{ni_dir / cls}""', shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
                         else:
-                            rni = subprocess.run(ni_cmd, capture_output=True, text=True)
+                            rni = subprocess.run(ni_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
                     else:
-                        rni = subprocess.run(ni_cmd, capture_output=True, text=True)
+                        rni = subprocess.run(ni_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
                     if rni.returncode == 0 and pathlib.Path(out_bin).is_file():
                         add(bid, "GraalVM 25 Native", [out_bin], lambda a: a, lambda a: a, bin_path=out_bin, category="jvm")
                     else:
@@ -775,7 +775,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         jit_dir = BUILD / "dotnet_jit"
         aot_dir = BUILD / "dotnet_aot"
         print("[build] .NET 11 JIT (Release)...", flush=True)
-        r1 = subprocess.run([tools["dotnet"], "build", cs_proj, "-c", "Release", "-o", str(jit_dir), "--nologo"], capture_output=True, text=True)
+        r1 = subprocess.run([tools["dotnet"], "build", cs_proj, "-c", "Release", "-o", str(jit_dir), "--nologo"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         jit_dll = str(jit_dir / "KeelBench.dll")
         if r1.returncode == 0 and pathlib.Path(jit_dll).is_file():
             for bid, _ in std_benches:
@@ -795,13 +795,13 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             "-p:InvariantGlobalization=true", "-p:StripSymbols=true",
             "-o", str(aot_dir), "--nologo",
         ]
-        r2 = subprocess.run(aot_args, capture_output=True, text=True)
+        r2 = subprocess.run(aot_args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         if r2.returncode != 0 and IS_WIN:
             vcvars = find_vcvars64()
             if vcvars:
                 r2 = subprocess.run(
                     f'cmd /c ""{vcvars}" >nul && "{tools["dotnet"]}" publish "{cs_proj}" -c Release -p:PublishAot=true -p:IlcOptimizationPreference=Speed -p:InvariantGlobalization=true -p:StripSymbols=true -o "{aot_dir}" --nologo"',
-                    shell=True, capture_output=True, text=True,
+                    shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
                 )
         aot_exe = str(aot_dir / f"KeelBench{exe_ext}")
         if r2.returncode == 0 and pathlib.Path(aot_exe).is_file():
@@ -821,7 +821,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
         oc_prefix = [tools["ocamlopt"]] if tools["ocamlopt"] else [tools["opam"], "exec", "--", "ocamlopt"]
         probe_ml = ml_dir / "_probe_flambda.ml"
         probe_ml.write_text("let x = 1\n", encoding="utf-8")
-        rp = subprocess.run(oc_prefix + ["-O3", "-c", "_probe_flambda.ml"], cwd=str(ml_dir), capture_output=True, text=True)
+        rp = subprocess.run(oc_prefix + ["-O3", "-c", "_probe_flambda.ml"], cwd=str(ml_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         oc_opt = ["-O3"] if rp.returncode == 0 else []
         print(f"[build] OCaml 5.5 (ocamlopt {' '.join(oc_opt) or 'default'})...", flush=True)
         ext_objs = []
@@ -832,7 +832,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             for stale in ("ocaml_ext.o", "ocaml_ext.obj"):
                 if (ml_dir / stale).is_file():
                     (ml_dir / stale).unlink()
-            rc_c = subprocess.run(oc_prefix + ["-c", "-ccopt", "-O3", "-ccopt", "-ffp-contract=off", "ocaml_ext.c"], cwd=str(ml_dir), capture_output=True, text=True)
+            rc_c = subprocess.run(oc_prefix + ["-c", "-ccopt", "-O3", "-ccopt", "-ffp-contract=off", "ocaml_ext.c"], cwd=str(ml_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
             if rc_c.returncode != 0:
                 c_ok = False
                 r = rc_c
@@ -840,7 +840,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
                 ext_objs = ["ocaml_ext.o" if (ml_dir / "ocaml_ext.o").is_file() else "ocaml_ext.obj"]
         if c_ok:
             cmd = oc_prefix + oc_opt + ["-I", "+unix", "-I", "+threads", "unix.cmxa", "threads.cmxa"] + ext_objs + ["bench.ml", "-o", ml_exe]
-            r = subprocess.run(cmd, cwd=str(ml_dir), capture_output=True, text=True)
+            r = subprocess.run(cmd, cwd=str(ml_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         if r.returncode == 0 and pathlib.Path(ml_exe).is_file():
             for bid, _ in std_benches:
                 if int(bid) <= 11 and want_bid(bid):
@@ -865,7 +865,7 @@ def build_all(tools, keel_repo_arg, skip_native_image=False, keel_only=False, on
             if IS_WIN:
                 ghc_cmd.append("-lws2_32")
         ghc_cmd += ["-o", hs_exe]
-        r = subprocess.run(ghc_cmd, capture_output=True, text=True)
+        r = subprocess.run(ghc_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         if r.returncode == 0 and pathlib.Path(hs_exe).is_file():
             for bid, _ in std_benches:
                 if int(bid) <= 11 and want_bid(bid):
@@ -1328,7 +1328,7 @@ def main():
         if args.keel:
             cmd += ["--keel", args.keel]
         print(f"\n=== Running 19_compile_scale -> {cs_out} ===", flush=True)
-        subprocess.run(cmd, check=False)
+        subprocess.run(cmd, timeout=1800, check=False)
 
 
 if __name__ == "__main__":

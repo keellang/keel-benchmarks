@@ -1,0 +1,22 @@
+id: bench-no-ok-and-not-parity
+language: python
+severity: error
+files:
+  - "generate*.py"
+message: "Mismatch counter checks `status == 'OK' and not parity_ok` without also counting `CHECKSUM_MISMATCH` status"
+rule:
+  any:
+    - pattern: $A == "OK" and not $B
+    - pattern: $A == 'OK' and not $B
+    - pattern: not $B and $A == "OK"
+    - pattern: not $B and $A == 'OK'
+  not:
+    inside:
+      kind: boolean_operator
+      regex: "CHECKSUM_MISMATCH"
+      stopBy: end
+constraints:
+  A:
+    regex: "status"
+  B:
+    regex: "parity_ok"
